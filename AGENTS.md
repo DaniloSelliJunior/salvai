@@ -92,9 +92,11 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 
 **Alternativa descartada:** FastAPI (Python) com React. Exigiria manter dois projetos, e o mapa mental roda no navegador de qualquer forma. Só compensa se surgir processamento que dependa de bibliotecas Python.
 
+**Cache Components desligado.** O template do Next 16 liga `cacheComponents` (e `partialPrefetching`, que depende dele). Desligados: o app é local e de um usuário só, o cache não ganha nada e exigiria `<Suspense>` ou `"use cache"` em toda leitura de dados. Dá para religar depois (por exemplo, na hospedagem da etapa 10), revendo as telas que leem dados.
+
 **Driver do SQLite:** o driver é a ponte que executa o SQL montado pelo Drizzle no arquivo do banco. Escolhido o `better-sqlite3`, maduro, síncrono e com FTS5 incluso. Alternativa: `node:sqlite`, que já vem no Node e dispensa dependência, mas ainda é experimental. Trocar custa pouco, porque só o arquivo de conexão conhece o driver.
 
-**Usar versões estáveis.** Versões conferidas em 09/12/2026: Next 16.5, React 19.3, Tailwind 4.3, Drizzle ORM 0.45 (a 1.0 ainda está em beta), Zod 4 e Vitest 5. Conferir de novo antes de instalar.
+**Usar versões estáveis.** Versões conferidas em 09/12/2026: Next 16.5, React 19.3, Tailwind 4.3, Drizzle ORM 0.45 (a 1.0 ainda está em beta), drizzle-kit 0.31, better-sqlite3 13, Zod 4 e Vitest 5. O Next 16 exige Node 20.9 ou mais novo. Conferir de novo antes de instalar.
 
 ### Convenções do banco
 
@@ -102,7 +104,9 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Datas sem hora** (aula, prova) como texto `YYYY-MM-DD`. **Instantes** (data de envio) como número em milissegundos UTC. Evita a prova aparecer um dia antes por causa do fuso.
 - **Chaves estrangeiras ligadas em toda conexão** (`PRAGMA foreign_keys = ON`). No SQLite elas vêm desligadas por padrão.
 - **Modo WAL e uma única conexão** reaproveitada, porque o servidor de desenvolvimento recarrega o código.
+- **`await connection()` (de `next/server`) na camada de acesso ao banco, num lugar central.** O better-sqlite3 é síncrono e o Next não percebe que a página lê dados; sem isso, ele pode pré-renderizar a página no `npm run build` e mostrar para sempre os dados daquele momento. `connection()` avisa que a resposta depende da requisição. Conferir no `npm run build` que as rotas com dados saem como dinâmicas (`ƒ`), não estáticas (`○`).
 - **Migrações versionadas** com `drizzle-kit generate` e `migrate`, nunca `push`. Cada mudança vira um arquivo SQL no Git.
+- **Migrações rodam por comando** (`npm run db:migrate`), não sozinhas ao iniciar o app. É explícito: o banco só muda quando o autor manda.
 - Cada etapa cria só as tabelas que usa.
 
 ### Provedor de IA e privacidade
@@ -151,6 +155,9 @@ data/             banco e arquivos enviados (fora do Git)
 - Uma pasta só é criada quando tiver código. Nada de interfaces vazias "para depois".
 - Arquivos enviados são salvos no disco com o ID do material, **nunca com o nome original** (um nome como `../../.env` escreveria fora da pasta). O nome original fica só no banco.
 - Envio de arquivo por rota de servidor (`POST /api/materials`), não por Server Action, que tem limite padrão de 1 MB por requisição.
+- **Não criar `proxy.ts`** (o antigo middleware) sem configurar `experimental.proxyClientMaxBodySize`. Com proxy, o Next lê no máximo 10 MB do corpo por padrão e **corta o resto sem dar erro**, o que corromperia arquivos maiores. Rotas de servidor sem proxy não têm limite documentado; o limite de 20 MB é conferido pelo próprio código.
+- **Arquivo repetido:** o `POST` envia o arquivo; se o hash SHA-256 já existir para o usuário, o servidor responde **409** com o material repetido e não salva nada. A tela pergunta e, se o usuário quiser, reenvia com `allowDuplicate=true`. O hash não é calculado no navegador.
+- **Ordem da gravação:** primeiro o arquivo no disco, depois a linha no banco. Se o banco falhar, o arquivo é apagado. Assim não sobra arquivo sem registro nem registro sem arquivo.
 - Código em inglês, usando os nomes do glossário abaixo.
 
 ### Glossário (especificação → código)
@@ -182,7 +189,7 @@ Ainda não existem. Preencher na etapa 1: instalar, rodar, testar, migrar o banc
 
 Navegação: menu lateral com o semestre atual, suas disciplinas, o calendário e o botão de envio. Os desenhos mostram conteúdo e posição, não o visual final.
 
-**Semestre atual:** por padrão, o semestre cujo período contém a data de hoje; se nenhum contiver, o mais recente. O seletor do menu pode trocar.
+**Semestre atual:** por padrão, o semestre cujo período contém a data de hoje; se mais de um contiver (sobreposição é permitida), vale o de início mais recente; se nenhum contiver, o de início mais recente entre todos. O seletor do menu pode trocar.
 
 ### 7.1 Início ("Hoje")
 
@@ -329,7 +336,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 
 | Entidade | Campos principais |
 | --- | --- |
-| Usuário | nome, e-mail, preferências de explicação (um só, fixo, na primeira versão) |
+| Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão) |
 | Semestre | usuário, nome, início, fim |
 | Disciplina | semestre, nome, professor (opcional), limite de faltas, faltas, regra de média |
 | Horário | disciplina, dia da semana, hora inicial e final, local |
@@ -350,7 +357,8 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 - Material pertence ao semestre e, quando for o caso, a uma disciplina. O print do horário e o calendário acadêmico são do semestre, sem disciplina.
 - Arquivo com hash igual a outro do mesmo usuário gera aviso; o usuário decide se envia mesmo assim.
 - Semestre ou disciplina com material não pode ser apagado, só renomeado. Apagar com confirmação fica para quando existir a exportação de backup.
-- Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início.
+- Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início. Semestres podem se sobrepor (ver "Semestre atual", seção 7).
+- O usuário único é criado na primeira execução com nome padrão e e-mail vazio. O e-mail passa a ser obrigatório no login, na etapa 10.
 - As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
 
@@ -382,7 +390,7 @@ A IA preenche um formulário e o resultado é salvo como dados validados. Os nú
 
 ## 10. Diagramas UML
 
-O Mermaid não tem diagrama de casos de uso nativo, então o primeiro é um fluxograma equivalente.
+O Mermaid não tem diagrama de casos de uso nativo, então o primeiro é um fluxograma equivalente. O diagrama de classes usa os nomes do glossário (seção 6), os mesmos do código.
 
 ### Casos de uso
 
@@ -416,42 +424,44 @@ flowchart LR
 
 ```mermaid
 classDiagram
-  Usuario "1" *-- "*" Semestre
-  Semestre "1" *-- "*" Disciplina
-  Semestre "1" *-- "*" Evento
-  Disciplina "0..1" o-- "*" Evento
-  Disciplina "1" *-- "*" Horario
-  Disciplina "1" *-- "*" Aula
-  Disciplina "1" *-- "*" Avaliacao
-  Semestre "1" *-- "*" Material
-  Disciplina "0..1" o-- "*" Material
-  Disciplina "1" *-- "*" Topico
-  Disciplina "1" *-- "*" Tarefa
-  Material "1" *-- "*" Pagina
-  Aula "0..1" o-- "*" Material
-  Topico "0..1" o-- "*" Topico : subtopicos
-  Topico "*" -- "*" Material
-  Topico "1" *-- "*" Tentativa
-  Topico "1" *-- "*" Duvida
-  Topico "1" *-- "*" Flashcard
-  Avaliacao "*" -- "*" Topico
-  Avaliacao "0..1" -- "0..1" Evento
-  class Disciplina {
-    +nome
-    +regraDeMedia
-    +mediaParcial()
-    +notaNecessaria()
+  User "1" *-- "*" Term
+  Term "1" *-- "*" Course
+  Term "1" *-- "*" Event
+  Course "0..1" o-- "*" Event
+  Course "1" *-- "*" ScheduleSlot
+  Course "1" *-- "*" Lesson
+  Course "1" *-- "*" Assessment
+  Term "1" *-- "*" Material
+  Course "0..1" o-- "*" Material
+  Course "1" *-- "*" Topic
+  Course "1" *-- "*" Task
+  Course "1" *-- "*" Conversation
+  Conversation "1" *-- "*" Message
+  Material "1" *-- "*" Page
+  Lesson "0..1" o-- "*" Material
+  Topic "0..1" o-- "*" Topic : subtopics
+  Topic "*" -- "*" Material
+  Topic "1" *-- "*" Attempt
+  Topic "1" *-- "*" Question
+  Topic "1" *-- "*" Flashcard
+  Assessment "*" -- "*" Topic
+  Assessment "0..1" -- "0..1" Event
+  class Course {
+    +name
+    +gradingRule
+    +partialAverage()
+    +requiredGrade()
   }
   class Material {
-    +arquivo
+    +file
     +hash
-    +dataEnvio
-    +statusRevisao
+    +uploadedAt
+    +reviewStatus
   }
-  class Topico {
-    +nome
+  class Topic {
+    +name
     +status
-    +posicao
+    +position
   }
 ```
 
@@ -567,12 +577,12 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 ### Etapa 1 em detalhe
 
 1. **Esqueleto:** `create-next-app` (TypeScript, Tailwind, App Router, `src/`) e `shadcn init`. Scripts `dev` e `start` com `-H 127.0.0.1`. `.env.example` com `DATA_DIR` e `MAX_UPLOAD_MB`.
-2. **Banco:** tabelas `users`, `terms`, `courses` e `materials`, seguindo as convenções da seção 4. Criação do usuário único.
+2. **Banco:** tabelas `users`, `terms`, `courses` e `materials`, seguindo as convenções da seção 4. Criação do usuário único (e-mail vazio). Scripts `db:generate` e `db:migrate`.
 3. **Armazenamento:** interface `FileStorage` (`save`, `read`, `delete`) com implementação local em `data/files/<id>`.
-4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (aviso de repetido). O material entra direto como confirmado.
+4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (repetido: 409, reenvio com `allowDuplicate=true`). Grava o arquivo, depois o banco; se o banco falhar, apaga o arquivo. O material entra direto como confirmado.
 5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
-6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional) e página da disciplina só com a aba Materiais (lista, envio, abrir).
-7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária.
+6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina só com a aba Materiais (lista, envio com a pergunta de arquivo repetido, abrir).
+7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
 8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
 
 ## 14. Decisões tomadas
@@ -594,6 +604,15 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Não apagar semestre ou disciplina com material | Evita perder arquivos antes de existir backup |
 | better-sqlite3 como driver | Estável; `node:sqlite` ainda é experimental |
 | npm como gerenciador de pacotes | Já vem com o Node |
+| Arquivo repetido: servidor responde 409 e a tela reenvia com `allowDuplicate=true` | O servidor é quem decide; nada de hash no navegador |
+| Gravar arquivo antes do banco e apagar o arquivo se o banco falhar | Não deixa sobras; coberto por teste |
+| Renomear semestre e disciplina já na etapa 1 | Apagar é proibido com material, então renomear precisa existir |
+| Semestres podem se sobrepor; vale o de início mais recente | Cursos de férias e calendários atípicos |
+| Migrações por comando, não ao iniciar | O banco só muda quando o autor manda |
+| E-mail do usuário opcional até a etapa 10 | Sem login, não há e-mail real para pedir |
+| Sem `proxy.ts` sem configurar o limite de corpo | O proxy corta o corpo em 10 MB sem erro |
+| `cacheComponents` desligado; dá para religar depois | Local e um usuário só: o cache não ganha nada e `<Suspense>` em toda tela é mais um conceito agora |
+| `await connection()` central no acesso ao banco | Impede o build de congelar dados; rotas com dados saem como `ƒ` |
 
 ## 15. Em aberto
 
@@ -607,5 +626,22 @@ Decidir com o autor antes da etapa indicada.
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
 | Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
-| O diagrama de classes usa nomes em português, diferentes do glossário, e não mostra Conversa e Mensagem. Alinhar? | qualquer |
 | Identidade visual | indefinida |
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
