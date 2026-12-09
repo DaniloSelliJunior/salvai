@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameKey } from "../../src/domain/name-key";
+import { nameFields, nameKey } from "../../src/domain/name-key";
 
 describe("nameKey", () => {
   it("trims, removes accents and lowercases", () => {
@@ -11,7 +11,22 @@ describe("nameKey", () => {
     expect(nameKey("ÁLGEBRA LINEAR")).toBe(nameKey("álgebra linear"));
   });
 
-  it("keeps inner spaces and digits", () => {
-    expect(nameKey("2027/1  extra")).toBe("2027/1  extra");
+  it("joins repeated inner spaces, tabs and line breaks into one space", () => {
+    expect(nameKey("Cálculo   I")).toBe("calculo i");
+    expect(nameKey("Cálculo\t\nI")).toBe("calculo i");
+    expect(nameKey("Cálculo   I")).toBe(nameKey("calculo i"));
+  });
+
+  it("keeps digits and punctuation", () => {
+    expect(nameKey("2027/1 - Verão")).toBe("2027/1 - verao");
+  });
+});
+
+describe("nameFields", () => {
+  it("stores the name without outer spaces, keeping inner spacing and accents", () => {
+    expect(nameFields("  Cálculo   I ")).toEqual({
+      name: "Cálculo   I",
+      nameKey: "calculo i",
+    });
   });
 });

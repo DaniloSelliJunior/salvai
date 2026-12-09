@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { nameKey } from "../../src/domain/name-key";
+import { nameFields } from "../../src/domain/name-key";
 import type { Db } from "../../src/db/open";
 import { courses, materials, terms } from "../../src/db/schema";
 import { ensureSingleUser } from "../../src/db/users";
@@ -21,7 +21,7 @@ afterEach(() => ctx.cleanup());
 function addTerm(name: string, startDate = "2027-02-01", endDate = "2027-07-01") {
   return db
     .insert(terms)
-    .values({ userId, name, nameKey: nameKey(name), startDate, endDate })
+    .values({ userId, ...nameFields(name), startDate, endDate })
     .returning()
     .get();
 }
@@ -29,7 +29,7 @@ function addTerm(name: string, startDate = "2027-02-01", endDate = "2027-07-01")
 function addCourse(termId: string, name: string) {
   return db
     .insert(courses)
-    .values({ termId, name, nameKey: nameKey(name) })
+    .values({ termId, ...nameFields(name) })
     .returning()
     .get();
 }
@@ -93,10 +93,18 @@ describe("unique names", () => {
     expect(addCourse(term2.id, "Cálculo").name).toBe("Cálculo");
   });
 
-  it("keeps the original name for display", () => {
+  it("rejects a course name that differs only by repeated inner spaces", () => {
+    const term = addTerm("2027/1");
+    addCourse(term.id, "Cálculo I");
+    expect(() => addCourse(term.id, "Cálculo   I")).toThrow(
+      /UNIQUE constraint failed/,
+    );
+  });
+
+  it("keeps the original name for display, without outer spaces", () => {
     const term = addTerm("2027/1");
     const course = addCourse(term.id, "  Álgebra Linear ");
-    expect(course.name).toBe("  Álgebra Linear ");
+    expect(course.name).toBe("Álgebra Linear");
     expect(course.nameKey).toBe("algebra linear");
   });
 });

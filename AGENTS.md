@@ -113,7 +113,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Nomes de coluna em `snake_case` no banco e `camelCase` no TypeScript**, pela opção `casing: "snake_case"` do Drizzle, ligada igual em `drizzle()` e no `drizzle.config.ts`.
 - **Chaves estrangeiras com `ON DELETE RESTRICT`**: o próprio banco impede apagar disciplina com material e **semestre com qualquer disciplina, mesmo sem material** (ou com material). Na prática, só se apaga semestre vazio.
 - **Regras simples também no banco**, além do Zod: `CHECK` de fim depois do início no semestre e índices únicos de nome (abaixo).
-- **Nomes únicos sem diferença de maiúscula, acento e espaços nas pontas:** coluna `name_key`, calculada no código por `nameKey()` (`src/domain/name-key.ts`: tira espaços das pontas, remove acentos e põe em minúsculas). Índices únicos `terms(user_id, name_key)` e `courses(term_id, name_key)`. A tela mostra sempre o nome original (`name`). Toda gravação de `name` precisa recalcular `name_key`.
+- **Nomes únicos sem diferença de maiúscula, acento e espaços:** coluna `name_key`, calculada no código por `nameKey()` (`src/domain/name-key.ts`: tira espaços das pontas, junta espaços repetidos no meio, remove acentos e põe em minúsculas). Índices únicos `terms(user_id, name_key)` e `courses(term_id, name_key)`. O `name` guarda o nome original sem os espaços das pontas, e é ele que a tela mostra. Toda gravação de nome passa por `nameFields()`, que devolve os dois juntos.
 - **Dono pelo caminho**: `terms` tem `user_id`; disciplina e material chegam ao usuário pelo semestre, sem coluna `user_id` repetida.
 - **A disciplina de um material é do mesmo semestre, garantido pelo banco:** índice único `courses(id, term_id)` e chave estrangeira composta `materials(course_id, term_id)` → `courses(id, term_id)`. Material sem disciplina (`course_id` vazio) não passa por essa checagem, como o horário e o calendário acadêmico.
 - **Usuário único sem duplicar:** `getCurrentUser()` busca e cria o usuário numa única transação síncrona (`behavior: "immediate"`), sem `await` no meio. O better-sqlite3 recusa transação com função `async`, então um `await` ali vira erro, não uma corrida silenciosa.
@@ -139,6 +139,7 @@ Na primeira versão, **só no notebook do autor**: o app é iniciado por um coma
 - **Login e HTTPS ainda serão feitos, na etapa 10**, junto com a hospedagem e os colegas. Rodando só em `localhost`, não são necessários.
 - **Aceitar conexões só do próprio notebook** (`next dev -H 127.0.0.1` e o equivalente em `next start`), já nos scripts do `package.json`. Importa principalmente na rede da faculdade.
 - **Fazer cópia da pasta `data/`.** Ela fica fora do Git. Enquanto não houver exportação pelo app, copiar à mão.
+- **A pasta `data/` precisa de um sistema de arquivos com hard links** (ext4, btrfs, XFS, APFS, NTFS). FAT e exFAT, comuns em pendrives e cartões, não servem: o armazenamento usa `link()` para gravar com segurança e mostra uma mensagem clara se não puder.
 - **Vercel e hospedagens sem disco persistente não servem para este desenho:** o app usa SQLite e uma pasta local.
 
 ### Depois
@@ -590,6 +591,12 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 1. **Esqueleto:** `create-next-app` (TypeScript, Tailwind, App Router, `src/`) e `shadcn init`. Scripts `dev` e `start` com `-H 127.0.0.1`. `.env.example` com `DATA_DIR` e `MAX_UPLOAD_MB`.
 2. **Banco:** tabelas `users`, `terms`, `courses` e `materials`, seguindo as convenções da seção 4. Criação do usuário único (e-mail vazio). Scripts `db:generate` e `db:migrate`.
 3. **Armazenamento:** interface `FileStorage` (`save`, `read`, `delete`) com implementação local em `data/files/<id>`.
+   - `save` grava num arquivo temporário, chama `sync()` (o arquivo fica no disco mesmo se faltar luz logo depois) e só então cria o nome final com `link`, que nunca sobrescreve outro arquivo. Depois sincroniza a pasta. Arquivo pela metade nunca fica com o ID de verdade, ID repetido dá erro e, se algo falhar no meio, nenhum arquivo sobra.
+   - `read` devolve um stream (`ReadableStream`), não o arquivo inteiro na memória; o passo 5 o entrega direto na resposta. Lança `FileNotFoundError` antes de enviar qualquer byte se o arquivo não existir.
+   - Ao iniciar (`LocalFileStorage.open`), apaga arquivos temporários com mais de 1 hora, que só sobram se o app caiu no meio de uma gravação.
+   - Sistema de arquivos sem hard links: `save` falha com `HardLinksNotSupportedError`, mensagem clara pedindo outra pasta em `DATA_DIR` (ver seção 5).
+   - `delete` não reclama de arquivo que já não existe, para a limpeza após falha do banco poder sempre chamá-lo.
+   - Só aceita ID no formato UUID: nenhum valor consegue apontar para fora da pasta.
 4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (repetido: 409, reenvio com `allowDuplicate=true`). Grava o arquivo, depois o banco; se o banco falhar, apaga o arquivo. O material entra direto como confirmado.
 5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
 6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina só com a aba Materiais (lista, envio com a pergunta de arquivo repetido, abrir).
@@ -626,6 +633,9 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | `await connection()` central no acesso ao banco | Impede o build de congelar dados; rotas com dados saem como `ƒ` |
 | Integridade no banco, não só no código: FK composta, `name_key` único, `CHECK` de datas | O banco recusa dado errado mesmo se o código esquecer de conferir |
 | Vitest instalado já no passo 2 da etapa 1 | Os testes do banco precisavam dele |
+| Arquivo gravado com `sync()` + `link()`, temporários com mais de 1 hora apagados ao iniciar | Não perder nem corromper arquivo se faltar luz ou o app cair |
+| `read` devolve stream | Não carregar 20 MB na memória por download |
+| `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
 
 ## 15. Em aberto
