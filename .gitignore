@@ -1,0 +1,30 @@
+# segredos
+.env
+.env.*
+!.env.example
+
+# dados locais: banco, arquivos enviados e cópias de segurança
+/data/
+/uploads/
+/backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# dependências e build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# sistema e editor
+.DS_Store
+*.log
+.vscode/
+.idea/
