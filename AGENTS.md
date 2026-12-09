@@ -15,6 +15,8 @@ Instruções e especificação para quem (pessoa ou agente de IA) for desenvolve
 - Mudou comportamento, modelo de dados ou decisão: atualize este arquivo no mesmo commit.
 - Não adicione dependência sem dizer para que serve e qual a alternativa.
 - Não implemente o que está fora de escopo, mesmo que pareça fácil.
+- **As seções em inglês no fim deste arquivo são geradas automaticamente pelo Next** (`next dev`), entre os marcadores `<!-- BEGIN:nextjs-agent-rules -->` / `<!-- END:... -->` e `<!-- BEGIN:nextjs-agent-upgrade -->` / `<!-- END:... -->`. **Não edite nada entre esses marcadores**: o `next dev` reescreve o bloco. Ficam no Git para a árvore não aparecer sempre modificada. Para desligar: `agentRules: false` e `experimental.agentUpgrade: false` no `next.config.ts` (o `next dev` então apaga os blocos).
+- Antes de cada commit, confira `git diff --staged --stat` e veja se não entrou nada inesperado.
 
 ## 2. Produto
 
@@ -156,6 +158,9 @@ src/
   db/             esquema Drizzle, migrações e consultas
   ai/             interface do provedor, implementações e um arquivo por fluxo
   storage/        interface de armazenamento de arquivos
+  materials/      casos de uso de material (envio), sem saber de HTTP
+  http/           proteções das rotas de servidor (origem do pedido)
+  config.ts       leitura das variáveis de ambiente
   search/         interface de busca (FTS5)
 tests/
 data/             banco e arquivos enviados (fora do Git)
@@ -167,6 +172,7 @@ data/             banco e arquivos enviados (fora do Git)
 - Uma pasta só é criada quando tiver código. Nada de interfaces vazias "para depois".
 - Arquivos enviados são salvos no disco com o ID do material, **nunca com o nome original** (um nome como `../../.env` escreveria fora da pasta). O nome original fica só no banco.
 - Envio de arquivo por rota de servidor (`POST /api/materials`), não por Server Action, que tem limite padrão de 1 MB por requisição.
+- **Toda rota de servidor que muda dados confere a origem do pedido** (`isLocalSameOriginRequest`, em `src/http/same-origin.ts`). O Next só faz isso nas Server Actions; sem a checagem, qualquer site aberto no navegador poderia enviar arquivos para `127.0.0.1:3000`. Aceita só `Host` local (`127.0.0.1`, `localhost`, `[::1]`), conferido sempre, com ou sem `Origin`: isso barra DNS rebinding (um domínio de fora que aponta para `127.0.0.1` ainda manda o próprio nome no `Host`). Se vier `Sec-Fetch-Site`, precisa ser `same-origin`; se vier `Origin`, precisa ser o próprio servidor. Pedido sem `Origin` e sem `Sec-Fetch-Site` (curl na própria máquina) passa, desde que o `Host` seja local. **Na etapa 10 (hospedagem), trocar a lista de hosts pelo domínio real.**
 - **Não criar `proxy.ts`** (o antigo middleware) sem configurar `experimental.proxyClientMaxBodySize`. Com proxy, o Next lê no máximo 10 MB do corpo por padrão e **corta o resto sem dar erro**, o que corromperia arquivos maiores. Rotas de servidor sem proxy não têm limite documentado; o limite de 20 MB é conferido pelo próprio código.
 - **Arquivo repetido:** o `POST` envia o arquivo; se o hash SHA-256 já existir para o usuário, o servidor responde **409** com o material repetido e não salva nada. A tela pergunta e, se o usuário quiser, reenvia com `allowDuplicate=true`. O hash não é calculado no navegador.
 - **Ordem da gravação:** primeiro o arquivo no disco, depois a linha no banco. Se o banco falhar, o arquivo é apagado. Assim não sobra arquivo sem registro nem registro sem arquivo.
@@ -598,6 +604,13 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - `delete` não reclama de arquivo que já não existe, para a limpeza após falha do banco poder sempre chamá-lo.
    - Só aceita ID no formato UUID: nenhum valor consegue apontar para fora da pasta.
 4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (repetido: 409, reenvio com `allowDuplicate=true`). Grava o arquivo, depois o banco; se o banco falhar, apaga o arquivo. O material entra direto como confirmado.
+   - Formulário `multipart/form-data` com os campos `file`, `termId`, `courseId` (opcional) e `allowDuplicate` (`"true"` para enviar mesmo repetido), validados com Zod.
+   - Antes de ler o corpo: origem (403), `Content-Length` obrigatório (411) e no máximo o limite mais 64 KB de folga do formulário (413).
+   - Depois: semestre do usuário e disciplina desse semestre (404), arquivo vazio (400), tamanho (413), assinatura (415), repetido (409, com o material anterior: nome, semestre, disciplina e data). Sucesso: 201 com o material. Erros em JSON: `{ error: { code, message } }`, mensagem em português.
+   - O tipo salvo vem dos bytes, nunca da extensão nem do navegador. Imagens exigem a assinatura no byte 0 e são conferidas primeiro; o `%PDF-` é procurado nos primeiros 1024 bytes, como fazem os leitores de PDF, porque alguns escaneados têm bytes antes do cabeçalho. O nome original é limpo (sem caracteres de controle, até 255 caracteres) e só serve para mostrar.
+   - Repetido = mesmo SHA-256 em qualquer material do usuário, em qualquer semestre.
+   - `MAX_UPLOAD_MB` pode baixar o limite, nunca passar de 20.
+   - A regra fica em `uploadMaterial()` (`src/materials/`), que recebe banco e armazenamento como parâmetros; a rota só traduz para HTTP. Os testes simulam a falha do banco com um gatilho (`RAISE(ABORT)`) no próprio SQLite.
 5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
 6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina só com a aba Materiais (lista, envio com a pergunta de arquivo repetido, abrir).
 7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
@@ -635,6 +648,9 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Vitest instalado já no passo 2 da etapa 1 | Os testes do banco precisavam dele |
 | Arquivo gravado com `sync()` + `link()`, temporários com mais de 1 hora apagados ao iniciar | Não perder nem corromper arquivo se faltar luz ou o app cair |
 | `read` devolve stream | Não carregar 20 MB na memória por download |
+| Rotas de servidor conferem a origem e o `Host` do pedido | O Next não protege `route.ts` contra CSRF; só as Server Actions |
+| `allowDuplicate` vai como campo do formulário, não na URL | Todos os dados do envio num lugar só |
+| Zod instalado no passo 4 da etapa 1 | Validar os campos do envio |
 | `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
 
