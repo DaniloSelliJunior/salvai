@@ -28,7 +28,7 @@ O estudante envia os arquivos da faculdade e a IA organiza tudo por semestre e d
 
 ### Escopo da versão 1
 
-Arquivos aceitos no início: **somente PDF e imagem**. Outros formatos (PowerPoint, Word etc.) são recusados com um aviso claro.
+Arquivos aceitos no início: **somente PDF e imagem (JPEG, PNG e WebP)**, com **até 20 MB** cada. Outros formatos (PowerPoint, Word, HEIC etc.) são recusados com um aviso claro. O tipo é conferido pelos primeiros bytes do arquivo (assinatura), não pela extensão.
 
 Semestres, disciplinas, envio de arquivos, calendário, notas, tópicos, mapa mental, chat por disciplina, resolução de listas e história da matéria.
 
@@ -83,13 +83,27 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 | Interface | Tailwind CSS + shadcn/ui | Componentes prontos e consistentes |
 | Mapa mental | React Flow (`@xyflow/react`, MIT) + dagre | Nós clicáveis e arrastáveis, com posicionamento automático |
 | Calendário | FullCalendar, plugins padrão (MIT) | Visões de mês e semana |
-| Banco | SQLite + Drizzle ORM | Arquivo local, sem servidor para configurar |
+| Banco | SQLite + Drizzle ORM, driver better-sqlite3 | Arquivo local, sem servidor para configurar |
 | Arquivos | Pasta local | Basta para um usuário |
 | IA | Interface própria; começar pela camada gratuita do Gemini | Lê PDF e imagem; permite trocar de provedor |
 | Validação | Zod | Rejeitar resposta da IA fora do formato |
 | Testes | Vitest | Principalmente o cálculo de notas |
+| Pacotes | npm | Já vem com o Node; uma ferramenta a menos para instalar |
 
 **Alternativa descartada:** FastAPI (Python) com React. Exigiria manter dois projetos, e o mapa mental roda no navegador de qualquer forma. Só compensa se surgir processamento que dependa de bibliotecas Python.
+
+**Driver do SQLite:** o driver é a ponte que executa o SQL montado pelo Drizzle no arquivo do banco. Escolhido o `better-sqlite3`, maduro, síncrono e com FTS5 incluso. Alternativa: `node:sqlite`, que já vem no Node e dispensa dependência, mas ainda é experimental. Trocar custa pouco, porque só o arquivo de conexão conhece o driver.
+
+**Usar versões estáveis.** Versões conferidas em 09/12/2026: Next 16.5, React 19.3, Tailwind 4.3, Drizzle ORM 0.45 (a 1.0 ainda está em beta), Zod 4 e Vitest 5. Conferir de novo antes de instalar.
+
+### Convenções do banco
+
+- **IDs em UUID texto**, não números sequenciais: não dá para adivinhar `/materials/42` quando houver vários usuários, e não dependem do banco.
+- **Datas sem hora** (aula, prova) como texto `YYYY-MM-DD`. **Instantes** (data de envio) como número em milissegundos UTC. Evita a prova aparecer um dia antes por causa do fuso.
+- **Chaves estrangeiras ligadas em toda conexão** (`PRAGMA foreign_keys = ON`). No SQLite elas vêm desligadas por padrão.
+- **Modo WAL e uma única conexão** reaproveitada, porque o servidor de desenvolvimento recarrega o código.
+- **Migrações versionadas** com `drizzle-kit generate` e `migrate`, nunca `push`. Cada mudança vira um arquivo SQL no Git.
+- Cada etapa cria só as tabelas que usa.
 
 ### Provedor de IA e privacidade
 
@@ -116,7 +130,7 @@ Na primeira versão, **só no notebook do autor**: o app é iniciado por um coma
 
 Acesso pelo celular fica para mais tarde. Uma opção é o Tailscale (rede privada, com o notebook ligado), sem mudar o código.
 
-## 6. Organização do código (proposta, confirmar na etapa 1)
+## 6. Organização do código
 
 ```
 src/
@@ -134,6 +148,9 @@ data/             banco e arquivos enviados (fora do Git)
 - `domain/` não importa banco, rede nem React. É a parte mais testada.
 - Telas não chamam o provedor de IA nem o banco direto do navegador.
 - IA, armazenamento e busca ficam atrás de interfaces, porque vão mudar.
+- Uma pasta só é criada quando tiver código. Nada de interfaces vazias "para depois".
+- Arquivos enviados são salvos no disco com o ID do material, **nunca com o nome original** (um nome como `../../.env` escreveria fora da pasta). O nome original fica só no banco.
+- Envio de arquivo por rota de servidor (`POST /api/materials`), não por Server Action, que tem limite padrão de 1 MB por requisição.
 - Código em inglês, usando os nomes do glossário abaixo.
 
 ### Glossário (especificação → código)
@@ -165,7 +182,9 @@ Ainda não existem. Preencher na etapa 1: instalar, rodar, testar, migrar o banc
 
 Navegação: menu lateral com o semestre atual, suas disciplinas, o calendário e o botão de envio. Os desenhos mostram conteúdo e posição, não o visual final.
 
-### 6.1 Início ("Hoje")
+**Semestre atual:** por padrão, o semestre cujo período contém a data de hoje; se nenhum contiver, o mais recente. O seletor do menu pode trocar.
+
+### 7.1 Início ("Hoje")
 
 ```
 +--------------+------------------------------------------------+
@@ -186,7 +205,7 @@ Navegação: menu lateral com o semestre atual, suas disciplinas, o calendário 
 
 Lista também as aulas recentes sem material.
 
-### 6.2 Novo semestre
+### 7.2 Novo semestre
 
 ```
 Novo semestre
@@ -199,7 +218,7 @@ Nome [2027/1]   Início [__/__]   Fim [__/__]
 
 Sem calendário acadêmico, feriados são cadastrados à mão. Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
 
-### 6.3 Envio e revisão
+### 7.3 Envio e revisão
 
 ```
 +------------------------+-----------------------------------+
@@ -220,7 +239,7 @@ Sem calendário acadêmico, feriados são cadastrados à mão. Cursos anuais ou 
 - Um plano novo mostra o que mudou antes de substituir.
 - Há o campo "Data da aula", sugerido pela IA a partir do conteúdo e do horário, e editável.
 
-### 6.4 Disciplina
+### 7.4 Disciplina
 
 ```
 Disciplina A   Média parcial 6,8   Faltas 6/15   [+ Enviar]
@@ -231,7 +250,7 @@ Conteúdo da P3: tópicos 9 a 14
 Últimos materiais: lista4.pdf, aula12.pdf
 ```
 
-### 6.5 Calendário
+### 7.5 Calendário
 
 ```
 [Mês] [Semana]          < dezembro 2026 >      [+ Evento]
@@ -241,7 +260,7 @@ Seg     Ter     Qua      Qui      Sex      Sáb
 Filtros: [x] aulas  [x] provas  [x] trabalhos  [x] feriados
 ```
 
-### 6.6 Notas
+### 7.6 Notas
 
 ```
 Componente      Peso   Nota     Data
@@ -256,7 +275,7 @@ Média parcial: 6,9     Para passar, em T2 e T3: média >= X
 [Editar regras]  [Simular nota]
 ```
 
-### 6.7 Mapa mental
+### 7.7 Mapa mental
 
 ```
                  +-- Divisão e conquista (dominado)
@@ -273,7 +292,7 @@ Média parcial: 6,9     Para passar, em T2 e T3: média >= X
 
 Cor por status. O usuário pode mover, renomear, criar e apagar nós. As posições ficam salvas.
 
-### 6.8 Chat e prática
+### 7.8 Chat e prática
 
 ```
 Chat - Disciplina A                  [conversas anteriores v]
@@ -286,7 +305,7 @@ IA:   ... [fonte: aula12.pdf, p.4]       [salvar como dúvida]
 
 O gabarito gerado aparece como "não oficial", com os itens duvidosos marcados.
 
-### 6.9 História da matéria
+### 7.9 História da matéria
 
 ```
 Disciplina A > História
@@ -306,7 +325,7 @@ Um envio atrasado entra no lugar certo e atualiza o trecho seguinte da história
 
 ## 8. Modelo de dados
 
-Todo dado pertence a um usuário, desde a etapa 1.
+Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, existe um único usuário, criado na primeira execução. A função `getCurrentUser()` é o único lugar do código que sabe quem é o usuário; na etapa 10 ela passa a ler a sessão de login.
 
 | Entidade | Campos principais |
 | --- | --- |
@@ -317,7 +336,7 @@ Todo dado pertence a um usuário, desde a etapa 1.
 | Aula | disciplina, data, título, resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
 | Avaliação | disciplina, nome, grupo, peso, nota máxima, nota obtida, evento |
-| Material | disciplina, aula (opcional), arquivo, tipo, hash, data de envio, status de revisão |
+| Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio, status de revisão |
 | Página | material, número, texto extraído (base da busca) |
 | Tópico | disciplina, tópico pai, nome, resumo, status, posição no mapa |
 | Tópico–Material | tópico, material, página |
@@ -328,6 +347,10 @@ Todo dado pertence a um usuário, desde a etapa 1.
 | Flashcard | tópico, frente, verso, próxima revisão, intervalo |
 | Tarefa | disciplina, título, prazo, feita, lembrete |
 
+- Material pertence ao semestre e, quando for o caso, a uma disciplina. O print do horário e o calendário acadêmico são do semestre, sem disciplina.
+- Arquivo com hash igual a outro do mesmo usuário gera aviso; o usuário decide se envia mesmo assim.
+- Semestre ou disciplina com material não pode ser apagado, só renomeado. Apagar com confirmação fica para quando existir a exportação de backup.
+- Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início.
 - As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
 
@@ -400,7 +423,8 @@ classDiagram
   Disciplina "1" *-- "*" Horario
   Disciplina "1" *-- "*" Aula
   Disciplina "1" *-- "*" Avaliacao
-  Disciplina "1" *-- "*" Material
+  Semestre "1" *-- "*" Material
+  Disciplina "0..1" o-- "*" Material
   Disciplina "1" *-- "*" Topico
   Disciplina "1" *-- "*" Tarefa
   Material "1" *-- "*" Pagina
@@ -462,6 +486,7 @@ sequenceDiagram
 stateDiagram-v2
   [*] --> Enviado
   Enviado --> Processando
+  Enviado --> Confirmado : envio manual, sem IA
   Processando --> AguardandoRevisao
   Processando --> Falhou
   Falhou --> Processando : tentar de novo
@@ -537,7 +562,18 @@ Cada etapa termina com algo utilizável.
 | 9. Agenda | Exportar `.ics`; depois sincronizar pela API do Google | US15 |
 | 10. Colegas | Login, hospedagem e banco Postgres | US16 |
 
-Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a etapa 1, e arquivos e busca ficam atrás de interfaces próprias. A FTS5 é do SQLite e precisará ser trocada no Postgres. Antes de convidar colegas, avisar como a IA gratuita usa o conteúdo enviado.
+Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a etapa 1, e arquivos e busca ficam atrás de interfaces próprias. Mesmo assim, parte será refeita: no Drizzle o esquema é escrito por banco (`sqliteTable` ≠ `pgTable`), as migrações do SQLite não servem no Postgres e a FTS5 precisará ser trocada. Antes de convidar colegas, avisar como a IA gratuita usa o conteúdo enviado.
+
+### Etapa 1 em detalhe
+
+1. **Esqueleto:** `create-next-app` (TypeScript, Tailwind, App Router, `src/`) e `shadcn init`. Scripts `dev` e `start` com `-H 127.0.0.1`. `.env.example` com `DATA_DIR` e `MAX_UPLOAD_MB`.
+2. **Banco:** tabelas `users`, `terms`, `courses` e `materials`, seguindo as convenções da seção 4. Criação do usuário único.
+3. **Armazenamento:** interface `FileStorage` (`save`, `read`, `delete`) com implementação local em `data/files/<id>`.
+4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (aviso de repetido). O material entra direto como confirmado.
+5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
+6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional) e página da disciplina só com a aba Materiais (lista, envio, abrir).
+7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária.
+8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
 
 ## 14. Decisões tomadas
 
@@ -552,6 +588,12 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Código em inglês, produto em português | O código serve de portfólio; o produto é para estudantes brasileiros |
 | Só PDF e imagem no início | Os demais formatos exigem conversão |
 | Rodar só no notebook do autor | Grátis e sem expor dados; login e hospedagem vêm na etapa 10 |
+| Até 20 MB; PDF, JPEG, PNG e WebP | Cobre slides e fotos; HEIC não abre na maioria dos navegadores |
+| Material pertence ao semestre, disciplina opcional | Horário e calendário acadêmico não são de uma disciplina |
+| Usuário único criado na primeira execução, via `getCurrentUser()` | Dono em todo dado sem precisar de login agora |
+| Não apagar semestre ou disciplina com material | Evita perder arquivos antes de existir backup |
+| better-sqlite3 como driver | Estável; `node:sqlite` ainda é experimental |
+| npm como gerenciador de pacotes | Já vem com o Node |
 
 ## 15. Em aberto
 
@@ -559,9 +601,11 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Qual o tamanho máximo de arquivo? | 1 |
 | Como processar em segundo plano e reenfileirar após o erro 429? | 2 |
 | Se o horário mudar no meio do semestre, o que acontece com aulas que já têm material? | 2 |
 | A substitutiva troca a menor nota mesmo quando a nota dela é pior? | 3 |
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
+| Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
+| Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
+| O diagrama de classes usa nomes em português, diferentes do glossário, e não mostra Conversa e Mensagem. Alinhar? | qualquer |
 | Identidade visual | indefinida |
