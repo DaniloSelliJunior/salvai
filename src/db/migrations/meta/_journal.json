@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796854537403,
+      "tag": "0000_create_base_tables",
+      "breakpoints": true
+    }
+  ]
+}

@@ -90,6 +90,8 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 | Testes | Vitest | Principalmente o cálculo de notas |
 | Pacotes | npm | Já vem com o Node; uma ferramenta a menos para instalar |
 
+**Tipos do Node:** `@types/node` acompanha a versão do Node em uso (22). O Vitest 5 não aceita os tipos do Node 20 que o template trazia.
+
 **Alternativa descartada:** FastAPI (Python) com React. Exigiria manter dois projetos, e o mapa mental roda no navegador de qualquer forma. Só compensa se surgir processamento que dependa de bibliotecas Python.
 
 **Cache Components desligado.** O template do Next 16 liga `cacheComponents` (e `partialPrefetching`, que depende dele). Desligados: o app é local e de um usuário só, o cache não ganha nada e exigiria `<Suspense>` ou `"use cache"` em toda leitura de dados. Dá para religar depois (por exemplo, na hospedagem da etapa 10), revendo as telas que leem dados.
@@ -108,6 +110,15 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Migrações versionadas** com `drizzle-kit generate` e `migrate`, nunca `push`. Cada mudança vira um arquivo SQL no Git.
 - **Migrações rodam por comando** (`npm run db:migrate`), não sozinhas ao iniciar o app. É explícito: o banco só muda quando o autor manda.
 - Cada etapa cria só as tabelas que usa.
+- **Nomes de coluna em `snake_case` no banco e `camelCase` no TypeScript**, pela opção `casing: "snake_case"` do Drizzle, ligada igual em `drizzle()` e no `drizzle.config.ts`.
+- **Chaves estrangeiras com `ON DELETE RESTRICT`**: o próprio banco impede apagar disciplina com material e **semestre com qualquer disciplina, mesmo sem material** (ou com material). Na prática, só se apaga semestre vazio.
+- **Regras simples também no banco**, além do Zod: `CHECK` de fim depois do início no semestre e índices únicos de nome (abaixo).
+- **Nomes únicos sem diferença de maiúscula, acento e espaços nas pontas:** coluna `name_key`, calculada no código por `nameKey()` (`src/domain/name-key.ts`: tira espaços das pontas, remove acentos e põe em minúsculas). Índices únicos `terms(user_id, name_key)` e `courses(term_id, name_key)`. A tela mostra sempre o nome original (`name`). Toda gravação de `name` precisa recalcular `name_key`.
+- **Dono pelo caminho**: `terms` tem `user_id`; disciplina e material chegam ao usuário pelo semestre, sem coluna `user_id` repetida.
+- **A disciplina de um material é do mesmo semestre, garantido pelo banco:** índice único `courses(id, term_id)` e chave estrangeira composta `materials(course_id, term_id)` → `courses(id, term_id)`. Material sem disciplina (`course_id` vazio) não passa por essa checagem, como o horário e o calendário acadêmico.
+- **Usuário único sem duplicar:** `getCurrentUser()` busca e cria o usuário numa única transação síncrona (`behavior: "immediate"`), sem `await` no meio. O better-sqlite3 recusa transação com função `async`, então um `await` ali vira erro, não uma corrida silenciosa.
+- **Migração esquecida vira mensagem clara**: ao abrir a conexão, o app compara as migrações do repositório com as aplicadas e, se faltar alguma, pede `npm run db:migrate`.
+- **Acesso ao banco:** `src/db/open.ts` abre a conexão sem saber do Next (serve para testes e scripts); `src/db/index.ts` expõe `getDb()`, o único caminho do app até o banco, que chama `connection()`. Migrações ficam em `src/db/migrations/`.
 
 ### Provedor de IA e privacidade
 
@@ -613,6 +624,9 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Sem `proxy.ts` sem configurar o limite de corpo | O proxy corta o corpo em 10 MB sem erro |
 | `cacheComponents` desligado; dá para religar depois | Local e um usuário só: o cache não ganha nada e `<Suspense>` em toda tela é mais um conceito agora |
 | `await connection()` central no acesso ao banco | Impede o build de congelar dados; rotas com dados saem como `ƒ` |
+| Integridade no banco, não só no código: FK composta, `name_key` único, `CHECK` de datas | O banco recusa dado errado mesmo se o código esquecer de conferir |
+| Vitest instalado já no passo 2 da etapa 1 | Os testes do banco precisavam dele |
+| Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
 
 ## 15. Em aberto
 
