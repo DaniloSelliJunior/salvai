@@ -6,8 +6,8 @@ Instruções e especificação para quem (pessoa ou agente de IA) for desenvolve
 
 ## 1. Como trabalhar neste repositório
 
-- Antes de codar, aponte falhas ou ambiguidades nesta especificação. A seção 14 lista as já conhecidas.
-- Faça uma etapa por vez (seção 12) e espere a aprovação do autor antes da próxima.
+- Antes de codar, aponte falhas ou ambiguidades nesta especificação. A seção 15 lista as já conhecidas.
+- Faça uma etapa por vez (seção 13) e espere a aprovação do autor antes da próxima.
 - Explique cada decisão e conceito novo de forma simples. O autor ainda vai aprender esta stack e precisa saber defender o projeto em entrevista.
 - Confira a documentação atual de cada biblioteca antes de usar. Não confie na memória sobre versões e APIs.
 - Dê feedback direto e crítico.
@@ -24,9 +24,11 @@ O estudante envia os arquivos da faculdade e a IA organiza tudo por semestre e d
 
 **Nome:** Salvaí (repositório `salvai`, sem acento). O amigo nerd que salva antes da prova, e também o lugar onde se salva o material.
 
-**Idioma:** interface, documentação e textos gerados pela IA em português do Brasil.
+**Idioma:** interface, documentação, mensagens de commit e textos gerados pela IA em português do Brasil. **Código em inglês** (nomes de arquivos, variáveis, funções, tabelas, chaves de JSON e comentários).
 
 ### Escopo da versão 1
+
+Arquivos aceitos no início: **somente PDF e imagem**. Outros formatos (PowerPoint, Word etc.) são recusados com um aviso claro.
 
 Semestres, disciplinas, envio de arquivos, calendário, notas, tópicos, mapa mental, chat por disciplina, resolução de listas e história da matéria.
 
@@ -96,7 +98,25 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - Na camada gratuita do Gemini, o conteúdo enviado é usado para melhorar os produtos do Google. Não envie documentos com dados sensíveis ou de terceiros. Confira os termos atuais.
 - Limite estourado (erro 429): enfileirar o arquivo e tentar depois.
 
-## 5. Organização do código (proposta, confirmar na etapa 1)
+## 5. Execução e segurança
+
+### Onde roda
+
+Na primeira versão, **só no notebook do autor**: o app é iniciado por um comando e aberto em `localhost`. É grátis, simples, e arquivos e banco não saem da máquina (exceto o que é enviado ao provedor de IA).
+
+### Cuidados obrigatórios
+
+- **Nunca publicar na internet sem login.** Quem achasse o endereço veria os documentos e gastaria a cota de IA.
+- **Login e HTTPS ainda serão feitos, na etapa 10**, junto com a hospedagem e os colegas. Rodando só em `localhost`, não são necessários.
+- **Aceitar conexões só do próprio notebook** (`next dev -H 127.0.0.1` e o equivalente em `next start`), já nos scripts do `package.json`. Importa principalmente na rede da faculdade.
+- **Fazer cópia da pasta `data/`.** Ela fica fora do Git. Enquanto não houver exportação pelo app, copiar à mão.
+- **Vercel e hospedagens sem disco persistente não servem para este desenho:** o app usa SQLite e uma pasta local.
+
+### Depois
+
+Acesso pelo celular fica para mais tarde. Uma opção é o Tailscale (rede privada, com o notebook ligado), sem mudar o código.
+
+## 6. Organização do código (proposta, confirmar na etapa 1)
 
 ```
 src/
@@ -114,13 +134,34 @@ data/             banco e arquivos enviados (fora do Git)
 - `domain/` não importa banco, rede nem React. É a parte mais testada.
 - Telas não chamam o provedor de IA nem o banco direto do navegador.
 - IA, armazenamento e busca ficam atrás de interfaces, porque vão mudar.
-- Identificadores no código: escolher português ou inglês na etapa 1 e manter. Registrar a escolha aqui.
+- Código em inglês, usando os nomes do glossário abaixo.
+
+### Glossário (especificação → código)
+
+| Especificação | Código |
+| --- | --- |
+| Usuário | `User` |
+| Semestre | `Term` |
+| Disciplina | `Course` |
+| Horário | `ScheduleSlot` |
+| Aula | `Lesson` |
+| Evento | `Event` |
+| Avaliação | `Assessment` |
+| Material | `Material` |
+| Página | `Page` |
+| Tópico | `Topic` |
+| Conversa, Mensagem | `Conversation`, `Message` |
+| Dúvida | `Question` |
+| Tentativa | `Attempt` |
+| Flashcard | `Flashcard` |
+| Tarefa | `Task` |
+| Regra de média | `GradingRule` |
 
 ### Comandos
 
 Ainda não existem. Preencher na etapa 1: instalar, rodar, testar, migrar o banco. Incluir um `.env.example` sem valores reais.
 
-## 6. Telas
+## 7. Telas
 
 Navegação: menu lateral com o semestre atual, suas disciplinas, o calendário e o botão de envio. Os desenhos mostram conteúdo e posição, não o visual final.
 
@@ -263,7 +304,7 @@ Disciplina A > História
 
 Um envio atrasado entra no lugar certo e atualiza o trecho seguinte da história.
 
-## 7. Modelo de dados
+## 8. Modelo de dados
 
 Todo dado pertence a um usuário, desde a etapa 1.
 
@@ -290,33 +331,33 @@ Todo dado pertence a um usuário, desde a etapa 1.
 - As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
 
-## 8. Regra de média
+## 9. Regra de média
 
 A IA preenche um formulário e o resultado é salvo como dados validados. Os números abaixo são só exemplo.
 
 ```json
 {
-  "escala": 10,
-  "aprovacao": 6.0,
-  "componentes": [
-    {"id": "P1", "peso": 0.3},
-    {"id": "P2", "peso": 0.4, "nota_minima": 4.0},
-    {"id": "trabalhos", "peso": 0.3, "itens": ["T1", "T2", "T3"],
-     "agregacao": "media", "descartar_menores": 1}
+  "scale": 10,
+  "passingGrade": 6.0,
+  "components": [
+    {"id": "P1", "weight": 0.3},
+    {"id": "P2", "weight": 0.4, "minimumGrade": 4.0},
+    {"id": "assignments", "weight": 0.3, "items": ["T1", "T2", "T3"],
+     "aggregation": "average", "dropLowest": 1}
   ],
-  "substitutiva": {"troca_menor_entre": ["P1", "P2"]},
-  "recuperacao": {"se_media_entre": [5.0, 6.0], "formula": "(media + rec) / 2"},
-  "frequencia_minima": 0.75,
-  "formula_livre": null
+  "substituteExam": {"replacesLowestOf": ["P1", "P2"]},
+  "recovery": {"ifAverageBetween": [5.0, 6.0], "formula": "(average + recovery) / 2"},
+  "minimumAttendance": 0.75,
+  "customFormula": null
 }
 ```
 
-- `formula_livre` cobre regras que o formulário não expressa. Avaliar com um parser restrito, **nunca com `eval`**.
+- `customFormula` cobre regras que o formulário não expressa. Avaliar com um parser restrito, **nunca com `eval`**.
 - Média parcial considera apenas o que já tem nota, e a tela diz isso.
 - "Quanto preciso": testar notas de 0 até a máxima nas avaliações pendentes (a mesma nota em todas, em passos de 0,1) e devolver a menor que aprova, ou avisar que não é possível.
 - Testes obrigatórios: substitutiva, descarte, nota mínima, recuperação, pesos que não somam 1 e disciplina sem nenhuma nota.
 
-## 9. Diagramas UML
+## 10. Diagramas UML
 
 O Mermaid não tem diagrama de casos de uso nativo, então o primeiro é um fluxograma equivalente.
 
@@ -431,7 +472,7 @@ stateDiagram-v2
   Descartado --> [*]
 ```
 
-## 10. Fluxos da IA
+## 11. Fluxos da IA
 
 Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomos.
 
@@ -459,7 +500,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
 
-## 11. Memória e RAG
+## 12. Memória e RAG
 
 **Memória** é o que o aplicativo guarda e devolve à IA na hora certa. O modelo não lembra de nada sozinho.
 
@@ -479,7 +520,7 @@ O usuário consegue ver e apagar tudo o que foi lembrado.
 3. Montar um conjunto de perguntas com a página correta conhecida e medir o acerto.
 4. Só então testar embeddings, e adotar se o número melhorar.
 
-## 12. Etapas
+## 13. Etapas
 
 Cada etapa termina com algo utilizável.
 
@@ -498,7 +539,7 @@ Cada etapa termina com algo utilizável.
 
 Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a etapa 1, e arquivos e busca ficam atrás de interfaces próprias. A FTS5 é do SQLite e precisará ser trocada no Postgres. Antes de convidar colegas, avisar como a IA gratuita usa o conteúdo enviado.
 
-## 13. Decisões tomadas
+## 14. Decisões tomadas
 
 | Decisão | Motivo |
 | --- | --- |
@@ -508,16 +549,17 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Média calculada por código | Precisa ser exata e testável |
 | Busca textual antes de embeddings | Mais simples; só trocar com medição |
 | Sem agentes autônomos | Fluxos fixos são mais previsíveis e baratos de testar |
+| Código em inglês, produto em português | O código serve de portfólio; o produto é para estudantes brasileiros |
+| Só PDF e imagem no início | Os demais formatos exigem conversão |
+| Rodar só no notebook do autor | Grátis e sem expor dados; login e hospedagem vêm na etapa 10 |
 
-## 14. Em aberto
+## 15. Em aberto
 
 Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Identificadores do código em português ou inglês? | 1 |
-| Quais tipos de arquivo aceitar e qual o tamanho máximo? PowerPoint precisa de conversão para ser lido. | 1 |
-| Onde o app roda no dia a dia: só no notebook do autor? | 1 |
+| Qual o tamanho máximo de arquivo? | 1 |
 | Como processar em segundo plano e reenfileirar após o erro 429? | 2 |
 | Se o horário mudar no meio do semestre, o que acontece com aulas que já têm material? | 2 |
 | A substitutiva troca a menor nota mesmo quando a nota dela é pior? | 3 |
