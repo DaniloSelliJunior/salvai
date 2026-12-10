@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isLocalSameOriginRequest } from "../../src/http/same-origin";
+import {
+  isLocalHost,
+  isLocalSameOriginRequest,
+} from "../../src/http/same-origin";
 
 function request(headers: Record<string, string>) {
   // `Request` drops "host" from init headers, so build plain Headers instead.
@@ -107,5 +110,19 @@ describe("isLocalSameOriginRequest", () => {
     expect(
       isLocalSameOriginRequest(request({ host: "127.0.0.1:3000", origin: "null" })),
     ).toBe(false);
+  });
+});
+
+describe("isLocalHost (used by read routes)", () => {
+  it("accepts a local Host even from a link on another site", () => {
+    // Reading through a link is allowed; another site cannot read the bytes.
+    expect(
+      isLocalHost(request({ host: "127.0.0.1:3000", "sec-fetch-site": "cross-site" })),
+    ).toBe(true);
+  });
+
+  it("refuses a foreign Host", () => {
+    expect(isLocalHost(request({ host: "site-malicioso.example:3000" }))).toBe(false);
+    expect(isLocalHost(request({}))).toBe(false);
   });
 });

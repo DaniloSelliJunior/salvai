@@ -2,6 +2,7 @@ import { z } from "zod";
 import { maxUploadBytes } from "@/config";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/db/users";
+import { errorResponse } from "@/http/responses";
 import { isLocalSameOriginRequest } from "@/http/same-origin";
 import { uploadMaterial } from "@/materials/upload-material";
 import { getFileStorage, HardLinksNotSupportedError } from "@/storage";
@@ -14,10 +15,6 @@ const fieldsSchema = z.object({
   courseId: z.uuid({ error: "Disciplina inválida." }).nullable(),
   allowDuplicate: z.boolean(),
 });
-
-function errorResponse(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
 
 // Receives one file as multipart/form-data:
 //   file            the file (PDF, JPEG, PNG or WebP)
@@ -102,15 +99,11 @@ export async function POST(request: Request) {
         "Formato não aceito. Envie PDF ou imagem (JPEG, PNG ou WebP).",
       );
     case "duplicate":
-      return Response.json(
-        {
-          error: {
-            code: "duplicate",
-            message: "Este arquivo já foi enviado. Enviar mesmo assim?",
-          },
-          duplicate: result.duplicate,
-        },
-        { status: 409 },
+      return errorResponse(
+        409,
+        result.reason,
+        "Este arquivo já foi enviado. Enviar mesmo assim?",
+        { duplicate: result.duplicate },
       );
   }
 }

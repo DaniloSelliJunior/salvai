@@ -42,6 +42,16 @@ export function findDuplicate(db: Db, userId: string, sha256: string) {
 }
 export type Duplicate = NonNullable<ReturnType<typeof findDuplicate>>;
 
+// The material, only if it belongs to the user (through its term).
+export function findUserMaterial(db: Db, userId: string, materialId: string) {
+  return db
+    .select({ material: materials })
+    .from(materials)
+    .innerJoin(terms, eq(terms.id, materials.termId))
+    .where(and(eq(materials.id, materialId), eq(terms.userId, userId)))
+    .get()?.material;
+}
+
 export function insertMaterial(db: Db, values: NewMaterial): Material {
   return db.insert(materials).values(values).returning().get();
 }

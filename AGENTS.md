@@ -15,7 +15,8 @@ Instruções e especificação para quem (pessoa ou agente de IA) for desenvolve
 - Mudou comportamento, modelo de dados ou decisão: atualize este arquivo no mesmo commit.
 - Não adicione dependência sem dizer para que serve e qual a alternativa.
 - Não implemente o que está fora de escopo, mesmo que pareça fácil.
-- **As seções em inglês no fim deste arquivo são geradas automaticamente pelo Next** (`next dev`), entre os marcadores `<!-- BEGIN:nextjs-agent-rules -->` / `<!-- END:... -->` e `<!-- BEGIN:nextjs-agent-upgrade -->` / `<!-- END:... -->`. **Não edite nada entre esses marcadores**: o `next dev` reescreve o bloco. Ficam no Git para a árvore não aparecer sempre modificada. Para desligar: `agentRules: false` e `experimental.agentUpgrade: false` no `next.config.ts` (o `next dev` então apaga os blocos).
+- **As seções em inglês no fim deste arquivo são geradas automaticamente pelo Next** (`next dev`), entre marcadores de comentário HTML `BEGIN`/`END` com os nomes `nextjs-agent-rules` e `nextjs-agent-upgrade`. **Não edite nada entre esses marcadores**: o `next dev` reescreve o bloco. Ficam no Git para a árvore não aparecer sempre modificada. Para desligar: `agentRules: false` e `experimental.agentUpgrade: false` no `next.config.ts` (o `next dev` então apaga os blocos).
+- **Nunca escreva o texto literal desses marcadores em outro lugar deste arquivo.** O `next dev` procura a primeira ocorrência e substitui tudo dali até o marcador `END` pelo bloco dele: já apagou quase todo este arquivo uma vez.
 - Antes de cada commit, confira `git diff --staged --stat` e veja se não entrou nada inesperado.
 
 ## 2. Produto
@@ -612,6 +613,12 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - `MAX_UPLOAD_MB` pode baixar o limite, nunca passar de 20.
    - A regra fica em `uploadMaterial()` (`src/materials/`), que recebe banco e armazenamento como parâmetros; a rota só traduz para HTTP. Os testes simulam a falha do banco com um gatilho (`RAISE(ABORT)`) no próprio SQLite.
 5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
+   - Material de outro usuário responde **404, igual a um que não existe** (não 403): a resposta não revela que o material existe. ID que não é UUID também é 404.
+   - Nome com acento vai duas vezes no `Content-Disposition`: `filename="..."` aproximado em ASCII e `filename*=UTF-8''...` com o nome real codificado (RFC 6266 e 8187).
+   - `Content-Security-Policy: sandbox`: mesmo que um arquivo fosse exibido como página, rodaria sem scripts e sem acesso à origem do app. Conferido: PDF abre no Firefox e no Chrome com `sandbox`. `Cross-Origin-Resource-Policy: same-origin`: outro site não consegue embutir o arquivo (`<img>`, `<embed>`); abrir direto ou pelas páginas do app continua funcionando. `Cache-Control: private, no-store`.
+   - O arquivo vai por stream (`FileStorage.read`), sem carregar tudo na memória. **Sem `Content-Length`:** o Next descarta esse cabeçalho nas respostas de rota e envia em pedaços (`Transfer-Encoding: chunked`), porque o corpo pode ter sido alterado no caminho.
+   - Rotas de leitura conferem só o `Host` (`isLocalHost`), contra DNS rebinding; um link vindo de outro site pode abrir o arquivo, mas esse site não consegue ler o conteúdo.
+   - Linha sem arquivo no disco (não deveria acontecer): 404 `file_missing` e registro no log do servidor.
 6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina só com a aba Materiais (lista, envio com a pergunta de arquivo repetido, abrir).
 7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
 8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
@@ -651,6 +658,9 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Rotas de servidor conferem a origem e o `Host` do pedido | O Next não protege `route.ts` contra CSRF; só as Server Actions |
 | `allowDuplicate` vai como campo do formulário, não na URL | Todos os dados do envio num lugar só |
 | Zod instalado no passo 4 da etapa 1 | Validar os campos do envio |
+| Material alheio responde 404, não 403 | Não revelar que o material de outro usuário existe |
+| `Content-Security-Policy: sandbox` na entrega de arquivos | Arquivo enviado nunca roda como página do app |
+| Vitest resolve `@/` pelo `tsconfig.json` (`resolve.tsconfigPaths`) | Testar rotas que usam os mesmos imports do app, sem plugin extra |
 | `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
 
