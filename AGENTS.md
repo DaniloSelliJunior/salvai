@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** especificação. Não há código, dependências nem comandos.
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Próxima: etapa 2.
 
 ## 1. Como trabalhar neste repositório
 
@@ -220,7 +220,24 @@ data/             banco e arquivos enviados (fora do Git)
 
 ### Comandos
 
-Ainda não existem. Preencher na etapa 1: instalar, rodar, testar, migrar o banco. Incluir um `.env.example` sem valores reais.
+Requisitos: Node 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` seguem o 22) e npm, que vem com o Node. A pasta `data/` precisa de um sistema de arquivos com hard links (seção 5).
+
+| Comando | Para quê |
+| --- | --- |
+| `npm install` | Instala as dependências (compila o better-sqlite3 na primeira vez) |
+| `cp .env.example .env` | Cria a configuração local: `DATA_DIR` (pasta do banco e dos arquivos, padrão `./data`) e `MAX_UPLOAD_MB` (até 20) |
+| `npm run db:migrate` | Cria ou atualiza o banco em `DATA_DIR/salvai.db`. Rodar na primeira vez e depois de cada `git pull` que trouxer migração |
+| `npm run dev` | Servidor de desenvolvimento em http://127.0.0.1:3000, recarrega ao salvar |
+| `npm run build` e `npm start` | Versão otimizada, também só em `127.0.0.1:3000`. Conferir no `build` que as rotas com dados saem como `ƒ` |
+| `npm test` | Roda todos os testes uma vez (Vitest) |
+| `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
+| `npm run lint` | Confere o código com o ESLint |
+| `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
+
+- Se o app disser que faltam migrações, rode `npm run db:migrate`.
+- Para parar o servidor, `Ctrl+C` no terminal.
+- O roteiro manual do critério da etapa 1 (enviar, reiniciar, abrir) está no `README.md`.
+- Conferidos num clone limpo em 09/12/2026, com Node 22.23 e npm 10.9.
 
 ## 7. Telas
 
