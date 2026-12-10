@@ -1,0 +1,13 @@
+Salvai - marca v3 (Toni vetorizado a partir da arte do Gemini)
+
+logo/    simbolo (cabeca do Toni), logo horizontal claro e escuro, SVG e PNG
+icones/  favicon (cabeca maior, vale em 16/32 px), icone de app (1024), .ico
+mascote/ ilustracao original do Toni (PNG) para cartoes grandes e telas vazias
+
+Cores do mascote (so na ilustracao, nunca na interface):
+  contorno #3A2013  corpo #A8795D  sombra #90634B  luz #D3A88C  armacao #A14E1C
+Cores da marca:
+  grafite #1E293B  papel #FAF8F5  amarelo #F59E0B (acento do i e botao principal)
+
+Limites: o texto "salvai" nos SVG ja esta convertido em contornos (Plus Jakarta Sans 800).
+Em 16 px o Toni vira uma mancha de bicho com oculos; legivel, mas sem detalhes.
