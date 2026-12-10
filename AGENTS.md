@@ -713,6 +713,8 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Verde `#166534`:** só "confirmado".
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn.
+- **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
+- **Erros de formulário** ficam neutros (texto e ícone) até a decisão da seção 15. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
 
 ### Marca
 
@@ -722,7 +724,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 
 ### Layout
 
-- **Menu lateral claro** (fundo branco com borda à direita), de cima para baixo: logo; seletor "Semestre 2026/2"; "Hoje"; "Calendário" (desativado por enquanto); lista de disciplinas do semestre, cada uma com a bolinha de cor; "+ Disciplina".
+- **Menu lateral claro** (fundo branco com borda à direita), de cima para baixo: logo; seletor "Semestre 2026/2"; "Hoje"; "Calendário" (desativado por enquanto); lista de disciplinas do semestre, cada uma com a bolinha de cor; "+ Disciplina". O item ativo não tem fundo: só o fio amarelo e o texto em negrito.
 - **Cabeçalho** de cada tela com o título e o botão amarelo "Enviar arquivo".
 - **Tela "Hoje" (etapa futura):** no estilo Duolingo, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
 
