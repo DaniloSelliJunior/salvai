@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Próxima: etapa 2.
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 e 2 feitos (seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -427,6 +427,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 - Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início. Semestres podem se sobrepor (ver "Semestre atual", seção 7).
 - O usuário único é criado na primeira execução com nome padrão e e-mail vazio. O e-mail passa a ser obrigatório no login, na etapa 10.
 - As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados. Um horário novo vale a partir de uma data: aulas passadas não mudam, as futuras são recalculadas.
+- Regra em `generateLessons()` (`src/domain/generate-lessons.ts`): o dia da semana segue a ISO 8601 (1 = segunda, 7 = domingo); a validade inclui os dois dias das pontas, vazia vale o semestre inteiro e o que passar do semestre é cortado. **Trocar o horário a partir de uma data** são dois horários: o antigo válido até a véspera e o novo a partir da data, por isso o dia da troca tem só a aula nova. Duas faixas da mesma disciplina no mesmo dia geram duas aulas. Cada aula sai com o horário de origem (`slotId`) e a data, o par que a identifica.
 - O material guarda só o estado do arquivo. O estado da leitura da IA fica na Tarefa da IA; "descartado" vale para a leitura, nunca para o arquivo.
 - Do plano de ensino, a etapa 2 salva só provas e trabalhos (Evento com data, Avaliação com nome e peso). A leitura completa (regra de média, tópicos, limite de faltas) fica no rascunho da tarefa, para as etapas 3 e 4 usarem sem chamar a IA de novo.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
@@ -688,7 +689,7 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 
 1. **Documentação** do Gemini e do `instrumentation.ts` (feito em 10/12/2026; resultado na seção 4 e abaixo).
-2. **Regra pura `generateLessons()`:** horários com validade, período do semestre e feriados → aulas. Testes: feriado, troca de horário a partir de uma data, semestre que começa no meio da semana, aula no último dia.
+2. **Regra pura `generateLessons()`** (feito em 10/12/2026): horários com validade, período do semestre e feriados → aulas. Testes: semestre que começa e termina no meio da semana, aula no primeiro e no último dia, feriado, troca de horário a partir de uma data (sem aula repetida no dia da troca), validade além do semestre, duas aulas da mesma disciplina no mesmo dia, disciplina sem horário e datas iguais em qualquer fuso do computador.
 3. **Banco:** `schedule_slots` (com validade), `lessons`, `events` (prova, trabalho, feriado, outro), `assessments` (nome e peso, ligados ao evento; notas ficam para a etapa 3) e `ai_jobs`. O material passa a guardar só o estado do arquivo. Migração, consultas e testes de integridade.
 4. **Cadastro manual:** horário por disciplina, provas e trabalhos (data e peso), feriados; as aulas são geradas sozinhas. Pronto quando um semestre é montado sem IA (princípio 4).
 5. **Lista por semana:** aulas, provas e trabalhos do semestre agrupados por semana, com feriados. O item "Calendário" do menu passa a abrir essa lista.
@@ -761,6 +762,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | Tentativas: 429, rede ou servidor contam nas 5, espera crescente até 15 min; resposta inválida tem uma nova tentativa e vai para o cadastro manual | Respeita o limite gratuito sem esconder resposta ruim |
 | Sem biblioteca de PDF na etapa 2: página citada só como referência; `[!]` marca página ausente | Conferir a página depende da extração de texto (etapa 4 ou 6) |
 | Aviso de privacidade na primeira vez e linha fixa "o arquivo vai para o Google"; o autor recorta a matrícula dos prints | Os termos gratuitos permitem uso do conteúdo e leitura humana |
+| Datas sem hora calculadas como contagem de dias, com números inteiros, sem `Date` (`src/domain/calendar-date.ts`) | Um `Date` sempre tem hora e fuso: no Brasil, `new Date("2026-08-03")` cai às 21h do dia 2, e a aula apareceria um dia antes |
 | Novas tentativas só pela fila: o SDK roda sem repetir (`maxRetries: 0` e `automatic_continuation: false` na Interactions API) | Senão um 429 viraria várias chamadas e gastaria a cota sem controle |
 | Leitura com IA só até 14 MB, arquivo embutido no pedido; sem Files API na etapa 2 | 14 MB em base64 cabem no limite de 20 MB do pedido; a Files API é mais um passo (envio, espera do `ACTIVE`, limpeza) que ainda não faz falta |
 | Interactions API, não `generateContent` | Estável (GA) desde junho de 2026 e indicada para código novo; o `generateContent` virou legado |
