@@ -156,6 +156,7 @@ export function UploadDialog({
                 ref={fileInput}
                 type="file"
                 accept="application/pdf,image/jpeg,image/png,image/webp"
+                aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "upload-error" : undefined}
                 onChange={() => setError(undefined)}
               />

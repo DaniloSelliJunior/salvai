@@ -676,7 +676,6 @@ Decidir com o autor antes da etapa indicada.
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
 | Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
-| `--destructive` usa o terracota do guia, mas terracota é só "em risco": erros de formulário (nome repetido, data inválida) também saem em terracota. Que cor usam os erros? | 1 |
 
 ## 16. Identidade visual e layout
 
@@ -691,7 +690,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `graphite` | `#1E293B` | **só texto**, nunca fundo |
 | `highlight` (`primary`) | `#F59E0B` | botão principal e fio de 4 px do item ativo do menu |
 | `highlight-soft` | `#FEF3C7` | fundo de leitura incerta da IA |
-| `risk` | `#B4441F` | "em risco" |
+| `risk` (`destructive`) | `#B4441F` | "em risco" e erro de formulário |
 | `ok` | `#166534` | "confirmado" |
 | `link` (`ring`) | `#1D4ED8` | fontes, links e foco; etiqueta com fundo `link-soft` (`#EAF0FD`) |
 | `disc-1` a `disc-4` | roxo, azul, rosa, índigo | bolinha de cor das disciplinas, em rodízio pela ordem de criação |
@@ -706,7 +705,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Regras de cor (cada cor tem um único significado)
 
 - **Amarelo `#F59E0B`:** só o botão principal (ex.: "Enviar arquivo") e um fio de 4 px à esquerda do item ativo do menu. Nunca fundo do item, nunca texto. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
-- **Terracota `#B4441F`:** só "em risco", sempre com ícone e texto.
+- **Terracota `#B4441F`:** só "problema que exige ação do usuário": "em risco" e erro de formulário. Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn.
 - **"Precisa de X"** é neutro, sem cor.
 - **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto".
 - **Azul `#1D4ED8`:** fontes e links, como etiqueta com fundo azul claro.
@@ -714,7 +713,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn.
 - **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
-- **Erros de formulário** ficam neutros (texto e ícone) até a decisão da seção 15. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
+- **Erros de formulário** em terracota, com ícone, texto e borda do campo. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
 
 ### Marca
 

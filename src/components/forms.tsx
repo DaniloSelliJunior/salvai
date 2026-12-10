@@ -34,13 +34,14 @@ function useFormAction(action: Action, onDone?: () => void) {
   }, EMPTY);
 }
 
-// Error messages stay neutral (text + icon) until the error color is decided
-// (AGENTS.md, section 15): terracotta means only "at risk".
+// Form errors use terracotta ("a problem the user must act on"), always with
+// icon and text; the field itself gets the terracotta border via aria-invalid
+// (AGENTS.md, section 16).
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="flex items-center gap-1.5 text-sm text-foreground">
-      <CircleAlert className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    <p id={id} role="alert" className="flex items-center gap-1.5 text-sm text-destructive">
+      <CircleAlert className="size-4 shrink-0" aria-hidden />
       {message}
     </p>
   );
@@ -57,7 +58,13 @@ function Field({
   return (
     <div className="grid gap-2">
       <Label htmlFor={name}>{label}</Label>
-      <Input id={name} name={name} aria-describedby={error ? errorId : undefined} {...input} />
+      <Input
+        id={name}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        {...input}
+      />
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
       <FieldError id={errorId} message={error} />
     </div>
