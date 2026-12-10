@@ -21,8 +21,9 @@ export function courseInitials(name: string): string {
   if (source.length === 0) return "?";
   if (source.length === 1) return source[0].slice(0, 2).toUpperCase();
 
-  // Numbers stay whole ("2", "II" stays "I" + "I" would be wrong, so roman
-  // numerals in capitals also stay whole).
+  // Numbers and roman numerals stay whole: "Computadores 2" gives "2" and
+  // "Cálculo II" gives "II" (taking only the first letter would turn "II"
+  // into "I"). Roman numerals only count when written in capitals.
   const parts = source.map((word) =>
     /^\d+$/.test(word) || /^[IVX]+$/.test(word) ? word : word[0],
   );

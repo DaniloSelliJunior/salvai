@@ -36,6 +36,7 @@
   --color-link-edge: var(--link-edge);
   --color-border-strong: var(--border-strong);
   --color-feature: var(--feature);
+  --color-on-solid: var(--on-solid);
   --color-feature-edge: var(--feature-edge);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-disc-1: var(--disc-1);
@@ -93,7 +94,7 @@
 }
 
 :root {
-  --radius: 0.875rem; /* 14 px, cantos do estilo Duolingo */
+  --radius: 0.875rem; /* 14 px, cantos dos cartões com degrau */
   /* Salvaí — cada cor tem um único significado */
   --paper: oklch(0.980 0.005 78.3);        /* #FAF8F5 fundo */
   --surface: oklch(1 0 0);                  /* #FFFFFF cartões e menu */
@@ -108,7 +109,7 @@
   --link: oklch(0.488 0.217 264.4);         /* #1D4ED8 fonte, link, foco */
   --link-soft: oklch(0.954 0.019 266);      /* #EAF0FD */
   --side-muted: oklch(0.711 0.035 256.8);   /* #94A3B8 */
-  /* Bordas "de degrau" do estilo Duolingo: a borda de baixo, mais grossa,
+  /* Bordas "de degrau" (cartões com degrau): a borda de baixo, mais grossa,
      usa um tom mais escuro da própria cor. */
   --highlight-edge: oklch(0.623 0.141 61.8);  /* #C2700A */
   --link-edge: oklch(0.809 0.096 251.8);      /* #93C5FD */
@@ -117,6 +118,9 @@
      texto branco (5,2:1). */
   --feature: oklch(0.546 0.215 262.9);        /* #2563EB */
   --feature-edge: oklch(0.424 0.181 265.6);   /* #1E40AF */
+  /* Texto, ícones e barra sobre cor sólida (selo da disciplina, cartão de
+     destaque). Transparências usam o mesmo token: bg-on-solid/15. */
+  --on-solid: oklch(1 0 0);                   /* #FFFFFF */
   /* Selo de cada disciplina (iniciais em branco), em rodízio de seis.
      Nenhuma é verde, terracota ou amarela, que têm outro significado.
      Todas passam de 5:1 com texto branco. */

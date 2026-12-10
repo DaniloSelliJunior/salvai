@@ -41,9 +41,9 @@ export function MaterialList({
                 </span>
               </span>
               {material.reviewStatus === "confirmed" && (
-                <Badge variant="ok" className="hidden sm:inline-flex">
+                <Badge variant="ok" className="px-1.5 sm:px-2.5">
                   <CircleCheck aria-hidden />
-                  Confirmado
+                  <span className="sr-only sm:not-sr-only">Confirmado</span>
                 </Badge>
               )}
               <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />

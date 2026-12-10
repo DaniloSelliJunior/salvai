@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Toni } from "@/components/brand/toni";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 // Empty list: Toni, a short title, what to do next and, when there is one,
 // the button that does it. Dashed border: "this space is waiting for you".
@@ -21,7 +22,7 @@ export function EmptyState({
         <p className="font-display text-lg font-extrabold">{title}</p>
         {description && <p className="max-w-md text-[15px] text-muted-foreground">{description}</p>}
         {action && (
-          <Link href={action.href} className={buttonVariants({ variant: "outline", className: "mt-3" })}>
+          <Link href={action.href} className={cn(buttonVariants({ variant: "outline" }), "mt-3")}>
             <Plus />
             {action.label}
           </Link>

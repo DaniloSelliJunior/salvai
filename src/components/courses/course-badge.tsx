@@ -13,14 +13,14 @@ const COLORS = [
 ];
 
 const SIZES = {
-  sm: "size-8 rounded-[10px] border-b-[3px]",
+  sm: "size-9 rounded-[11px] border-b-[3px]",
   md: "size-12 rounded-[14px] border-b-4",
   lg: "size-16 rounded-[18px] border-b-[5px]",
 };
 
 // Four letters ("AOC2") need a smaller font to fit the tile.
 const TEXT = {
-  sm: ["text-[11px]", "text-[9px]"],
+  sm: ["text-xs", "text-[10px]"],
   md: ["text-sm", "text-xs"],
   lg: ["text-lg", "text-base"],
 };
@@ -44,7 +44,7 @@ export function CourseBadge({
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 items-center justify-center font-display font-extrabold tracking-tight text-white",
+        "inline-flex shrink-0 items-center justify-center font-display font-extrabold tracking-tight text-on-solid",
         COLORS[position % COLORS.length],
         SIZES[size],
         TEXT[size][initials.length >= 4 ? 1 : 0],

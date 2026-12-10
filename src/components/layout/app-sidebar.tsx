@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 type TermOption = { id: string; name: string };
 type CourseOption = { id: string; name: string };
 
-// Graphite menu (version C), Duolingo-style items: tall, rounded, with an
+// Graphite menu (version C), items with the stepped style: tall, rounded, with an
 // icon tile. The active item is a light box with a yellow border: on the dark
 // menu, yellow is the "you are here" marker (AGENTS.md, section 16).
 const NAV_ITEM =

@@ -654,7 +654,7 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - O arquivo vai por stream (`FileStorage.read`), sem carregar tudo na memória. **Sem `Content-Length`:** o Next descarta esse cabeçalho nas respostas de rota e envia em pedaços (`Transfer-Encoding: chunked`), porque o corpo pode ter sido alterado no caminho.
    - Rotas de leitura conferem só o `Host` (`isLocalHost`), contra DNS rebinding; um link vindo de outro site pode abrir o arquivo, mas esse site não consegue ler o conteúdo.
    - Linha sem arquivo no disco (não deveria acontecer): 404 `file_missing` e registro no log do servidor.
-6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina com os materiais (lista, envio com a pergunta de arquivo repetido, abrir). Visual refeito no estilo Duolingo depois (seção 16).
+6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina com os materiais (lista, envio com a pergunta de arquivo repetido, abrir). Visual refeito depois, com cartões com degrau (seção 16).
 7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
 8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
 
@@ -720,10 +720,11 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 
 | Token | Cor | Uso único |
 | --- | --- | --- |
-| `surface` | `#FFFFFF` | fundo da página, cartões e menu lateral (`background`) |
+| `surface` | `#FFFFFF` | fundo da página e dos cartões (`background`) |
 | `paper` | `#FAF8F5` | preenchimentos suaves: passar o mouse, quadrado dos ícones, trilho da barra (`muted`) |
 | `graphite` | `#1E293B` | texto e **fundo do menu lateral** (`sidebar`); em nenhum outro fundo |
 | `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre |
+| `on-solid` | `#FFFFFF` | texto, ícones e barra sobre cor sólida (selo da disciplina, cartão `feature`); transparências com o mesmo token (`bg-on-solid/15`). Nunca `white` escrito à mão |
 | `highlight` (`primary`) | `#F59E0B` | botão principal; o degrau dele é `highlight-edge` (`#C2700A`) |
 | `highlight-soft` | `#FEF3C7` | fundo de leitura incerta da IA |
 | `risk` (`destructive`) | `#B4441F` | "em risco" e erro de formulário |
@@ -732,7 +733,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `border` / `border-strong` | `#EEE9E1` / `#E2DCD2` | bordas de cartões / bordas de botões neutros e campos |
 | `disc-1` a `disc-6` | violeta, ciano, rosa, ardósia, ameixa, índigo (`-edge`: tom mais escuro) | selo das disciplinas, em rodízio de seis pela ordem de criação; nenhuma é verde, terracota ou amarela, e todas passam de 5:1 com texto branco |
 
-- **Estilo Duolingo:** cartões e botões com borda de 2 px e um "degrau" embaixo (borda inferior de 4 a 5 px, num tom mais escuro), que some ao apertar. Cantos de 14 px nos botões e campos e de 18 a 20 px nos cartões e diálogos. Botões e campos com 44 px de altura. Títulos e botões em Plus Jakarta Sans ExtraBold.
+- **Cartões com degrau:** cartões e botões com borda de 2 px e um "degrau" embaixo (borda inferior de 4 a 5 px, num tom mais escuro), que some ao apertar. Cantos de 14 px nos botões e campos e de 18 a 20 px nos cartões e diálogos. Botões e campos com 44 px de altura. Títulos e botões em Plus Jakarta Sans ExtraBold.
 - Ficaram de fora do guia: as cores do Toni (`--fur*`), o `--chart-5` que as usava (agora `side-muted`) e o tema escuro (`.dark`), que era o genérico do shadcn, sem as cores da marca.
 
 ### Fontes
@@ -751,26 +752,26 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado".
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
-- **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn.
+- **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn. Branco sobre cor sólida é `on-solid`. Exceção: o véu escuro atrás de diálogos e do menu no celular (`bg-black/10`), que vem do shadcn.
 - **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
 - **Erros de formulário** em terracota, com ícone, texto e borda do campo. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
 
 ### Marca
 
 - Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
-- Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, versão escura, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
+- Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, logo para fundo claro, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
 - A ilustração do Toni (`mascote/toni-positivo.png`) tem fundo transparente, quadrada, 640 px. Ao trocar o arquivo em desenvolvimento, apague `.next/dev/cache/images`, senão o Next continua servindo a versão antiga.
 
 ### Layout
 
-- **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido; "Hoje" e "Calendário" com ícone em quadrado (desativados por enquanto); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
+- **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido; "Hoje" e "Calendário" com ícone em quadrado (desativados por enquanto); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título e a seção "Materiais" com a contagem. Sem abas enquanto houver só uma: as abas da seção 7.4 voltam quando existir a segunda.
-- **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data, etiqueta de status.
+- **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data, etiqueta de status. No celular, a etiqueta mostra só o ícone, e o texto fica para o leitor de tela.
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
-- **Tela "Hoje" (etapa futura):** no estilo Duolingo, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
+- **Tela "Hoje" (etapa futura):** com cartões com degrau, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

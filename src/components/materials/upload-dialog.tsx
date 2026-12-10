@@ -147,7 +147,11 @@ export function UploadDialog({
           >
             <DialogHeader>
               <DialogTitle>Enviar arquivo</DialogTitle>
-              <DialogDescription>O arquivo fica guardado na disciplina e abre quando você quiser.</DialogDescription>
+              <DialogDescription>
+                {courseId === TERM_WIDE
+                  ? "O arquivo fica guardado no semestre e abre quando você quiser."
+                  : "O arquivo fica guardado na disciplina e abre quando você quiser."}
+              </DialogDescription>
             </DialogHeader>
 
             <div className="grid gap-2">
@@ -179,7 +183,12 @@ export function UploadDialog({
                 onChange={(event) => choose(event.currentTarget.files)}
               />
               {chosen ? (
-                <div className="flex items-center gap-3 rounded-[16px] border-2 border-border p-3">
+                <div
+                  className={cn(
+                    "flex items-center gap-3 rounded-[16px] border-2 border-border p-3",
+                    error && "border-destructive",
+                  )}
+                >
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground">
                     <FileText className="size-5" aria-hidden />
                   </span>

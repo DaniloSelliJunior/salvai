@@ -34,15 +34,15 @@ export function TermProgressCard({
   return (
     <section
       aria-label="Andamento do semestre"
-      className="flex flex-col gap-4 rounded-[22px] border-b-[5px] border-feature-edge bg-feature p-6 text-white sm:flex-row sm:items-center sm:gap-8"
+      className="flex flex-col gap-4 rounded-[22px] border-b-[5px] border-feature-edge bg-feature p-6 text-on-solid sm:flex-row sm:items-center sm:gap-8"
     >
       <div className="flex items-center gap-4 sm:w-72 sm:shrink-0">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-[16px] bg-white/15">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-[16px] bg-on-solid/15">
           <GraduationCap className="size-8" aria-hidden />
         </span>
         <div>
           <p className="font-display text-xl font-extrabold tabular-nums">{headline}</p>
-          <p className="text-sm text-white/85 tabular-nums">{detail}</p>
+          <p className="text-sm text-on-solid/85 tabular-nums">{detail}</p>
         </div>
       </div>
       <div className="grid flex-1 gap-2">
@@ -52,11 +52,11 @@ export function TermProgressCard({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Parte do semestre que já passou"
-          className="h-3.5 overflow-hidden rounded-full bg-white/20"
+          className="h-3.5 overflow-hidden rounded-full bg-on-solid/20"
         >
-          <div className="h-full rounded-full bg-white" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-full bg-on-solid" style={{ width: `${percent}%` }} />
         </div>
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-white/90 tabular-nums">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-on-solid/90 tabular-nums">
           <Flag className="size-4 shrink-0" aria-hidden />
           {progress.status === "during"
             ? `${percent}% do semestre já passou`

@@ -7,7 +7,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // Salvaí (estilo Duolingo): botões com "degrau", uma borda de baixo de
+        // Salvaí (cartões com degrau): botões com "degrau", uma borda de baixo de
         // 4 px num tom mais escuro, que some ao apertar. Fonte dos títulos.
         default:
           "rounded-[14px] border-0 border-b-4 border-highlight-edge bg-primary font-display text-[15px] font-extrabold text-primary-foreground hover:brightness-105 active:not-aria-[haspopup]:translate-y-0.5 active:border-b-2",
