@@ -1,60 +1,57 @@
-import { CircleCheck, FileImage, FileText, SquareArrowOutUpRight } from "lucide-react";
-import { Toni } from "@/components/brand/toni";
+import { CircleCheck, ExternalLink, FileImage, FileText } from "lucide-react";
+import { EmptyState } from "@/components/layout/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import type { Material } from "@/db/materials";
 import { formatBytes, formatInstant } from "@/lib/format";
 
-// Materials of a course (or of the term), newest first. "Abrir" opens the
+// Materials of a course (or of the term), newest first. Each row opens the
 // file in a new tab through GET /api/materials/[id]/file.
-export function MaterialList({ materials, empty }: { materials: Material[]; empty: string }) {
-  if (materials.length === 0) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
-          <Toni size={120} />
-          <p className="font-medium">{empty}</p>
-          <p className="text-sm text-muted-foreground">
-            Use o botão &quot;Enviar arquivo&quot; no topo da página.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+export function MaterialList({
+  materials,
+  empty,
+  emptyHint = 'Use o botão "Enviar arquivo" no topo da página.',
+}: {
+  materials: Material[];
+  empty: string;
+  emptyHint?: string;
+}) {
+  if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} />;
 
   return (
-    <Card className="py-0">
-      <ul className="divide-y">
-        {materials.map((material) => {
-          const Icon = material.mimeType === "application/pdf" ? FileText : FileImage;
-          return (
-            <li key={material.id} className="flex items-center gap-4 px-5 py-4">
-              <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <a
-                  href={`/api/materials/${material.id}/file`}
-                  target="_blank"
-                  rel="noopener"
-                  className="flex items-center gap-1.5 font-medium text-link hover:underline"
-                >
-                  <span className="truncate">{material.originalName}</span>
-                  <SquareArrowOutUpRight className="size-3.5 shrink-0" aria-hidden />
-                  <span className="sr-only">(abre em nova aba)</span>
-                </a>
-                <p className="text-sm text-muted-foreground">
-                  {formatBytes(material.sizeBytes)} · enviado em {formatInstant(material.uploadedAt)}
-                </p>
-              </div>
+    <ul className="overflow-hidden rounded-[20px] border-2 border-b-[5px] border-border">
+      {materials.map((material) => {
+        const isPdf = material.mimeType === "application/pdf";
+        const Icon = isPdf ? FileText : FileImage;
+        return (
+          <li key={material.id} className="border-b-2 border-border last:border-b-0">
+            <a
+              href={`/api/materials/${material.id}/file`}
+              target="_blank"
+              rel="noopener"
+              className="group flex items-center gap-4 px-5 py-4 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground group-hover:bg-background">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{material.originalName}</span>
+                <span className="block text-sm text-muted-foreground tabular-nums">
+                  {isPdf ? "PDF" : "Imagem"} · {formatBytes(material.sizeBytes)} · enviado em{" "}
+                  {formatInstant(material.uploadedAt)}
+                </span>
+              </span>
               {material.reviewStatus === "confirmed" && (
-                <Badge variant="ok">
+                <Badge variant="ok" className="hidden sm:inline-flex">
                   <CircleCheck aria-hidden />
                   Confirmado
                 </Badge>
               )}
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+              <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

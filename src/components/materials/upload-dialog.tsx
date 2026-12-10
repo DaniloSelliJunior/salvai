@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { FileText, Upload, UploadCloud, X } from "lucide-react";
 import { FieldError } from "@/components/forms/field";
 import {
   AlertDialog,
@@ -24,7 +24,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -33,7 +32,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatInstant } from "@/lib/format";
+import { formatBytes, formatInstant } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 // Select needs a string; this one means "no course, a file of the term".
 const TERM_WIDE = "term";
@@ -64,6 +64,22 @@ export function UploadDialog({
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [duplicate, setDuplicate] = useState<Duplicate>();
+  const [chosen, setChosen] = useState<File>();
+  const [dragging, setDragging] = useState(false);
+
+  // The hidden <input type="file"> stays the single source of the file, so
+  // choosing by click and by dropping work the same way.
+  function choose(files: FileList | null) {
+    const file = files?.[0];
+    if (fileInput.current && files) fileInput.current.files = files;
+    setChosen(file);
+    setError(undefined);
+  }
+
+  function clearFile() {
+    if (fileInput.current) fileInput.current.value = "";
+    setChosen(undefined);
+  }
 
   const items = [
     { value: TERM_WIDE, label: "Arquivo do semestre (sem disciplina)" },
@@ -109,6 +125,7 @@ export function UploadDialog({
     setOpen(next);
     if (next) {
       setError(undefined);
+      setChosen(undefined);
       setCourseId(defaultCourseId ?? TERM_WIDE);
     }
   }
@@ -130,7 +147,7 @@ export function UploadDialog({
           >
             <DialogHeader>
               <DialogTitle>Enviar arquivo</DialogTitle>
-              <DialogDescription>PDF ou imagem (JPEG, PNG ou WebP), até 20 MB.</DialogDescription>
+              <DialogDescription>O arquivo fica guardado na disciplina e abre quando você quiser.</DialogDescription>
             </DialogHeader>
 
             <div className="grid gap-2">
@@ -151,20 +168,66 @@ export function UploadDialog({
 
             <div className="grid gap-2">
               <Label htmlFor="upload-file">Arquivo</Label>
-              <Input
+              <input
                 id="upload-file"
                 ref={fileInput}
                 type="file"
+                className="sr-only"
                 accept="application/pdf,image/jpeg,image/png,image/webp"
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "upload-error" : undefined}
-                onChange={() => setError(undefined)}
+                onChange={(event) => choose(event.currentTarget.files)}
               />
+              {chosen ? (
+                <div className="flex items-center gap-3 rounded-[16px] border-2 border-border p-3">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground">
+                    <FileText className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{chosen.name}</span>
+                    <span className="block text-sm text-muted-foreground tabular-nums">
+                      {formatBytes(chosen.size)}
+                    </span>
+                  </span>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={clearFile}>
+                    <X />
+                    <span className="sr-only">Trocar arquivo</span>
+                  </Button>
+                </div>
+              ) : (
+                <label
+                  htmlFor="upload-file"
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setDragging(false);
+                    choose(event.dataTransfer.files);
+                  }}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-center gap-2 rounded-[16px] border-2 border-dashed border-border-strong px-4 py-8 text-center transition-colors hover:bg-muted",
+                    dragging && "border-link-edge bg-link-soft",
+                    error && "border-destructive",
+                  )}
+                >
+                  <UploadCloud className="size-8 text-muted-foreground" aria-hidden />
+                  <span className="font-display text-[15px] font-bold">
+                    Arraste o arquivo aqui ou clique para escolher
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    PDF ou imagem (JPEG, PNG ou WebP), até 20 MB
+                  </span>
+                </label>
+              )}
               <FieldError id="upload-error" message={error} />
             </div>
 
             <DialogFooter>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+                <Upload />
                 {pending ? "Enviando…" : "Enviar"}
               </Button>
             </DialogFooter>

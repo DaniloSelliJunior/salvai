@@ -8,9 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export default function NewTermPage() {
   return (
     <AppShell>
-      <PageHeader title="Novo semestre" />
+      <PageHeader title="Novo semestre" description="Comece pelo nome e pelas datas. Disciplinas e arquivos vêm depois." />
       <PageBody>
-        <div className="grid max-w-3xl items-center gap-6 md:grid-cols-[1fr_auto]">
+        <div className="grid max-w-3xl items-center gap-8 md:grid-cols-[1fr_auto]">
           <Card>
             <CardHeader>
               <CardTitle>Dados do semestre</CardTitle>
@@ -22,7 +22,7 @@ export default function NewTermPage() {
               <TermForm action={createTermAction} />
             </CardContent>
           </Card>
-          <Toni size={180} className="hidden md:block" />
+          <Toni size={200} className="hidden md:block" />
         </div>
       </PageBody>
     </AppShell>

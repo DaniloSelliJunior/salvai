@@ -32,10 +32,21 @@
   --color-link: var(--link);
   --color-link-soft: var(--link-soft);
   --color-side-muted: var(--side-muted);
+  --color-highlight-edge: var(--highlight-edge);
+  --color-link-edge: var(--link-edge);
+  --color-border-strong: var(--border-strong);
   --color-disc-1: var(--disc-1);
   --color-disc-2: var(--disc-2);
   --color-disc-3: var(--disc-3);
   --color-disc-4: var(--disc-4);
+  --color-disc-5: var(--disc-5);
+  --color-disc-6: var(--disc-6);
+  --color-disc-1-edge: var(--disc-1-edge);
+  --color-disc-2-edge: var(--disc-2-edge);
+  --color-disc-3-edge: var(--disc-3-edge);
+  --color-disc-4-edge: var(--disc-4-edge);
+  --color-disc-5-edge: var(--disc-5-edge);
+  --color-disc-6-edge: var(--disc-6-edge);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -79,7 +90,7 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.875rem; /* 14 px, cantos do estilo Duolingo */
   /* Salvaí — cada cor tem um único significado */
   --paper: oklch(0.980 0.005 78.3);        /* #FAF8F5 fundo */
   --surface: oklch(1 0 0);                  /* #FFFFFF cartões e menu */
@@ -94,13 +105,30 @@
   --link: oklch(0.488 0.217 264.4);         /* #1D4ED8 fonte, link, foco */
   --link-soft: oklch(0.954 0.019 266);      /* #EAF0FD */
   --side-muted: oklch(0.711 0.035 256.8);   /* #94A3B8 */
-  /* Bolinha de cor de cada disciplina, em rodízio. */
-  --disc-1: oklch(0.491 0.241 292.6);
-  --disc-2: oklch(0.520 0.094 223.1);
-  --disc-3: oklch(0.525 0.199 4.0);
-  --disc-4: oklch(0.457 0.215 277.0);
+  /* Bordas "de degrau" do estilo Duolingo: a borda de baixo, mais grossa,
+     usa um tom mais escuro da própria cor. */
+  --highlight-edge: oklch(0.623 0.141 61.8);  /* #C2700A */
+  --link-edge: oklch(0.809 0.096 251.8);      /* #93C5FD */
+  --border-strong: oklch(0.896 0.015 80.7);   /* #E2DCD2 botões neutros */
+  /* Selo de cada disciplina (iniciais em branco), em rodízio de seis.
+     Nenhuma é verde, terracota ou amarela, que têm outro significado.
+     Todas passam de 5:1 com texto branco. */
+  --disc-1: oklch(0.541 0.247 293.0);  /* #7C3AED violeta */
+  --disc-2: oklch(0.520 0.094 223.1);  /* #0E7490 ciano */
+  --disc-3: oklch(0.525 0.199 4.0);    /* #BE185D rosa */
+  --disc-4: oklch(0.446 0.037 257.3);  /* #475569 ardósia */
+  --disc-5: oklch(0.518 0.226 323.9);  /* #A21CAF ameixa */
+  --disc-6: oklch(0.457 0.215 277.0);  /* #4338CA índigo */
+  --disc-1-edge: oklch(0.432 0.211 292.8);
+  --disc-2-edge: oklch(0.450 0.077 224.3);
+  --disc-3-edge: oklch(0.459 0.170 3.8);
+  --disc-4-edge: oklch(0.372 0.039 257.3);
+  --disc-5-edge: oklch(0.452 0.192 324.6);
+  --disc-6-edge: oklch(0.398 0.177 277.4);
 
-  --background: var(--paper);
+  /* Fundo branco, como na tela "Hoje" aprovada; o papel fica nos
+     preenchimentos suaves (muted). */
+  --background: var(--surface);
   --foreground: var(--graphite);
   --card: var(--surface);
   --card-foreground: var(--graphite);
@@ -110,14 +138,14 @@
   --primary-foreground: var(--graphite);
   --secondary: oklch(0.955 0.008 78);
   --secondary-foreground: var(--graphite);
-  --muted: oklch(0.955 0.008 78);
+  --muted: var(--paper);
   --muted-foreground: oklch(0.446 0.037 257.3);
   --accent: oklch(0.955 0.008 78);
   --accent-foreground: var(--graphite);
   --destructive: var(--risk);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.914 0.012 79.8);
-  --input: oklch(0.914 0.012 79.8);
+  --border: oklch(0.936 0.012 79.8);  /* #EEE9E1 */
+  --input: var(--border-strong);
   --ring: var(--link);
   --chart-1: var(--disc-1);
   --chart-2: var(--disc-2);
