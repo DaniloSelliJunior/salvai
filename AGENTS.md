@@ -698,6 +698,8 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Vitest resolve `@/` pelo `tsconfig.json` (`resolve.tsconfigPaths`) | Testar rotas que usam os mesmos imports do app, sem plugin extra |
 | `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
+| IA em segundo plano: tabela de tarefas no SQLite (estado, tentativas, próxima tentativa). O envio só salva o arquivo e responde; um processador no servidor roda uma tarefa por vez. No erro 429, espera o tempo que a API indicar ou aumenta a espera, com teto. Depois de 5 tentativas, abre o cadastro manual. Tarefas "rodando" voltam para "pendente" ao iniciar o app | Não perde trabalho se o app cair, respeita o limite da camada gratuita e não exige fila externa |
+| Horário que muda no meio do semestre: o novo vale a partir de uma data. Aulas passadas não mudam, as futuras são recalculadas. Material nunca é apagado nem desligado da disciplina; se uma aula futura some e tinha material, o material fica "sem aula" e o app pede confirmação | Nada que o estudante enviou se perde, e a mudança só mexe no futuro |
 
 ## 15. Em aberto
 
@@ -705,8 +707,6 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Como processar em segundo plano e reenfileirar após o erro 429? | 2 |
-| Se o horário mudar no meio do semestre, o que acontece com aulas que já têm material? | 2 |
 | A substitutiva troca a menor nota mesmo quando a nota dela é pior? | 3 |
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
 | Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
