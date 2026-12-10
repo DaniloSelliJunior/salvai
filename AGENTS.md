@@ -125,10 +125,15 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 
 ### Provedor de IA e privacidade
 
-- A chave da API fica em variável de ambiente no servidor, nunca no navegador nem no repositório.
-- Candidatos gratuitos: Gemini API, Groq e OpenRouter. Os limites mudam com frequência. Confirme se o modelo escolhido lê PDF e imagem.
-- Na camada gratuita do Gemini, o conteúdo enviado é usado para melhorar os produtos do Google. Não envie documentos com dados sensíveis ou de terceiros. Confira os termos atuais.
-- Limite estourado (erro 429): enfileirar o arquivo e tentar depois.
+- **Escolhido: Gemini, camada gratuita, pelo SDK oficial `@google/genai`.** A chave é criada pelo autor no Google AI Studio e fica só no `.env` (`GEMINI_API_KEY`; o `.env.example` traz o nome sem valor). Nunca no navegador nem no repositório.
+- **Conferido em 10/12/2026** (documentação em `aistudio.google.com/docs`; os endereços antigos `ai.google.dev/gemini-api/docs` redirecionam para lá). Conferir de novo antes de mexer no provedor:
+  - SDK `@google/genai` 3.9.0, exige Node 22 ou mais novo (o projeto já usa 22). O pacote antigo `@google/generative-ai` está descontinuado. O SDK recomenda a Interactions API para código novo; `generateContent` continua suportado.
+  - Modelos estáveis com camada gratuita: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite`. O modelo fica numa variável (`GEMINI_MODEL`), para trocar sem mexer no código. Os limites gratuitos (pedidos por minuto e por dia) não estão na documentação: aparecem no painel do AI Studio do projeto. A cota diária zera à meia-noite do horário do Pacífico (madrugada no Brasil).
+  - PDF: até 1.000 páginas e 50 MB. Imagens: JPEG, PNG e WebP aceitos. Pedido com arquivo embutido (base64): no máximo 20 MB no total, e o base64 aumenta o arquivo em um terço; acima disso, usar a Files API (gratuita, guarda o arquivo por 48 horas, esperar o estado `ACTIVE` antes de usar).
+  - Saída estruturada: JSON Schema (um subconjunto), gerado do Zod por `z.toJSONSchema`. Restrições como `maxLength` são ignoradas pela API, por isso o Zod confere de novo a resposta.
+  - Erros: 429 (limite), 500 e 503 pedem nova tentativa com espera crescente e um pouco de aleatoriedade; 400, 402 e 403 não devem ser repetidos. A documentação não promete um tempo de espera na resposta do 429.
+- **Privacidade (termos da camada gratuita):** o Google usa o conteúdo enviado e as respostas para melhorar seus produtos, e revisores humanos podem ler. Os termos dizem para não enviar informação sensível, confidencial ou pessoal à camada gratuita, exigem 18 anos ou mais e descrevem a API como uso de desenvolvedor, não de consumidor. O Brasil está entre os países atendidos. Por isso: aviso de privacidade na primeira vez que a IA é usada e uma linha fixa no diálogo ("o arquivo vai para o Google"); o autor recorta a matrícula dos prints antes de enviar.
+- Limite estourado e falhas temporárias seguem as regras da seção 11.
 
 ## 5. Execução e segurança
 
@@ -216,6 +221,7 @@ data/             banco e arquivos enviados (fora do Git)
 | Tentativa | `Attempt` |
 | Flashcard | `Flashcard` |
 | Tarefa | `Task` |
+| Tarefa da IA | `AiJob` |
 | Regra de média | `GradingRule` |
 
 ### Comandos
@@ -295,10 +301,12 @@ Sem calendário acadêmico, feriados são cadastrados à mão. Cursos anuais ou 
 +------------------------+-----------------------------------+
 ```
 
-- `[!]` marca o que a IA não conseguiu ler com segurança.
+- `[!]` é marcado pelo código, não pela IA: campo vazio, data fora do semestre, pesos que não somam 100%, página citada ausente e disciplina sem correspondência. Na etapa 2 a página aparece só como referência; conferir se ela existe fica para quando houver extração de texto (etapa 4 ou 6).
+- A leitura do horário propõe disciplinas: liga às existentes por `name_key` e mostra as novas para o estudante confirmar.
 - Arquivo repetido (mesmo hash) gera aviso.
-- Um plano novo mostra o que mudou antes de substituir.
-- Há o campo "Data da aula", sugerido pela IA a partir do conteúdo e do horário, e editável.
+- Um segundo plano da mesma disciplina pergunta se substitui o anterior ou cancela. Mostrar o que mudou fica para depois.
+- A pré-visualização embutida só entra depois de testar o PDF com `Content-Security-Policy: sandbox` dentro da página (o Chrome pode recusar).
+- O campo "Data da aula" e a classificação automática do envio são da etapa 4 (US08).
 
 ### 7.4 Disciplina
 
@@ -393,7 +401,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão) |
 | Semestre | usuário, nome, início, fim |
 | Disciplina | semestre, nome, professor (opcional), limite de faltas, faltas, regra de média |
-| Horário | disciplina, dia da semana, hora inicial e final, local |
+| Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
 | Aula | disciplina, data, título, resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
 | Avaliação | disciplina, nome, grupo, peso, nota máxima, nota obtida, evento |
@@ -407,13 +415,16 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | Tentativa | tópico, questão, resposta, acertou, data |
 | Flashcard | tópico, frente, verso, próxima revisão, intervalo |
 | Tarefa | disciplina, título, prazo, feita, lembrete |
+| Tarefa da IA | material, fluxo (horário ou plano), estado, tentativas, próxima tentativa, rascunho (JSON da leitura completa), erro |
 
 - Material pertence ao semestre e, quando for o caso, a uma disciplina. O print do horário e o calendário acadêmico são do semestre, sem disciplina.
 - Arquivo com hash igual a outro do mesmo usuário gera aviso; o usuário decide se envia mesmo assim.
 - Semestre ou disciplina com material não pode ser apagado, só renomeado. Apagar com confirmação fica para quando existir a exportação de backup.
 - Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início. Semestres podem se sobrepor (ver "Semestre atual", seção 7).
 - O usuário único é criado na primeira execução com nome padrão e e-mail vazio. O e-mail passa a ser obrigatório no login, na etapa 10.
-- As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados.
+- As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados. Um horário novo vale a partir de uma data: aulas passadas não mudam, as futuras são recalculadas.
+- O material guarda só o estado do arquivo. O estado da leitura da IA fica na Tarefa da IA; "descartado" vale para a leitura, nunca para o arquivo.
+- Do plano de ensino, a etapa 2 salva só provas e trabalhos (Evento com data, Avaliação com nome e peso). A leitura completa (regra de média, tópicos, limite de faltas) fica no rascunho da tarefa, para as etapas 3 e 4 usarem sem chamar a IA de novo.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
 
 ## 9. Regra de média
@@ -528,37 +539,45 @@ sequenceDiagram
   participant S as Servidor
   participant IA as Provedor de IA
   participant DB as Banco
-  E->>W: envia arquivo
+  E->>W: envia arquivo e escolhe "Ler horário" ou "Ler plano"
   W->>S: upload
-  S->>DB: salva material (processando)
-  S->>IA: classificar e extrair
+  S->>DB: salva material e cria tarefa (pendente)
+  S-->>W: responde na hora
+  Note over S: processador no servidor, uma tarefa por vez
+  S->>IA: extrair
   alt resposta válida
     IA-->>S: dados estruturados
-    S-->>W: tela de revisão
-    E->>W: corrige e confirma
+    S->>DB: guarda rascunho (aguardando revisão)
+    E->>W: abre a revisão, corrige e confirma
     W->>S: confirmação
-    S->>DB: salva eventos, avaliações e tópicos
-  else falha ou limite
+    S->>DB: salva horários, eventos e avaliações
+  else limite, rede ou servidor
+    S->>DB: volta para pendente, com espera crescente
+  else falhou de vez
     S->>DB: marca como falhou
-    S-->>W: cadastro manual ou tentar depois
+    S-->>W: cadastro manual
   end
 ```
 
-### Estados do material
+### Estados da leitura da IA (Tarefa da IA)
+
+O material não tem estes estados: ele só registra o arquivo, que nunca é descartado.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Enviado
-  Enviado --> Processando
-  Enviado --> Confirmado : envio manual, sem IA
-  Processando --> AguardandoRevisao
-  Processando --> Falhou
-  Falhou --> Processando : tentar de novo
-  Falhou --> Confirmado : cadastro manual
-  AguardandoRevisao --> Confirmado
-  AguardandoRevisao --> Descartado
-  Confirmado --> [*]
-  Descartado --> [*]
+  [*] --> Pendente : estudante escolhe "Ler horário" ou "Ler plano"
+  Pendente --> Rodando : processador pega a tarefa
+  Rodando --> Pendente : 429, rede ou servidor (até 5 tentativas, espera até 15 min)
+  Rodando --> Pendente : app reiniciou no meio
+  Rodando --> Rodando : resposta fora do formato (1 nova tentativa)
+  Rodando --> AguardandoRevisao : resposta válida
+  Rodando --> Falhou : tentativas esgotadas ou erro definitivo
+  Falhou --> Pendente : tentar de novo
+  Falhou --> Concluida : cadastro manual
+  AguardandoRevisao --> Concluida : estudante confirma
+  AguardandoRevisao --> Descartada : estudante descarta (o arquivo fica)
+  Concluida --> [*]
+  Descartada --> [*]
 ```
 
 ## 11. Fluxos da IA
@@ -569,7 +588,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 | --- | --- | --- |
 | Classificar | arquivo + lista de disciplinas | tipo, disciplina e data da aula sugeridos |
 | Ler horário | imagem ou PDF | horários por disciplina |
-| Ler plano de ensino | PDF | avaliações, regra de média, tópicos, faltas |
+| Ler plano de ensino | PDF | avaliações, regra de média, tópicos, faltas (a etapa 2 salva só provas e trabalhos; o resto fica no rascunho) |
 | Ligar material | material + tópicos | tópicos relacionados, com página |
 | Contar a história | resumo anterior + material da aula | trecho da aula e ligação com o que veio antes |
 | Resumir tópico | trechos dos materiais | resumo com fontes |
@@ -578,11 +597,13 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 ### Regras
 
+- A IA só lê quando o estudante pede ("Ler horário", "Ler plano"). Nada de classificar todo envio antes da etapa 4.
 - Toda saída estruturada é validada com Zod. Falhou: tentar mais uma vez e depois abrir o cadastro manual.
+- Erro 429, de rede ou do servidor do provedor (500, 503) conta nas 5 tentativas, com espera crescente até no máximo 15 minutos. Erro definitivo (400, 402, 403, chave inválida) vai direto para "falhou".
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
 - Resolver lista: duas resoluções independentes; divergência marca o item como duvidoso.
-- Fonte citada precisa existir no banco. O código confere arquivo e página antes de mostrar.
+- Fonte citada precisa existir no banco. O código confere arquivo e página antes de mostrar (a página, a partir da extração de texto; até lá ela aparece só como referência, e o `[!]` marca a página ausente).
 - Testes automatizados usam um provedor falso, sem chamar a API real.
 
 ### Como medir
@@ -616,7 +637,7 @@ Cada etapa termina com algo utilizável.
 | Etapa | Entrega | Pronta quando |
 | --- | --- | --- |
 | 1. Base | Semestres, disciplinas, envio de arquivos | Um arquivo enviado aparece na disciplina após reiniciar o app |
-| 2. Calendário | Leitura de horário e plano, tela de revisão | Um semestre real é montado só corrigindo detalhes |
+| 2. Calendário | Leitura de horário e plano, tela de revisão, lista de aulas e avaliações por semana (a tela de calendário 7.5 fica para depois) | Um semestre real é montado só corrigindo detalhes |
 | 3. Notas | Formulário, média, "quanto preciso" | Testes cobrem substitutiva, descarte, mínimo e recuperação |
 | 4. Tópicos | Tópicos ligados aos materiais e história da matéria | Clicar no tópico abre o material na página certa |
 | 5. Mapa mental | Visão em mapa com painel lateral | Edições e posições persistem |
@@ -657,6 +678,33 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina com os materiais (lista, envio com a pergunta de arquivo repetido, abrir). Visual refeito depois, com cartões com degrau (seção 16).
 7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
 8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
+
+### Etapa 2 em detalhe
+
+Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
+
+1. **Documentação** do Gemini e do `instrumentation.ts` (feito em 10/12/2026; resultado na seção 4 e abaixo).
+2. **Regra pura `generateLessons()`:** horários com validade, período do semestre e feriados → aulas. Testes: feriado, troca de horário a partir de uma data, semestre que começa no meio da semana, aula no último dia.
+3. **Banco:** `schedule_slots` (com validade), `lessons`, `events` (prova, trabalho, feriado, outro), `assessments` (nome e peso, ligados ao evento; notas ficam para a etapa 3) e `ai_jobs`. O material passa a guardar só o estado do arquivo. Migração, consultas e testes de integridade.
+4. **Cadastro manual:** horário por disciplina, provas e trabalhos (data e peso), feriados; as aulas são geradas sozinhas. Pronto quando um semestre é montado sem IA (princípio 4).
+5. **Lista por semana:** aulas, provas e trabalhos do semestre agrupados por semana, com feriados. O item "Calendário" do menu passa a abrir essa lista.
+6. **Interface `AiProvider` e provedor falso;** esquemas Zod do horário e do plano; normalização em código (datas em ISO dentro do semestre, ligação de disciplinas por `name_key`, marcas `[!]`). Testes: campo ausente volta vazio, JSON inválido, texto malicioso dentro do arquivo tratado como conteúdo, pesos que não somam 100%.
+7. **Tabela de tarefas e processador:** pega uma tarefa por vez com trava no banco; espera crescente com teto de 15 minutos; 5 tentativas; resposta inválida com uma nova tentativa; tarefas "rodando" voltam para "pendente" ao iniciar; ligado em `src/instrumentation.ts`. Testes com relógio e provedor falsos.
+8. **Teste da pré-visualização:** PDF e imagem dentro da página com `Content-Security-Policy: sandbox`, no Chrome e no Firefox. Decide o desenho da tela de revisão.
+9. **Envio com leitura:** no diálogo, "Ler horário" ou "Ler plano"; aviso de privacidade na primeira vez e a linha fixa "o arquivo vai para o Google"; a lista mostra Na fila, Lendo, Falhou ou Para revisar, atualizando sozinha.
+10. **Tela de revisão:** itens editáveis, `[!]`, página de referência; disciplinas novas propostas pelo horário; segundo plano da mesma disciplina pergunta se substitui ou cancela; Confirmar grava tudo numa transação; Descartar mantém o arquivo.
+11. **Provedor Gemini real** atrás da interface, com `GEMINI_API_KEY` e `GEMINI_MODEL` no `.env.example`; arquivo embutido ou Files API conforme o tamanho; conferir se o SDK já repete pedidos sozinho (ele depende do `p-retry`) para não somar com as tentativas do processador. Nenhum teste chama a API; teste manual com um arquivo real.
+12. **Troca de horário a partir de uma data:** recalcula só as aulas futuras. O caso "material sem aula" só pode acontecer quando o material tiver aula ligada (etapa 4); até lá, nada a confirmar.
+13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" no README.
+
+**`instrumentation.ts`, conferido em 10/12/2026** (documentação do Next 16.5 em `node_modules/next/dist/docs` e teste num clone do projeto):
+
+- `register()` roda uma vez por servidor, antes de aceitar pedidos, e precisa terminar: o processador é iniciado sem `await` no laço.
+- O arquivo é compilado também para o runtime Edge. Por isso `src/instrumentation.ts` só faz `await import("./instrumentation-node")` quando `process.env.NEXT_RUNTIME === "nodejs"`; tudo o que usa Node (banco, arquivos) fica no outro arquivo.
+- Não roda no `npm run build`. Roda uma vez no `npm start` e no `npm run dev`, e abre o banco normalmente.
+- No `npm run dev`, editar páginas ou o próprio arquivo de inicialização não chama `register()` de novo: **mudou o processador, reinicie o `npm run dev`**.
+- Não rodar `npm run dev` e `npm start` ao mesmo tempo com a mesma `DATA_DIR`: cada um teria um processador, e o de um devolveria para "pendente" a tarefa que o outro está rodando.
+- O guia de segundo plano do Next recomenda o Workflow SDK. Descartado: fora da Vercel ele precisa de Postgres (o modo local guarda em arquivos e é só para desenvolvimento) e seria mais uma dependência; a tabela no SQLite basta para um usuário.
 
 ## 14. Decisões tomadas
 
@@ -700,6 +748,20 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
 | IA em segundo plano: tabela de tarefas no SQLite (estado, tentativas, próxima tentativa). O envio só salva o arquivo e responde; um processador no servidor roda uma tarefa por vez. No erro 429, espera o tempo que a API indicar ou aumenta a espera, com teto. Depois de 5 tentativas, abre o cadastro manual. Tarefas "rodando" voltam para "pendente" ao iniciar o app | Não perde trabalho se o app cair, respeita o limite da camada gratuita e não exige fila externa |
 | Horário que muda no meio do semestre: o novo vale a partir de uma data. Aulas passadas não mudam, as futuras são recalculadas. Material nunca é apagado nem desligado da disciplina; se uma aula futura some e tinha material, o material fica "sem aula" e o app pede confirmação | Nada que o estudante enviou se perde, e a mudança só mexe no futuro |
+| IA: Gemini gratuito pelo SDK oficial `@google/genai`; chave só no `.env` (`GEMINI_API_KEY`) | Lê PDF e imagem de graça; o SDK oficial resolve envio de arquivo e JSON; a interface própria permite trocar |
+| A IA só lê quando o estudante escolhe "Ler horário" ou "Ler plano" | Gasta cota só no que importa; classificar todo envio é da etapa 4 |
+| Do plano, a etapa 2 salva só provas e trabalhos (data e peso); a leitura completa fica como rascunho JSON na tarefa; limite de faltas só no rascunho | Cada etapa cria só as tabelas que usa, sem chamar a IA de novo depois |
+| Feriados à mão na etapa 2; IA para o calendário acadêmico fica para depois | Menos um fluxo de IA agora |
+| Sem FullCalendar na etapa 2: lista de aulas e avaliações por semana; a tela 7.5 fica para depois | Entrega o que a US03 pede sem dependência nova |
+| Processador dentro do servidor do Next (`instrumentation.ts`) | Um comando só para rodar o app |
+| Tentativas: 429, rede ou servidor contam nas 5, espera crescente até 15 min; resposta inválida tem uma nova tentativa e vai para o cadastro manual | Respeita o limite gratuito sem esconder resposta ruim |
+| Sem biblioteca de PDF na etapa 2: página citada só como referência; `[!]` marca página ausente | Conferir a página depende da extração de texto (etapa 4 ou 6) |
+| Aviso de privacidade na primeira vez e linha fixa "o arquivo vai para o Google"; o autor recorta a matrícula dos prints | Os termos gratuitos permitem uso do conteúdo e leitura humana |
+| Segundo plano da mesma disciplina: substituir ou cancelar; mostrar o que mudou fica para depois | Simples agora, sem perder dado |
+| Horário com validade (início e fim) | Permite mudar o horário a partir de uma data |
+| Estado da leitura na Tarefa da IA; material só com o estado do arquivo; "descartado" é da leitura | O arquivo nunca some por causa da IA |
+| `[!]` marcado pelo código | A autoavaliação da IA não é confiável |
+| Leitura do horário propõe disciplinas, liga por `name_key` e o estudante confirma | Não duplica disciplinas e nada entra sem confirmação |
 
 ## 15. Em aberto
 
