@@ -9,7 +9,7 @@ import {
   cleanOriginalName,
   uploadMaterial,
   type UploadInput,
-} from "../../src/materials/upload-material";
+} from "../../src/services/upload-material";
 import { LocalFileStorage } from "../../src/storage/local-file-storage";
 import { sampleFiles } from "../helpers/files";
 import { createTestDb } from "../helpers/test-db";

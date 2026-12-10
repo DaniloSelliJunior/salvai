@@ -6,7 +6,7 @@ import { GET } from "../../src/app/api/materials/[id]/file/route";
 import { nameFields } from "../../src/domain/name-key";
 import { terms, users } from "../../src/db/schema";
 import { ensureSingleUser } from "../../src/db/users";
-import { uploadMaterial } from "../../src/materials/upload-material";
+import { uploadMaterial } from "../../src/services/upload-material";
 import { LocalFileStorage } from "../../src/storage/local-file-storage";
 import { sampleFiles } from "../helpers/files";
 import { createTestDb } from "../helpers/test-db";

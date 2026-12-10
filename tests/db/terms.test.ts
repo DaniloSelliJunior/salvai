@@ -11,7 +11,7 @@ import {
 } from "../../src/db/terms";
 import { users } from "../../src/db/schema";
 import { ensureSingleUser } from "../../src/db/users";
-import { uploadMaterial } from "../../src/materials/upload-material";
+import { uploadMaterial } from "../../src/services/upload-material";
 import { LocalFileStorage } from "../../src/storage/local-file-storage";
 import { sampleFiles } from "../helpers/files";
 import { createTestDb } from "../helpers/test-db";

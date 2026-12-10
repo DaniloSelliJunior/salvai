@@ -1,8 +1,8 @@
-import { createTermAction } from "@/app/actions";
-import { AppShell } from "@/components/app-shell";
-import { TermForm } from "@/components/forms";
-import { PageBody, PageHeader } from "@/components/page-header";
-import { Toni } from "@/components/toni";
+import { createTermAction } from "@/actions/terms";
+import { AppShell } from "@/components/layout/app-shell";
+import { TermForm } from "@/components/terms/term-form";
+import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { Toni } from "@/components/brand/toni";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function NewTermPage() {

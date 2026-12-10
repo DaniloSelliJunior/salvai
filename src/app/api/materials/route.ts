@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { getCurrentUser } from "@/db/users";
 import { errorResponse } from "@/http/responses";
 import { isLocalSameOriginRequest } from "@/http/same-origin";
-import { uploadMaterial } from "@/materials/upload-material";
+import { uploadMaterial } from "@/services/upload-material";
 import { getFileStorage, HardLinksNotSupportedError } from "@/storage";
 
 // Room for the multipart boundaries and the text fields around the file.

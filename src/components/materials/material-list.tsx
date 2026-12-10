@@ -1,5 +1,5 @@
 import { CircleCheck, FileImage, FileText, SquareArrowOutUpRight } from "lucide-react";
-import { Toni } from "@/components/toni";
+import { Toni } from "@/components/brand/toni";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Material } from "@/db/materials";

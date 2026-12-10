@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { AppShell } from "@/components/app-shell";
+import { AppShell } from "@/components/layout/app-shell";
 import { getDb } from "@/db";
 import { findUserTerm } from "@/db/materials";
 import { getCurrentUser } from "@/db/users";

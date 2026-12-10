@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { createCourseAction } from "@/app/actions";
-import { CourseForm } from "@/components/forms";
-import { PageBody, PageHeader } from "@/components/page-header";
+import { createCourseAction } from "@/actions/courses";
+import { CourseForm } from "@/components/courses/course-form";
+import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db";
 import { findUserTerm } from "@/db/materials";

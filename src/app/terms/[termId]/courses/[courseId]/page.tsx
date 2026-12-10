@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
-import { renameCourseAction } from "@/app/actions";
-import { CourseDot } from "@/components/course-dot";
-import { RenameDialog } from "@/components/forms";
-import { MaterialList } from "@/components/material-list";
-import { PageBody, PageHeader } from "@/components/page-header";
-import { UploadDialog } from "@/components/upload-dialog";
+import { renameCourseAction } from "@/actions/courses";
+import { CourseDot } from "@/components/courses/course-dot";
+import { RenameDialog } from "@/components/forms/rename-dialog";
+import { MaterialList } from "@/components/materials/material-list";
+import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { UploadDialog } from "@/components/materials/upload-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getDb } from "@/db";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";

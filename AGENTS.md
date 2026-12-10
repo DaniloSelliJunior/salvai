@@ -153,19 +153,37 @@ Acesso pelo celular fica para mais tarde. Uma opção é o Tailscale (rede priva
 
 ```
 src/
-  app/            rotas e telas (Next.js)
-  components/     componentes de interface
+  app/            rotas e telas (Next.js): page.tsx, layout.tsx, route.ts, ícones
+  actions/        Server Functions dos formulários, um arquivo por assunto
+  components/
+    ui/           componentes do shadcn (gerados por `npx shadcn add`)
+    layout/       moldura das telas: menu lateral, cabeçalho
+    forms/        peças comuns de formulário (campo, erro, diálogo de renomear)
+    <assunto>/    componentes de um assunto: terms/, courses/, materials/
+    brand/        marca na interface (ilustração do Toni)
+  services/       casos de uso (ex.: envio de material), sem saber de HTTP
   domain/         regras puras: média, status de tópico, geração de aulas
   db/             esquema Drizzle, migrações e consultas
-  ai/             interface do provedor, implementações e um arquivo por fluxo
   storage/        interface de armazenamento de arquivos
-  materials/      casos de uso de material (envio), sem saber de HTTP
-  http/           proteções das rotas de servidor (origem do pedido)
+  http/           proteções e respostas das rotas de servidor
+  lib/            utilidades de interface (formatar datas e tamanhos, `cn`)
+  hooks/          hooks React reaproveitáveis
   config.ts       leitura das variáveis de ambiente
-  search/         interface de busca (FTS5)
-tests/
+  ai/             (etapa 2) interface do provedor, implementações e um arquivo por fluxo
+  search/         (etapa 6) interface de busca (FTS5)
+public/brand/     só os arquivos da marca que alguma tela usa
+tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
 data/             banco e arquivos enviados (fora do Git)
 ```
+
+**Onde cada arquivo vai:**
+
+- **Rota ou tela nova:** `src/app/`, seguindo a URL. A tela só junta dados e componentes; regra vai para `domain/` ou `services/`.
+- **Formulário que muda dados:** a Server Function em `src/actions/<assunto>.ts` (com `"use server"`, exportando só funções assíncronas); tipos e auxiliares comuns em `src/actions/form-state.ts`, sem `"use server"`, porque tudo o que um arquivo `"use server"` exporta vira função chamável pelo navegador.
+- **Componente:** de um assunto, em `components/<assunto>/`; usado em vários assuntos, em `layout/` ou `forms/`. Nunca solto na raiz de `components/`. `ui/` só muda pelo `shadcn add` ou para ajustar cor aos tokens.
+- **Caso de uso** (passos com banco e armazenamento, recebidos como parâmetros): `src/services/`. **Regra pura**, sem banco nem rede: `src/domain/`. **Consulta ao banco:** `src/db/<assunto>.ts`.
+- **Teste:** `tests/` com o mesmo caminho da pasta testada (`src/services/x.ts` → `tests/services/x.test.ts`); rotas de servidor (`src/app/api/`) em `tests/api/`. Auxiliares de teste em `tests/helpers/`.
+- **Arquivo da marca:** em `public/brand/` só quando uma tela o usar; ícones do navegador ficam em `src/app/`.
 
 - `domain/` não importa banco, rede nem React. É a parte mais testada.
 - Telas não chamam o provedor de IA nem o banco direto do navegador.
@@ -611,7 +629,7 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - O tipo salvo vem dos bytes, nunca da extensão nem do navegador. Imagens exigem a assinatura no byte 0 e são conferidas primeiro; o `%PDF-` é procurado nos primeiros 1024 bytes, como fazem os leitores de PDF, porque alguns escaneados têm bytes antes do cabeçalho. O nome original é limpo (sem caracteres de controle, até 255 caracteres) e só serve para mostrar.
    - Repetido = mesmo SHA-256 em qualquer material do usuário, em qualquer semestre.
    - `MAX_UPLOAD_MB` pode baixar o limite, nunca passar de 20.
-   - A regra fica em `uploadMaterial()` (`src/materials/`), que recebe banco e armazenamento como parâmetros; a rota só traduz para HTTP. Os testes simulam a falha do banco com um gatilho (`RAISE(ABORT)`) no próprio SQLite.
+   - A regra fica em `uploadMaterial()` (`src/services/upload-material.ts`), que recebe banco e armazenamento como parâmetros; a rota só traduz para HTTP. Os testes simulam a falha do banco com um gatilho (`RAISE(ABORT)`) no próprio SQLite.
 5. **Visualização:** `GET /api/materials/[id]/file` devolve o arquivo com o tipo salvo, `Content-Disposition: inline` e `X-Content-Type-Options: nosniff`, depois de conferir que o material é do usuário atual.
    - Material de outro usuário responde **404, igual a um que não existe** (não 403): a resposta não revela que o material existe. ID que não é UUID também é 404.
    - Nome com acento vai duas vezes no `Content-Disposition`: `filename="..."` aproximado em ASCII e `filename*=UTF-8''...` com o nome real codificado (RFC 6266 e 8187).
@@ -718,7 +736,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Marca
 
 - Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
-- Arquivos em `public/brand/` (ver `public/brand/LEIA-ME.txt`): `logo/salvai-horizontal.svg` no topo do menu; `icones/toni-favicon.svg` → `src/app/icon.svg`; `icones/favicon.ico` → `src/app/favicon.ico`; `icones/favicon-180.png` → `src/app/apple-icon.png`.
+- Em uso: `public/brand/logo/salvai-horizontal.svg` no topo do menu e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, versão escura, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
 - Ilustrações do Toni em PNG (`mascote/`) não têm transparência: entram com `mix-blend-multiply` sobre o papel, para o fundo branco sumir.
 
 ### Layout

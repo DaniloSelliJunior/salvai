@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
-import { FieldError } from "@/components/forms";
+import { FieldError } from "@/components/forms/field";
 import {
   AlertDialog,
   AlertDialogAction,

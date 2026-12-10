@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Check, ChevronsUpDown, House, Plus } from "lucide-react";
-import { CourseDot } from "@/components/course-dot";
+import { CourseDot } from "@/components/courses/course-dot";
 import {
   DropdownMenu,
   DropdownMenuContent,
