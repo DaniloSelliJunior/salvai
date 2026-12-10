@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Check, ChevronsUpDown, House, Plus } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronsUpDown, House, Plus } from "lucide-react";
 import { CourseBadge } from "@/components/courses/course-badge";
 import {
   DropdownMenu,
@@ -28,15 +28,15 @@ import { cn } from "@/lib/utils";
 type TermOption = { id: string; name: string };
 type CourseOption = { id: string; name: string };
 
-// Menu items in the Duolingo style: tall, rounded, with an icon tile. The
-// active item gets the light blue box with a blue border (blue = "where you
-// are", the same family as links and focus). Yellow stays on the main button.
+// Graphite menu (version C), Duolingo-style items: tall, rounded, with an
+// icon tile. The active item is a light box with a yellow border: on the dark
+// menu, yellow is the "you are here" marker (AGENTS.md, section 16).
 const NAV_ITEM =
-  "h-auto min-h-12 gap-3 rounded-[14px] border-2 border-transparent px-2.5 py-1.5 font-display text-[15px] font-bold hover:bg-muted data-active:border-link-edge data-active:bg-link-soft data-active:text-link data-active:font-bold data-active:hover:bg-link-soft";
+  "h-auto min-h-12 gap-3 rounded-[14px] border-2 border-transparent px-2.5 py-1.5 font-display text-[15px] font-bold text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:border-sidebar-primary data-active:bg-sidebar-accent data-active:font-bold data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent";
 
 function IconTile({ children }: { children: React.ReactNode }) {
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-[18px]!">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-accent text-sidebar-muted [&_svg]:size-[18px]!">
       {children}
     </span>
   );
@@ -58,9 +58,9 @@ export function AppSidebar({
       <SidebarHeader className="gap-5 px-4 pt-7">
         <Link href="/" aria-label="salvaí, início" className="ml-2 w-fit">
           <Image
-            src="/brand/logo/salvai-horizontal.svg"
+            src="/brand/logo/salvai-horizontal-escuro.svg"
             alt="salvaí"
-            width={140}
+            width={150}
             height={47}
             priority
           />
@@ -74,23 +74,23 @@ export function AppSidebar({
             <SidebarMenu className="gap-1">
               {/* "Hoje" and "Calendário" come in later stages. */}
               <SidebarMenuItem>
-                <SidebarMenuButton disabled className={NAV_ITEM}>
+                <SidebarMenuButton disabled className={cn(NAV_ITEM, "text-sidebar-muted disabled:opacity-100")}>
                   <IconTile>
                     <House />
                   </IconTile>
                   <span>Hoje</span>
-                  <span className="ml-auto font-sans text-xs font-medium text-muted-foreground">
+                  <span className="ml-auto font-sans text-xs font-medium text-sidebar-muted">
                     em breve
                   </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton disabled className={NAV_ITEM}>
+                <SidebarMenuButton disabled className={cn(NAV_ITEM, "text-sidebar-muted disabled:opacity-100")}>
                   <IconTile>
                     <CalendarDays />
                   </IconTile>
                   <span>Calendário</span>
-                  <span className="ml-auto font-sans text-xs font-medium text-muted-foreground">
+                  <span className="ml-auto font-sans text-xs font-medium text-sidebar-muted">
                     em breve
                   </span>
                 </SidebarMenuButton>
@@ -101,7 +101,8 @@ export function AppSidebar({
 
         {currentTerm && (
           <SidebarGroup>
-            <SidebarGroupLabel className="px-2.5 font-display text-[13px] font-bold text-muted-foreground">
+            <SidebarGroupLabel className="gap-1.5 px-2.5 font-display text-[13px] font-bold text-sidebar-muted">
+              <BookOpen aria-hidden />
               Disciplinas · {currentTerm.name}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -130,7 +131,7 @@ export function AppSidebar({
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     isActive={pathname === `/terms/${currentTerm.id}/courses/new`}
-                    className="mt-1.5 h-12 justify-center gap-2 rounded-[14px] border-2 border-dashed border-border-strong font-display text-sm font-bold text-muted-foreground hover:bg-muted data-active:border-link-edge data-active:bg-link-soft data-active:text-link"
+                    className="mt-1.5 h-12 justify-center gap-2 rounded-[14px] border-2 border-dashed border-sidebar-border font-display text-sm font-bold text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:border-solid data-active:border-sidebar-primary data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground"
                     render={<Link href={`/terms/${currentTerm.id}/courses/new`} />}
                   >
                     <Plus />
@@ -159,15 +160,15 @@ function TermSwitcher({
         render={
           <SidebarMenuButton
             size="lg"
-            className="h-14 rounded-[14px] border-2 border-b-4 border-border-strong bg-background px-3.5 hover:bg-muted"
+            className="h-14 rounded-[14px] border-2 border-b-4 border-sidebar-border bg-sidebar-accent px-3.5 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:brightness-125"
           >
             <span className="flex flex-col gap-0.5 leading-tight">
-              <span className="text-xs text-muted-foreground">Semestre</span>
+              <span className="text-xs text-sidebar-muted">Semestre</span>
               <span className="font-display text-base font-extrabold tabular-nums">
                 {currentTerm?.name ?? "Nenhum ainda"}
               </span>
             </span>
-            <ChevronsUpDown className="ml-auto text-muted-foreground" />
+            <ChevronsUpDown className="ml-auto text-sidebar-muted" />
           </SidebarMenuButton>
         }
       />

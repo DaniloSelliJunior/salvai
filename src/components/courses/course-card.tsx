@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, FileText, Plus } from "lucide-react";
+import { ChevronRight, FileText, Plus, UserRound } from "lucide-react";
 import { CourseBadge } from "@/components/courses/course-badge";
 import { pluralize } from "@/lib/format";
 
@@ -26,8 +26,9 @@ export function CourseCard({
         <CourseBadge name={name} position={position} size="md" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-[17px] leading-snug font-extrabold">{name}</p>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
-            {professor ?? "Professor não informado"}
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <UserRound className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{professor ?? "Professor não informado"}</span>
           </p>
         </div>
       </div>

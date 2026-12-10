@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Files, UserRound } from "lucide-react";
 import { renameCourseAction } from "@/actions/courses";
 import { CourseBadge } from "@/components/courses/course-badge";
 import { RenameDialog } from "@/components/forms/rename-dialog";
@@ -23,7 +24,12 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
     <>
       <PageHeader
         title={course.name}
-        description={course.professor ?? "Professor não informado"}
+        description={
+          <span className="flex items-center gap-1.5">
+            <UserRound className="size-4" aria-hidden />
+            {course.professor ?? "Professor não informado"}
+          </span>
+        }
         before={<CourseBadge name={course.name} position={position} size="lg" />}
         actions={
           <>
@@ -41,7 +47,9 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
             come back when there is a second one; a single tab looked like a
             stray button. */}
         <section className="grid gap-4">
-          <SectionTitle count={materials.length}>Materiais</SectionTitle>
+          <SectionTitle count={materials.length} icon={<Files />}>
+            Materiais
+          </SectionTitle>
           <MaterialList
             materials={materials}
             empty="Nenhum material nesta disciplina ainda"

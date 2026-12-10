@@ -44,14 +44,21 @@ export function SectionTitle({
   children,
   count,
   description,
+  icon,
 }: {
   children: React.ReactNode;
   count?: number;
   description?: React.ReactNode;
+  icon?: React.ReactNode;
 }) {
   return (
     <div className="grid gap-1">
-      <h2 className="flex items-baseline gap-2 text-xl font-extrabold tracking-tight">
+      <h2 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+        {icon && (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-5">
+            {icon}
+          </span>
+        )}
         {children}
         {count !== undefined && (
           <span className="font-sans text-base font-semibold text-muted-foreground tabular-nums">
@@ -59,7 +66,11 @@ export function SectionTitle({
           </span>
         )}
       </h2>
-      {description && <p className="text-[15px] text-muted-foreground">{description}</p>}
+      {description && (
+        <p className={icon ? "pl-[46px] text-[15px] text-muted-foreground" : "text-[15px] text-muted-foreground"}>
+          {description}
+        </p>
+      )}
     </div>
   );
 }

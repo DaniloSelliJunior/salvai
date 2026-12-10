@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createCourseAction } from "@/actions/courses";
 import { CourseForm } from "@/components/courses/course-form";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { BookPlus } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/db";
 import { findUserTerm } from "@/db/materials";
@@ -19,7 +20,12 @@ export default async function NewCoursePage({ params }: PageProps<"/terms/[termI
       <PageBody>
         <Card className="max-w-xl">
           <CardHeader>
-            <CardTitle>Dados da disciplina</CardTitle>
+            <CardTitle className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
+                  <BookPlus className="size-5" aria-hidden />
+                </span>
+                Dados da disciplina
+              </CardTitle>
             <CardDescription>O nome não pode se repetir dentro do semestre.</CardDescription>
           </CardHeader>
           <CardContent>

@@ -722,7 +722,8 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | --- | --- | --- |
 | `surface` | `#FFFFFF` | fundo da página, cartões e menu lateral (`background`) |
 | `paper` | `#FAF8F5` | preenchimentos suaves: passar o mouse, quadrado dos ícones, trilho da barra (`muted`) |
-| `graphite` | `#1E293B` | **só texto**, nunca fundo |
+| `graphite` | `#1E293B` | texto e **fundo do menu lateral** (`sidebar`); em nenhum outro fundo |
+| `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre |
 | `highlight` (`primary`) | `#F59E0B` | botão principal; o degrau dele é `highlight-edge` (`#C2700A`) |
 | `highlight-soft` | `#FEF3C7` | fundo de leitura incerta da IA |
 | `risk` (`destructive`) | `#B4441F` | "em risco" e erro de formulário |
@@ -740,13 +741,14 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 
 ### Regras de cor (cada cor tem um único significado)
 
-- **Amarelo `#F59E0B`:** só o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar"). Nunca fundo de item do menu, nunca texto. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
+- **Amarelo `#F59E0B`:** o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar") e, no menu grafite, a borda do item ativo ("você está aqui", 6,8:1 sobre o grafite). Nunca fundo, nunca texto sobre fundo claro. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
 - **Terracota `#B4441F`:** só "problema que exige ação do usuário": "em risco" e erro de formulário. Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn.
 - **"Precisa de X"** é neutro, sem cor.
 - **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto".
-- **Azul `#1D4ED8`:** fontes, links, foco e o item ativo do menu (caixa azul clara com borda azul, como no Duolingo): tudo é "para onde ir" ou "onde você está".
+- **Azul `#1D4ED8`:** fontes, links e foco. O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
 - **Cor da disciplina** só no selo com as iniciais (`CourseBadge`, iniciais por `courseInitials()` em `src/domain/course-initials.ts`). As iniciais separam disciplinas mesmo quando duas cores se parecem.
-- **Barra de progresso** do semestre em grafite (neutra), não em amarelo nem verde.
+- **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
+- **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado".
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn.
@@ -756,14 +758,14 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Marca
 
 - Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
-- Em uso: `public/brand/logo/salvai-horizontal.svg` no topo do menu e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, versão escura, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
+- Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, versão escura, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
 - A ilustração do Toni (`mascote/toni-positivo.png`) tem fundo transparente, quadrada, 640 px. Ao trocar o arquivo em desenvolvimento, apague `.next/dev/cache/images`, senão o Next continua servindo a versão antiga.
 
 ### Layout
 
-- **Menu lateral claro** (fundo branco, borda de 2 px à direita), de cima para baixo: logo; seletor "Semestre 2026/2" em cartão; "Hoje" e "Calendário" com ícone em quadrado (desativados por enquanto); "Disciplinas · 2026/2", cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px). O ativo fica na caixa azul clara.
+- **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido; "Hoje" e "Calendário" com ícone em quadrado (desativados por enquanto); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
-- **Semestre:** cartão de andamento ("Semana 19 de 20", dias que faltam, barra; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
+- **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título e a seção "Materiais" com a contagem. Sem abas enquanto houver só uma: as abas da seção 7.4 voltam quando existir a segunda.
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data, etiqueta de status.
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`).

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BookOpen, FolderOpen } from "lucide-react";
 import { renameTermAction } from "@/actions/terms";
 import { CourseCard, NewCourseCard } from "@/components/courses/course-card";
 import { RenameDialog } from "@/components/forms/rename-dialog";
@@ -45,7 +46,9 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
         <TermProgressCard startDate={term.startDate} endDate={term.endDate} today={localIsoDate()} />
 
         <section className="grid gap-4">
-          <SectionTitle count={courses.length}>Disciplinas</SectionTitle>
+          <SectionTitle count={courses.length} icon={<BookOpen />}>
+            Disciplinas
+          </SectionTitle>
           {courses.length === 0 ? (
             <EmptyState
               title="Nenhuma disciplina neste semestre ainda"
@@ -72,6 +75,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
         <section className="grid gap-4">
           <SectionTitle
             count={termWide.length}
+            icon={<FolderOpen />}
             description="Horário, calendário acadêmico e outros arquivos que não são de uma disciplina."
           >
             Arquivos do semestre

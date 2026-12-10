@@ -35,6 +35,9 @@
   --color-highlight-edge: var(--highlight-edge);
   --color-link-edge: var(--link-edge);
   --color-border-strong: var(--border-strong);
+  --color-feature: var(--feature);
+  --color-feature-edge: var(--feature-edge);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-disc-1: var(--disc-1);
   --color-disc-2: var(--disc-2);
   --color-disc-3: var(--disc-3);
@@ -110,6 +113,10 @@
   --highlight-edge: oklch(0.623 0.141 61.8);  /* #C2700A */
   --link-edge: oklch(0.809 0.096 251.8);      /* #93C5FD */
   --border-strong: oklch(0.896 0.015 80.7);   /* #E2DCD2 botões neutros */
+  /* Destaque da tela: um cartão sólido por tela (ex.: andamento do semestre),
+     texto branco (5,2:1). */
+  --feature: oklch(0.546 0.215 262.9);        /* #2563EB */
+  --feature-edge: oklch(0.424 0.181 265.6);   /* #1E40AF */
   /* Selo de cada disciplina (iniciais em branco), em rodízio de seis.
      Nenhuma é verde, terracota ou amarela, que têm outro significado.
      Todas passam de 5:1 com texto branco. */
@@ -152,15 +159,17 @@
   --chart-3: var(--disc-3);
   --chart-4: var(--disc-4);
   --chart-5: var(--side-muted);
-  /* Menu lateral claro: fundo branco com borda; grafite só no texto. */
-  --sidebar: var(--surface);
-  --sidebar-foreground: var(--graphite);
+  /* Menu lateral grafite sólido (versão C). Texto claro (13:1), texto
+     secundário #94A3B8 (5,7:1), item ativo com borda amarela (6,8:1). */
+  --sidebar: var(--graphite);
+  --sidebar-foreground: oklch(0.968 0.007 247.9);  /* #F1F5F9 */
+  --sidebar-muted: var(--side-muted);              /* #94A3B8 */
   --sidebar-primary: var(--highlight);
   --sidebar-primary-foreground: var(--graphite);
-  --sidebar-accent: var(--muted);
-  --sidebar-accent-foreground: var(--graphite);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--link);
+  --sidebar-accent: oklch(1 0 0 / 0.08);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 0.14);
+  --sidebar-ring: var(--link-edge);
 }
 
 @layer base {

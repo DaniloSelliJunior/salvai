@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { TermForm } from "@/components/terms/term-form";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Toni } from "@/components/brand/toni";
+import { CalendarPlus } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function NewTermPage() {
@@ -13,7 +14,12 @@ export default function NewTermPage() {
         <div className="grid max-w-3xl items-center gap-8 md:grid-cols-[1fr_auto]">
           <Card>
             <CardHeader>
-              <CardTitle>Dados do semestre</CardTitle>
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
+                  <CalendarPlus className="size-5" aria-hidden />
+                </span>
+                Dados do semestre
+              </CardTitle>
               <CardDescription>
                 Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
               </CardDescription>
