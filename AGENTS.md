@@ -676,7 +676,55 @@ Decidir com o autor antes da etapa indicada.
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
 | Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
-| Identidade visual | indefinida |
+| `--destructive` usa o terracota do guia, mas terracota é só "em risco": erros de formulário (nome repetido, data inválida) também saem em terracota. Que cor usam os erros? | 1 |
+
+## 16. Identidade visual e layout
+
+Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copiado só nas variáveis de cor, no `@theme inline` e nos nomes das fontes, para `src/app/globals.css`. Rotas, Vite e TanStack desse repositório não entram aqui.
+
+### Tokens
+
+| Token | Cor | Uso único |
+| --- | --- | --- |
+| `paper` | `#FAF8F5` | fundo da página |
+| `surface` | `#FFFFFF` | cartões e menu lateral |
+| `graphite` | `#1E293B` | **só texto**, nunca fundo |
+| `highlight` (`primary`) | `#F59E0B` | botão principal e fio de 4 px do item ativo do menu |
+| `highlight-soft` | `#FEF3C7` | fundo de leitura incerta da IA |
+| `risk` | `#B4441F` | "em risco" |
+| `ok` | `#166534` | "confirmado" |
+| `link` (`ring`) | `#1D4ED8` | fontes, links e foco; etiqueta com fundo `link-soft` (`#EAF0FD`) |
+| `disc-1` a `disc-4` | roxo, azul, rosa, índigo | bolinha de cor das disciplinas, em rodízio pela ordem de criação |
+
+- Cartões brancos (`surface`), borda fina (`border`), cantos de 12 a 16 px (`rounded-xl`, 14 px).
+- Ficaram de fora do guia: as cores do Toni (`--fur*`), o `--chart-5` que as usava (agora `side-muted`) e o tema escuro (`.dark`), que era o genérico do shadcn, sem as cores da marca.
+
+### Fontes
+
+- **Plus Jakarta Sans** nos títulos (`font-display`, aplicada a `h1` a `h4`) e **Inter** no corpo (`font-sans`), carregadas com `next/font/google` em `src/app/layout.tsx`. O `next/font` baixa as fontes no build e as serve pelo próprio app: o navegador não chama o Google.
+
+### Regras de cor (cada cor tem um único significado)
+
+- **Amarelo `#F59E0B`:** só o botão principal (ex.: "Enviar arquivo") e um fio de 4 px à esquerda do item ativo do menu. Nunca fundo do item, nunca texto. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
+- **Terracota `#B4441F`:** só "em risco", sempre com ícone e texto.
+- **"Precisa de X"** é neutro, sem cor.
+- **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto".
+- **Azul `#1D4ED8`:** fontes e links, como etiqueta com fundo azul claro.
+- **Verde `#166534`:** só "confirmado".
+- **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
+- **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn.
+
+### Marca
+
+- Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
+- Arquivos em `public/brand/` (ver `public/brand/LEIA-ME.txt`): `logo/salvai-horizontal.svg` no topo do menu; `icones/toni-favicon.svg` → `src/app/icon.svg`; `icones/favicon.ico` → `src/app/favicon.ico`; `icones/favicon-180.png` → `src/app/apple-icon.png`.
+- Ilustrações do Toni em PNG (`mascote/`) não têm transparência: entram com `mix-blend-multiply` sobre o papel, para o fundo branco sumir.
+
+### Layout
+
+- **Menu lateral claro** (fundo branco com borda à direita), de cima para baixo: logo; seletor "Semestre 2026/2"; "Hoje"; "Calendário" (desativado por enquanto); lista de disciplinas do semestre, cada uma com a bolinha de cor; "+ Disciplina".
+- **Cabeçalho** de cada tela com o título e o botão amarelo "Enviar arquivo".
+- **Tela "Hoje" (etapa futura):** no estilo Duolingo, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

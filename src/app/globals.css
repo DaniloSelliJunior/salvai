@@ -4,117 +4,135 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Identidade visual do Salvaí (AGENTS.md, "Identidade visual e layout").
+ * Tokens copiados de visual-identity-guide/src/styles.css, com o menu claro.
+ * Cada cor tem um único significado; as cores do Toni ficam só nas
+ * ilustrações, por isso não existem aqui.
+ *
+ * O @theme inline liga as variáveis às classes do Tailwind
+ * (--color-ok -> bg-ok, text-ok).
+ */
+
 @theme inline {
+  /* Fontes carregadas com next/font em src/app/layout.tsx. */
+  --font-display: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-graphite: var(--graphite);
+  --color-graphite-2: var(--graphite-2);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-risk: var(--risk);
+  --color-risk-soft: var(--risk-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-link: var(--link);
+  --color-link-soft: var(--link-soft);
+  --color-side-muted: var(--side-muted);
+  --color-disc-1: var(--disc-1);
+  --color-disc-2: var(--disc-2);
+  --color-disc-3: var(--disc-3);
+  --color-disc-4: var(--disc-4);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  /* Salvaí — cada cor tem um único significado */
+  --paper: oklch(0.980 0.005 78.3);        /* #FAF8F5 fundo */
+  --surface: oklch(1 0 0);                  /* #FFFFFF cartões e menu */
+  --graphite: oklch(0.279 0.037 260);       /* #1E293B texto (nunca fundo) */
+  --graphite-2: oklch(0.372 0.039 257.3);   /* #334155 texto secundário forte */
+  --highlight: oklch(0.769 0.165 70.1);     /* #F59E0B botão principal e fio do item ativo */
+  --highlight-soft: oklch(0.962 0.058 95.6);/* #FEF3C7 leitura incerta da IA */
+  --risk: oklch(0.535 0.154 37.8);          /* #B4441F em risco */
+  --risk-soft: oklch(0.956 0.017 44.8);     /* #FBEDE7 */
+  --ok: oklch(0.448 0.108 151.3);           /* #166534 confirmado */
+  --ok-soft: oklch(0.954 0.015 158.2);      /* #E8F3EC */
+  --link: oklch(0.488 0.217 264.4);         /* #1D4ED8 fonte, link, foco */
+  --link-soft: oklch(0.954 0.019 266);      /* #EAF0FD */
+  --side-muted: oklch(0.711 0.035 256.8);   /* #94A3B8 */
+  /* Bolinha de cor de cada disciplina, em rodízio. */
+  --disc-1: oklch(0.491 0.241 292.6);
+  --disc-2: oklch(0.520 0.094 223.1);
+  --disc-3: oklch(0.525 0.199 4.0);
+  --disc-4: oklch(0.457 0.215 277.0);
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: var(--paper);
+  --foreground: var(--graphite);
+  --card: var(--surface);
+  --card-foreground: var(--graphite);
+  --popover: var(--surface);
+  --popover-foreground: var(--graphite);
+  --primary: var(--highlight);
+  --primary-foreground: var(--graphite);
+  --secondary: oklch(0.955 0.008 78);
+  --secondary-foreground: var(--graphite);
+  --muted: oklch(0.955 0.008 78);
+  --muted-foreground: oklch(0.446 0.037 257.3);
+  --accent: oklch(0.955 0.008 78);
+  --accent-foreground: var(--graphite);
+  --destructive: var(--risk);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.914 0.012 79.8);
+  --input: oklch(0.914 0.012 79.8);
+  --ring: var(--link);
+  --chart-1: var(--disc-1);
+  --chart-2: var(--disc-2);
+  --chart-3: var(--disc-3);
+  --chart-4: var(--disc-4);
+  --chart-5: var(--side-muted);
+  /* Menu lateral claro: fundo branco com borda; grafite só no texto. */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--graphite);
+  --sidebar-primary: var(--highlight);
+  --sidebar-primary-foreground: var(--graphite);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--graphite);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--link);
 }
 
 @layer base {
@@ -122,9 +140,12 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
   }
-  html {
-    @apply font-sans;
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
   }
 }
