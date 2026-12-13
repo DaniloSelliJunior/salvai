@@ -15,6 +15,13 @@
       "when": 1797196207728,
       "tag": "0001_stage2_calendar_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797201207056,
+      "tag": "0002_stage2_same_term_sources",
+      "breakpoints": true
     }
   ]
 }

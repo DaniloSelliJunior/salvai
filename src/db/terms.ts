@@ -10,7 +10,7 @@ export type Course = typeof courses.$inferSelect;
 export type SaveResult<T> = { ok: true; value: T } | { ok: false; reason: "duplicate_name" | "not_found" };
 
 // A unique index refused the row: the name (name_key) is already taken.
-function isUniqueViolation(error: unknown) {
+export function isUniqueViolation(error: unknown) {
   return (error as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
 

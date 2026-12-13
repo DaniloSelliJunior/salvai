@@ -1,12 +1,19 @@
 import { notFound } from "next/navigation";
-import { Files, UserRound } from "lucide-react";
+import { ClipboardCheck, Clock, Files, UserRound } from "lucide-react";
+import { createAssessmentAction, createSlotAction } from "@/actions/calendar";
 import { renameCourseAction } from "@/actions/courses";
+import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
+import { AssessmentList, weightSummary } from "@/components/calendar/assessment-list";
+import { SlotDialog } from "@/components/calendar/slot-dialog";
+import { SlotList } from "@/components/calendar/slot-list";
 import { CourseBadge } from "@/components/courses/course-badge";
 import { RenameDialog } from "@/components/forms/rename-dialog";
 import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { getDb } from "@/db";
+import { listCourseAssessments, listCourseSlots } from "@/db/calendar";
+import { findUserTerm } from "@/db/materials";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 
@@ -15,10 +22,14 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
   const user = await getCurrentUser();
   const db = await getDb();
   const course = findUserCourse(db, user.id, courseId);
-  if (!course || course.termId !== termId) notFound();
+  const term = findUserTerm(db, user.id, termId);
+  if (!course || !term || course.termId !== term.id) notFound();
+  const period = { startDate: term.startDate, endDate: term.endDate };
   const courses = listTermCourses(db, termId);
   const position = courses.findIndex((c) => c.id === course.id);
   const materials = listCourseMaterials(db, course.id);
+  const slots = listCourseSlots(db, course.id);
+  const assessments = listCourseAssessments(db, course.id);
 
   return (
     <>
@@ -43,9 +54,32 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
         }
       />
       <PageBody>
-        {/* Only the materials in stage 1. Tabs (Visão geral, Notas, Tópicos...)
-            come back when there is a second one; a single tab looked like a
-            stray button. */}
+        {/* Sections stacked, no tabs yet (AGENTS.md, section 16): the tabs of
+            section 7.4 come back with the grades screen (stage 3). */}
+        <section className="grid gap-4">
+          <SectionTitle
+            count={slots.length}
+            icon={<Clock />}
+            description="Aulas da semana. As do semestre são geradas a partir delas."
+            action={<SlotDialog action={createSlotAction.bind(null, course.id)} term={period} />}
+          >
+            Horário
+          </SectionTitle>
+          <SlotList courseId={course.id} slots={slots} />
+        </section>
+
+        <section className="grid gap-4">
+          <SectionTitle
+            count={assessments.length}
+            icon={<ClipboardCheck />}
+            description={weightSummary(assessments) ?? "Provas e trabalhos, com data e peso quando o plano disser."}
+            action={<AssessmentDialog action={createAssessmentAction.bind(null, course.id)} term={period} />}
+          >
+            Avaliações
+          </SectionTitle>
+          <AssessmentList courseId={course.id} assessments={assessments} />
+        </section>
+
         <section className="grid gap-4">
           <SectionTitle count={materials.length} icon={<Files />}>
             Materiais

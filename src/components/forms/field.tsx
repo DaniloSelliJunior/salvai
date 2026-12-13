@@ -8,6 +8,7 @@ import { CircleAlert } from "lucide-react";
 import type { FormState } from "@/actions/form-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 type Values = Record<string, string>;
@@ -59,6 +60,47 @@ export function Field({
         {...input}
       />
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
+      <FieldError id={errorId} message={error} />
+    </div>
+  );
+}
+
+// A choice from a short fixed list, sent with the form under `name` (Base UI
+// renders a hidden input). Same label and error as Field.
+export function SelectField({
+  name,
+  label,
+  items,
+  defaultValue,
+  error,
+}: {
+  name: string;
+  label: string;
+  items: { value: string; label: string }[];
+  defaultValue?: string;
+  error?: string;
+}) {
+  const errorId = `${name}-error`;
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={name}>{label}</Label>
+      <Select name={name} items={items} defaultValue={defaultValue}>
+        <SelectTrigger
+          id={name}
+          className="w-full"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <FieldError id={errorId} message={error} />
     </div>
   );

@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { toDayNumber } from "./calendar-date";
+import type { TermPeriod } from "./generate-lessons";
 
-// What the forms accept for terms and courses. The database repeats the
-// critical rules (unique names, end after start); these give friendly
-// messages before reaching it.
+// What the forms accept. The database repeats the critical rules (unique
+// names, end after start, date shape); these give friendly messages before
+// reaching it.
 
 const name = (what: string, max: number) =>
   z
@@ -11,8 +13,53 @@ const name = (what: string, max: number) =>
     .min(1, { error: `Informe o nome ${what}.` })
     .max(max, { error: `O nome ${what} pode ter até ${max} caracteres.` });
 
-const isoDate = (label: string) =>
-  z.iso.date({ error: `Informe uma data de ${label} válida.` });
+// Every calendar date passes through toDayNumber() before reaching the
+// database (AGENTS.md, section 4): the CHECK in SQLite only looks at the
+// "YYYY-MM-DD" shape and would accept 2026-02-30.
+export function isRealDate(value: string): boolean {
+  try {
+    toDayNumber(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const isoDate = (label: string) => {
+  const error = `Informe uma data de ${label} válida.`;
+  return z.string({ error }).refine(isRealDate, { error });
+};
+
+// An optional date field: empty becomes null.
+const optionalIsoDate = (label: string) =>
+  z
+    .string()
+    .trim()
+    .default("")
+    .refine((value) => value === "" || isRealDate(value), { error: `Informe uma data de ${label} válida.` })
+    .transform((value) => value || null);
+
+// An optional text field: empty becomes null.
+const optionalText = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, { error: `${label} pode ter até ${max} caracteres.` })
+    .default("")
+    .transform((value) => value || null);
+
+const brDate = (iso: string) => iso.split("-").reverse().join("/");
+
+// Refuses dates outside the term, so a typo in the year does not create a
+// slot or event nobody will ever see.
+function checkInsideTerm(term: TermPeriod, ctx: z.RefinementCtx, field: string, date: string | null) {
+  if (date === null || (date >= term.startDate && date <= term.endDate)) return;
+  ctx.addIssue({
+    code: "custom",
+    message: `Escolha uma data dentro do semestre (${brDate(term.startDate)} a ${brDate(term.endDate)}).`,
+    path: [field],
+  });
+}
 
 export const termNameSchema = name("do semestre", 40);
 
@@ -42,6 +89,87 @@ export const courseSchema = z.object({
     .default(null),
 });
 export type CourseInput = z.infer<typeof courseSchema>;
+
+// ---- Calendar (stage 2): schedule slots, holidays, assessments ----
+
+const time = (label: string) =>
+  z
+    .string({ error: `Informe a hora de ${label}.` })
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: `Informe a hora de ${label} (HH:MM).` });
+
+// A weekly class. The conflict with other slots of the course is checked
+// against the database (domain/slot-conflict.ts), not here.
+export function slotSchema(term: TermPeriod) {
+  return z
+    .object({
+      weekday: z.coerce
+        .number({ error: "Escolha o dia da semana." })
+        .int({ error: "Escolha o dia da semana." })
+        .min(1, { error: "Escolha o dia da semana." })
+        .max(7, { error: "Escolha o dia da semana." }),
+      startTime: time("início"),
+      endTime: time("fim"),
+      location: optionalText("O local", 80),
+      validFrom: optionalIsoDate("início da validade"),
+      validUntil: optionalIsoDate("fim da validade"),
+    })
+    .superRefine((slot, ctx) => {
+      if (slot.endTime <= slot.startTime) {
+        ctx.addIssue({ code: "custom", message: "A aula precisa terminar depois de começar.", path: ["endTime"] });
+      }
+      checkInsideTerm(term, ctx, "validFrom", slot.validFrom);
+      checkInsideTerm(term, ctx, "validUntil", slot.validUntil);
+      if (slot.validFrom && slot.validUntil && slot.validUntil < slot.validFrom) {
+        ctx.addIssue({
+          code: "custom",
+          message: "O fim da validade precisa ser no mesmo dia ou depois do início.",
+          path: ["validUntil"],
+        });
+      }
+    });
+}
+export type SlotInput = z.infer<ReturnType<typeof slotSchema>>;
+
+export function holidaySchema(term: TermPeriod) {
+  return z
+    .object({
+      title: name("do feriado", 80),
+      date: isoDate("feriado"),
+    })
+    .superRefine((holiday, ctx) => checkInsideTerm(term, ctx, "date", holiday.date));
+}
+export type HolidayInput = z.infer<ReturnType<typeof holidaySchema>>;
+
+export const assessmentKinds = ["exam", "assignment"] as const;
+
+// Weight typed as a percentage ("30" or "30,5"), stored as a fraction (0.3),
+// the same unit as the grading rule (AGENTS.md, section 9). Empty = unknown.
+const weightPercent = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    const percent = Number(value.replace(",", "."));
+    if (!/^\d+([.,]\d+)?$/.test(value) || !(percent > 0 && percent <= 100)) {
+      ctx.addIssue({ code: "custom", message: "Informe o peso em %, de 0 a 100 (ex.: 30)." });
+      return z.NEVER;
+    }
+    return percent / 100;
+  });
+
+// An exam or assignment. Without a date it has no event on the calendar.
+export function assessmentSchema(term: TermPeriod) {
+  return z
+    .object({
+      name: name("da avaliação", 80),
+      kind: z.enum(assessmentKinds, { error: "Escolha se é prova ou trabalho." }),
+      date: optionalIsoDate("avaliação"),
+      weight: weightPercent,
+    })
+    .superRefine((assessment, ctx) => checkInsideTerm(term, ctx, "date", assessment.date));
+}
+export type AssessmentInput = z.infer<ReturnType<typeof assessmentSchema>>;
 
 // Field -> first message, the shape the forms display.
 export type FieldErrors = Partial<Record<string, string>>;

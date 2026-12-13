@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
-import { BookOpen, FolderOpen } from "lucide-react";
+import { BookOpen, CalendarOff, FolderOpen } from "lucide-react";
+import { createHolidayAction } from "@/actions/calendar";
 import { renameTermAction } from "@/actions/terms";
+import { HolidayDialog } from "@/components/calendar/holiday-dialog";
+import { HolidayList } from "@/components/calendar/holiday-list";
 import { CourseCard, NewCourseCard } from "@/components/courses/course-card";
 import { RenameDialog } from "@/components/forms/rename-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -9,6 +12,7 @@ import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-hea
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { TermProgressCard } from "@/components/terms/term-progress-card";
 import { getDb } from "@/db";
+import { listTermHolidays } from "@/db/calendar";
 import { findUserTerm } from "@/db/materials";
 import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -24,6 +28,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   const courses = listTermCourses(db, term.id);
   const counts = countMaterialsByCourse(db, term.id);
   const termWide = listTermWideMaterials(db, term.id);
+  const holidays = listTermHolidays(db, term.id);
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (
@@ -70,6 +75,23 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
               <NewCourseCard href={newCourseHref} />
             </div>
           )}
+        </section>
+
+        <section className="grid gap-4">
+          <SectionTitle
+            count={holidays.length}
+            icon={<CalendarOff />}
+            description="Dias sem aula em todas as disciplinas."
+            action={
+              <HolidayDialog
+                action={createHolidayAction.bind(null, term.id)}
+                term={{ startDate: term.startDate, endDate: term.endDate }}
+              />
+            }
+          >
+            Feriados
+          </SectionTitle>
+          <HolidayList termId={term.id} holidays={holidays} />
         </section>
 
         <section className="grid gap-4">

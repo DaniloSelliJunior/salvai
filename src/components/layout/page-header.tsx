@@ -39,38 +39,44 @@ export function PageBody({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Section title used inside pages ("Disciplinas", "Materiais").
+// Section title used inside pages ("Disciplinas", "Materiais"), with an
+// optional button on the right ("Adicionar horário").
 export function SectionTitle({
   children,
   count,
   description,
   icon,
+  action,
 }: {
   children: React.ReactNode;
   count?: number;
   description?: React.ReactNode;
   icon?: React.ReactNode;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1">
-      <h2 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
-        {icon && (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-5">
-            {icon}
-          </span>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="grid gap-1">
+        <h2 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
+          {icon && (
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-5">
+              {icon}
+            </span>
+          )}
+          {children}
+          {count !== undefined && (
+            <span className="font-sans text-base font-semibold text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          )}
+        </h2>
+        {description && (
+          <p className={icon ? "pl-[46px] text-[15px] text-muted-foreground" : "text-[15px] text-muted-foreground"}>
+            {description}
+          </p>
         )}
-        {children}
-        {count !== undefined && (
-          <span className="font-sans text-base font-semibold text-muted-foreground tabular-nums">
-            {count}
-          </span>
-        )}
-      </h2>
-      {description && (
-        <p className={icon ? "pl-[46px] text-[15px] text-muted-foreground" : "text-[15px] text-muted-foreground"}>
-          {description}
-        </p>
-      )}
+      </div>
+      {action}
     </div>
   );
 }

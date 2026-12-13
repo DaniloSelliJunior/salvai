@@ -59,3 +59,41 @@ it("upgrades a stage 1 database keeping its materials", () => {
     db.$client.close();
   }
 });
+
+it("adds the term to slots and assessments, keeping lessons and their ids", () => {
+  const db = openDatabase(path.join(tempDir(), "salvai.db"));
+  try {
+    migrate(db, { migrationsFolder: migrationsUpTo(2) });
+    const sqlite = db.$client;
+    const run = (sql: string) => sqlite.prepare(sql).run();
+    run("INSERT INTO users (id, name, created_at) VALUES ('u', 'Estudante', 0)");
+    run("INSERT INTO terms (id, user_id, name, name_key, start_date, end_date, created_at) VALUES ('t', 'u', '2026/2', '2026/2', '2026-08-03', '2026-12-19', 0)");
+    run("INSERT INTO courses (id, term_id, name, name_key, created_at) VALUES ('c', 't', 'Cálculo', 'calculo', 0)");
+    run("INSERT INTO materials (id, term_id, original_name, mime_type, size_bytes, sha256, uploaded_at) VALUES ('m', 't', 'horario.png', 'image/png', 10, 'abc', 0)");
+    run("INSERT INTO schedule_slots (id, course_id, weekday, start_time, end_time, source_material_id, created_at) VALUES ('s', 'c', 1, '08:00', '10:00', 'm', 0)");
+    run("INSERT INTO lessons (id, course_id, slot_id, date, created_at) VALUES ('l', 'c', 's', '2026-08-03', 0)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, created_at) VALUES ('e', 't', 'c', 'exam', 'P1', '2026-10-02', 0)");
+    run("INSERT INTO assessments (id, course_id, name, name_key, weight, event_id, created_at) VALUES ('a', 'c', 'P1', 'p1', 0.3, 'e', 0)");
+
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    assertMigrated(db);
+
+    expect(sqlite.prepare("SELECT id, term_id, source_material_id FROM schedule_slots").all()).toEqual([
+      { id: "s", term_id: "t", source_material_id: "m" },
+    ]);
+    expect(sqlite.prepare("SELECT id, term_id, event_id FROM assessments").all()).toEqual([
+      { id: "a", term_id: "t", event_id: "e" },
+    ]);
+    expect(sqlite.prepare("SELECT id, slot_id, date FROM lessons").all()).toEqual([
+      { id: "l", slot_id: "s", date: "2026-08-03" },
+    ]);
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    // No leftovers of the rebuild, and the CHECKs point at the renamed table.
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE instr(sql, '__new_') > 0 OR name IN ('__lessons_copy', '__new_assessments', '__new_schedule_slots')").all()).toEqual([]);
+    expect(() => run("UPDATE schedule_slots SET weekday = 9")).toThrow(/schedule_slots_weekday_iso/);
+    // The lessons still protect their slot.
+    expect(() => run("DELETE FROM schedule_slots")).toThrow(/FOREIGN KEY constraint failed/);
+  } finally {
+    db.$client.close();
+  }
+});

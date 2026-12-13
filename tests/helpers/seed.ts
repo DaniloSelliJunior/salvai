@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { nameFields } from "../../src/domain/name-key";
 import type { Db } from "../../src/db/open";
 import { courses, events, materials, scheduleSlots, terms } from "../../src/db/schema";
@@ -26,10 +27,12 @@ export function seed(db: Db) {
         .get();
     },
 
+    // The term comes from the course unless the test overrides it.
     slot(courseId: string, values: Partial<typeof scheduleSlots.$inferInsert> = {}) {
+      const termId = db.select({ termId: courses.termId }).from(courses).where(eq(courses.id, courseId)).get()?.termId;
       return db
         .insert(scheduleSlots)
-        .values({ courseId, weekday: 1, startTime: "08:00", endTime: "10:00", ...values })
+        .values({ termId: termId ?? "", courseId, weekday: 1, startTime: "08:00", endTime: "10:00", ...values })
         .returning()
         .get();
     },

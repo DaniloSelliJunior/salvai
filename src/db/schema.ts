@@ -123,7 +123,8 @@ export const materials = sqliteTable(
     index("materials_term_id_idx").on(t.termId),
     index("materials_course_id_idx").on(t.courseId),
     index("materials_sha256_idx").on(t.sha256),
-    // Target of the composite foreign key in events ("source file of this term").
+    // Target of the composite foreign keys "source file of this term" (events,
+    // schedule_slots, assessments).
     uniqueIndex("materials_id_term_id_unique").on(t.id, t.termId),
   ],
 );
@@ -136,9 +137,12 @@ export const scheduleSlots = sqliteTable(
   "schedule_slots",
   {
     id: id(),
-    courseId: text()
+    // Repeats the course's term so the composite foreign keys below can check
+    // that the course and the source file belong to the same term.
+    termId: text()
       .notNull()
-      .references(() => courses.id, { onDelete: "restrict" }),
+      .references(() => terms.id, { onDelete: "restrict" }),
+    courseId: text().notNull(),
     weekday: integer().notNull(), // ISO 8601: 1 = Monday ... 7 = Sunday
     startTime: text().notNull(), // "HH:MM"
     endTime: text().notNull(),
@@ -146,10 +150,20 @@ export const scheduleSlots = sqliteTable(
     validFrom: text(), // empty = from the term start
     validUntil: text(), // empty = until the term end
     // The schedule print it was read from, if any (principle 2).
-    sourceMaterialId: text().references(() => materials.id, { onDelete: "restrict" }),
+    sourceMaterialId: text(),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({
+      name: "schedule_slots_course_in_term_fk",
+      columns: [t.courseId, t.termId],
+      foreignColumns: [courses.id, courses.termId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "schedule_slots_source_in_term_fk",
+      columns: [t.sourceMaterialId, t.termId],
+      foreignColumns: [materials.id, materials.termId],
+    }).onDelete("restrict"),
     index("schedule_slots_course_id_idx").on(t.courseId),
     // Target of the composite foreign key in lessons.
     uniqueIndex("schedule_slots_id_course_id_unique").on(t.id, t.courseId),
@@ -249,20 +263,33 @@ export const assessments = sqliteTable(
   "assessments",
   {
     id: id(),
-    courseId: text()
+    // Same reason as in schedule_slots: lets the composite foreign keys check
+    // that the course and the source file belong to the same term.
+    termId: text()
       .notNull()
-      .references(() => courses.id, { onDelete: "restrict" }),
+      .references(() => terms.id, { onDelete: "restrict" }),
+    courseId: text().notNull(),
     name: text().notNull(),
     nameKey: text().notNull(),
     // Fraction of the final grade, as in the grading rule (0.3 = 30%).
     // Empty when the plan does not say: the AI never invents a weight.
     weight: real(),
     eventId: text(),
-    sourceMaterialId: text().references(() => materials.id, { onDelete: "restrict" }),
+    sourceMaterialId: text(),
     sourcePage: integer(),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({
+      name: "assessments_course_in_term_fk",
+      columns: [t.courseId, t.termId],
+      foreignColumns: [courses.id, courses.termId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "assessments_source_in_term_fk",
+      columns: [t.sourceMaterialId, t.termId],
+      foreignColumns: [materials.id, materials.termId],
+    }).onDelete("restrict"),
     // The event is of the same course.
     foreignKey({
       name: "assessments_event_in_course_fk",

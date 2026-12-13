@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { nameFields } from "../../src/domain/name-key";
 import type { Db } from "../../src/db/open";
-import { assessments, events, lessons, materials, scheduleSlots } from "../../src/db/schema";
+import { assessments, courses, events, lessons, materials, scheduleSlots } from "../../src/db/schema";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
 
@@ -59,6 +59,23 @@ describe("schedule_slots", () => {
   it("rejects validity dates outside the YYYY-MM-DD shape", () => {
     const course = s.course(s.term().id);
     expect(() => s.slot(course.id, { validFrom: "05/10/2026" })).toThrow(/schedule_slots_valid_dates_format/);
+  });
+
+  it("keeps the source file, which must be of the same term as the course", () => {
+    const term1 = s.term("2026/2");
+    const term2 = s.term("2027/1", "2027-02-01", "2027-07-01");
+    const course = s.course(term1.id);
+    const print = s.material(term1.id);
+    const otherPrint = s.material(term2.id);
+    expect(s.slot(course.id, { sourceMaterialId: print.id }).sourceMaterialId).toBe(print.id);
+    expect(() => s.slot(course.id, { sourceMaterialId: otherPrint.id })).toThrow(/FOREIGN KEY constraint failed/);
+  });
+
+  it("rejects a course from another term", () => {
+    const term1 = s.term("2026/2");
+    const term2 = s.term("2027/1", "2027-02-01", "2027-07-01");
+    const courseOfTerm2 = s.course(term2.id);
+    expect(() => s.slot(courseOfTerm2.id, { termId: term1.id })).toThrow(/FOREIGN KEY constraint failed/);
   });
 
   it("blocks deleting a course that has a slot", () => {
@@ -209,10 +226,12 @@ describe("assessments", () => {
       .get();
   }
 
+  // The term comes from the course unless the test overrides it.
   function addAssessment(courseId: string, values: Partial<typeof assessments.$inferInsert> = {}) {
+    const termId = db.select({ termId: courses.termId }).from(courses).where(eq(courses.id, courseId)).get()!.termId;
     return db
       .insert(assessments)
-      .values({ courseId, ...nameFields("P1"), ...values })
+      .values({ termId, courseId, ...nameFields("P1"), ...values })
       .returning()
       .get();
   }
@@ -258,6 +277,28 @@ describe("assessments", () => {
     const course = s.course(s.term().id);
     addAssessment(course.id, nameFields("Trabalho 1"));
     expect(() => addAssessment(course.id, nameFields(" trabalho   1"))).toThrow(/UNIQUE constraint failed/);
+  });
+
+  it("keeps the source file, which must be of the same term as the course", () => {
+    const term1 = s.term("2026/2");
+    const term2 = s.term("2027/1", "2027-02-01", "2027-07-01");
+    const course = s.course(term1.id);
+    const plan = s.material(term1.id, course.id);
+    const otherPlan = s.material(term2.id);
+    expect(addAssessment(course.id, { sourceMaterialId: plan.id, sourcePage: 3 })).toMatchObject({
+      sourceMaterialId: plan.id,
+      sourcePage: 3,
+    });
+    expect(() => addAssessment(course.id, { ...nameFields("P2"), sourceMaterialId: otherPlan.id })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+  });
+
+  it("rejects a course from another term", () => {
+    const term1 = s.term("2026/2");
+    const term2 = s.term("2027/1", "2027-02-01", "2027-07-01");
+    const courseOfTerm2 = s.course(term2.id);
+    expect(() => addAssessment(courseOfTerm2.id, { termId: term1.id })).toThrow(/FOREIGN KEY constraint failed/);
   });
 
   it.each([0, -0.1, 1.01])("rejects weight %d (fraction above 0 and up to 1)", (weight) => {
