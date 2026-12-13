@@ -1,6 +1,5 @@
-import { CircleCheck, ExternalLink, FileImage, FileText } from "lucide-react";
+import { ExternalLink, FileImage, FileText } from "lucide-react";
 import { EmptyState } from "@/components/layout/empty-state";
-import { Badge } from "@/components/ui/badge";
 import type { Material } from "@/db/materials";
 import { formatBytes, formatInstant } from "@/lib/format";
 
@@ -40,12 +39,6 @@ export function MaterialList({
                   {formatInstant(material.uploadedAt)}
                 </span>
               </span>
-              {material.reviewStatus === "confirmed" && (
-                <Badge variant="ok" className="px-1.5 sm:px-2.5">
-                  <CircleCheck aria-hidden />
-                  <span className="sr-only sm:not-sr-only">Confirmado</span>
-                </Badge>
-              )}
               <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
               <span className="sr-only">(abre em nova aba)</span>
             </a>

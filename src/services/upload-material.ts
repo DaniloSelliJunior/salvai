@@ -77,8 +77,6 @@ export async function uploadMaterial(
       mimeType,
       sizeBytes: input.bytes.byteLength,
       sha256,
-      // Manual upload, no AI: goes straight to confirmed (state diagram).
-      reviewStatus: "confirmed",
     });
     return { ok: true, material };
   } catch (error) {

@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 e 2 feitos (seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 3 feitos (seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -115,7 +115,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - Cada etapa cria só as tabelas que usa.
 - **Nomes de coluna em `snake_case` no banco e `camelCase` no TypeScript**, pela opção `casing: "snake_case"` do Drizzle, ligada igual em `drizzle()` e no `drizzle.config.ts`.
 - **Chaves estrangeiras com `ON DELETE RESTRICT`**: o próprio banco impede apagar disciplina com material e **semestre com qualquer disciplina, mesmo sem material** (ou com material). Na prática, só se apaga semestre vazio.
-- **Regras simples também no banco**, além do Zod: `CHECK` de fim depois do início no semestre e índices únicos de nome (abaixo).
+- **Regras simples também no banco**, além do Zod: `CHECK` de fim depois do início no semestre e índices únicos de nome (abaixo). Desde a etapa 2, também o formato das datas (`YYYY-MM-DD`, por `GLOB`) e das horas (`HH:MM`), os valores permitidos de tipo e estado e a disciplina obrigatória ou proibida por tipo de evento. Os `CHECK` têm nome, que aparece na mensagem de erro (`CHECK constraint failed: events_course_by_kind`). Se a data existe de fato (31/02) é conferido no código.
 - **Nomes únicos sem diferença de maiúscula, acento e espaços:** coluna `name_key`, calculada no código por `nameKey()` (`src/domain/name-key.ts`: tira espaços das pontas, junta espaços repetidos no meio, remove acentos e põe em minúsculas). Índices únicos `terms(user_id, name_key)` e `courses(term_id, name_key)`. O `name` guarda o nome original sem os espaços das pontas, e é ele que a tela mostra. Toda gravação de nome passa por `nameFields()`, que devolve os dois juntos.
 - **Dono pelo caminho**: `terms` tem `user_id`; disciplina e material chegam ao usuário pelo semestre, sem coluna `user_id` repetida.
 - **A disciplina de um material é do mesmo semestre, garantido pelo banco:** índice único `courses(id, term_id)` e chave estrangeira composta `materials(course_id, term_id)` → `courses(id, term_id)`. Material sem disciplina (`course_id` vazio) não passa por essa checagem, como o horário e o calendário acadêmico.
@@ -307,6 +307,7 @@ Sem calendário acadêmico, feriados são cadastrados à mão. Cursos anuais ou 
 
 - `[!]` é marcado pelo código, não pela IA: campo vazio, data fora do semestre, pesos que não somam 100%, página citada ausente e disciplina sem correspondência. Na etapa 2 a página aparece só como referência; conferir se ela existe fica para quando houver extração de texto (etapa 4 ou 6).
 - A leitura do horário propõe disciplinas: liga às existentes por `name_key` e mostra as novas para o estudante confirmar.
+- Horários propostos pela IA que conflitam (mesma regra do cadastro manual, seção 8) aparecem marcados na revisão, dizendo com qual horário conflitam. Nada é gravado enquanto o estudante não resolver.
 - Arquivo repetido (mesmo hash) gera aviso.
 - Um segundo plano da mesma disciplina pergunta se substitui o anterior ou cancela. Mostrar o que mudou fica para depois.
 - A pré-visualização embutida só entra depois de testar o PDF com `Content-Security-Policy: sandbox` dentro da página (o Chrome pode recusar).
@@ -409,7 +410,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | Aula | disciplina, data, título, resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
 | Avaliação | disciplina, nome, grupo, peso, nota máxima, nota obtida, evento |
-| Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio, status de revisão |
+| Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio |
 | Página | material, número, texto extraído (base da busca) |
 | Tópico | disciplina, tópico pai, nome, resumo, status, posição no mapa |
 | Tópico–Material | tópico, material, página |
@@ -428,6 +429,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 - O usuário único é criado na primeira execução com nome padrão e e-mail vazio. O e-mail passa a ser obrigatório no login, na etapa 10.
 - As aulas são geradas a partir do Horário, entre o início e o fim do semestre, pulando feriados. Um horário novo vale a partir de uma data: aulas passadas não mudam, as futuras são recalculadas.
 - Regra em `generateLessons()` (`src/domain/generate-lessons.ts`): o dia da semana segue a ISO 8601 (1 = segunda, 7 = domingo); a validade inclui os dois dias das pontas, vazia vale o semestre inteiro e o que passar do semestre é cortado. **Trocar o horário a partir de uma data** são dois horários: o antigo válido até a véspera e o novo a partir da data, por isso o dia da troca tem só a aula nova. Duas faixas da mesma disciplina no mesmo dia geram duas aulas. Cada aula sai com o horário de origem (`slotId`) e a data, o par que a identifica.
+- **Horários que conflitam são recusados no cadastro:** dois horários da mesma disciplina, no mesmo dia da semana, com horas que se cruzam e validades que se cruzam (validade vazia conta como o semestre inteiro). A mensagem diz qual horário conflita (dia, horas e validade). Horas que só se encostam (08:00–10:00 e 10:00–12:00) não conflitam. A mesma regra vale para os horários propostos pela IA: o conflito aparece na tela de revisão para o estudante resolver e não é gravado direto. `generateLessons()` não corrige duplicatas: confia que o cadastro já recusou o conflito.
 - O material guarda só o estado do arquivo. O estado da leitura da IA fica na Tarefa da IA; "descartado" vale para a leitura, nunca para o arquivo.
 - Do plano de ensino, a etapa 2 salva só provas e trabalhos (Evento com data, Avaliação com nome e peso). A leitura completa (regra de média, tópicos, limite de faltas) fica no rascunho da tarefa, para as etapas 3 e 4 usarem sem chamar a IA de novo.
 - Status do tópico: não visto, visto, errando, dominado. "Errando" e "dominado" só mudam por Tentativas ou edição manual. Sugestão inicial: dominado = 3 acertos seguidos; errando = 2 erros nas últimas 3.
@@ -526,7 +528,6 @@ classDiagram
     +file
     +hash
     +uploadedAt
-    +reviewStatus
   }
   class Topic {
     +name
@@ -665,7 +666,7 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - Sistema de arquivos sem hard links: `save` falha com `HardLinksNotSupportedError`, mensagem clara pedindo outra pasta em `DATA_DIR` (ver seção 5).
    - `delete` não reclama de arquivo que já não existe, para a limpeza após falha do banco poder sempre chamá-lo.
    - Só aceita ID no formato UUID: nenhum valor consegue apontar para fora da pasta.
-4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (repetido: 409, reenvio com `allowDuplicate=true`). Grava o arquivo, depois o banco; se o banco falhar, apaga o arquivo. O material entra direto como confirmado.
+4. **Envio:** `POST /api/materials` valida, nesta ordem, tamanho, assinatura (PDF, JPEG, PNG, WebP, checada à mão, sem biblioteca) e hash SHA-256 (repetido: 409, reenvio com `allowDuplicate=true`). Grava o arquivo, depois o banco; se o banco falhar, apaga o arquivo. O material entrava direto como confirmado; desde a etapa 2 ele não tem estado (só registra o arquivo).
    - Formulário `multipart/form-data` com os campos `file`, `termId`, `courseId` (opcional) e `allowDuplicate` (`"true"` para enviar mesmo repetido), validados com Zod.
    - Antes de ler o corpo: origem (403), `Content-Length` obrigatório (411) e no máximo o limite mais 64 KB de folga do formulário (413).
    - Depois: semestre do usuário e disciplina desse semestre (404), arquivo vazio (400), tamanho (413), assinatura (415), repetido (409, com o material anterior: nome, semestre, disciplina e data). Sucesso: 201 com o material. Erros em JSON: `{ error: { code, message } }`, mensagem em português.
@@ -690,14 +691,22 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 
 1. **Documentação** do Gemini e do `instrumentation.ts` (feito em 10/12/2026; resultado na seção 4 e abaixo).
 2. **Regra pura `generateLessons()`** (feito em 10/12/2026): horários com validade, período do semestre e feriados → aulas. Testes: semestre que começa e termina no meio da semana, aula no primeiro e no último dia, feriado, troca de horário a partir de uma data (sem aula repetida no dia da troca), validade além do semestre, duas aulas da mesma disciplina no mesmo dia, disciplina sem horário e datas iguais em qualquer fuso do computador.
-3. **Banco:** `schedule_slots` (com validade), `lessons`, `events` (prova, trabalho, feriado, outro), `assessments` (nome e peso, ligados ao evento; notas ficam para a etapa 3) e `ai_jobs`. O material passa a guardar só o estado do arquivo. Migração, consultas e testes de integridade.
-4. **Cadastro manual:** horário por disciplina, provas e trabalhos (data e peso), feriados; as aulas são geradas sozinhas. Pronto quando um semestre é montado sem IA (princípio 4).
+3. **Banco** (feito em 13/12/2026): `schedule_slots` (com validade), `lessons`, `events` (prova, trabalho, feriado, outro), `assessments` (nome e peso, ligados ao evento; notas ficam para a etapa 3) e `ai_jobs`. Migração `0001_stage2_calendar_tables`, consulta `syncTermLessons()` (`src/db/lessons.ts`) e testes de integridade.
+   - **Material sem estado:** a coluna `review_status` saiu, e com ela a etiqueta "Confirmado" da lista de materiais (todo envio era "confirmado"). A etiqueta volta no passo 9, com o estado da leitura da IA.
+   - **Horário:** dia da semana de 1 a 7, horas `HH:MM` com fim depois do início, validade opcional com fim igual ou depois do início, e o arquivo de origem (o print do horário), se houver.
+   - **Aula:** disciplina, horário de origem e data; hora e local vêm do horário. Única por (horário, data). Chave estrangeira composta `(slot_id, course_id)` → `schedule_slots(id, course_id)`: o horário é da mesma disciplina. Título e resumo entram na etapa 4.
+   - **`syncTermLessons()`** recalcula as aulas de um semestre com `generateLessons()` (horários das disciplinas e feriados da tabela de eventos) e compara pelo par (horário, data): só insere as que faltam e apaga as que sobram, então as aulas que continuam mantêm o ID. Assim, as ligações com materiais (etapa 4) não se perdem a cada recálculo. Uma transação síncrona. O passo 12 acrescenta "só a partir de uma data".
+   - **Evento:** tipo (`exam`, `assignment`, `holiday`, `other`), título e data. Feriado nunca tem disciplina; prova e trabalho sempre têm; "outro" pode ter ou não. Disciplina e arquivo de origem do mesmo semestre, por chaves estrangeiras compostas (`courses(id, term_id)` e `materials(id, term_id)`). Página de origem só com arquivo de origem, e a partir de 1.
+   - **Avaliação:** nome único na disciplina (`name_key`), peso opcional (a IA não inventa peso) como fração de 0 a 1, igual à regra de média da seção 9 (0,3 = 30%), evento opcional (sem data, sem evento) e arquivo e página de origem. O evento é da mesma disciplina (chave composta `(event_id, course_id)` → `events(id, course_id)`) e tem no máximo uma avaliação.
+   - **Tarefa da IA:** fluxo (`schedule`, `syllabus`), estado (os seis do diagrama da seção 10), tentativas por limite, rede ou servidor, respostas fora do formato (contadas à parte, porque têm uma só nova tentativa), próxima tentativa (instante em ms), rascunho em JSON (o banco confere com `json_valid`), erro e data de atualização. "Aguardando revisão" exige rascunho. **Uma leitura aberta por material:** índice único parcial em `material_id` para os estados pendente, rodando e aguardando revisão; depois de falhar, concluir ou descartar, pode-se pedir outra.
+   - A trava do processador (passo 7) ganha sua tabela no próprio passo 7, porque só ele a usa.
+4. **Cadastro manual:** horário por disciplina, provas e trabalhos (data e peso), feriados; as aulas são geradas sozinhas. Recusa horários que conflitam (seção 8), com mensagem dizendo qual horário conflita; a regra de conflito é pura, em `src/domain/`, e serve também ao passo 10. Pronto quando um semestre é montado sem IA (princípio 4).
 5. **Lista por semana:** aulas, provas e trabalhos do semestre agrupados por semana, com feriados. O item "Calendário" do menu passa a abrir essa lista.
 6. **Interface `AiProvider` e provedor falso;** esquemas Zod do horário e do plano; normalização em código (datas em ISO dentro do semestre, ligação de disciplinas por `name_key`, marcas `[!]`). Testes: campo ausente volta vazio, JSON inválido, texto malicioso dentro do arquivo tratado como conteúdo, pesos que não somam 100%.
 7. **Tabela de tarefas e processador:** pega uma tarefa por vez; **um processador só**, por uma trava no banco (quem está rodando e até quando, renovada enquanto ele roda): um segundo processador (por exemplo, `npm run dev` e `npm start` juntos) não pega tarefas enquanto a trava estiver válida, e só assume quando ela vence. Teste com dois processadores; espera crescente com teto de 15 minutos; 5 tentativas; resposta inválida com uma nova tentativa; tarefas "rodando" voltam para "pendente" quando o processador obtém a trava (não quando outro ainda a segura); ligado em `src/instrumentation.ts`. Testes com relógio e provedor falsos.
 8. **Teste da pré-visualização:** PDF e imagem dentro da página com `Content-Security-Policy: sandbox`, no Chrome e no Firefox. Decide o desenho da tela de revisão.
 9. **Envio com leitura:** no diálogo, "Ler horário" ou "Ler plano"; aviso de privacidade na primeira vez e a linha fixa "o arquivo vai para o Google"; a lista mostra Na fila, Lendo, Falhou ou Para revisar, atualizando sozinha. Arquivo acima de 14 MB não oferece a leitura: "grande demais para leitura automática; cadastre à mão".
-10. **Tela de revisão:** itens editáveis, `[!]`, página de referência; disciplinas novas propostas pelo horário; segundo plano da mesma disciplina pergunta se substitui ou cancela; Confirmar grava tudo numa transação; Descartar mantém o arquivo.
+10. **Tela de revisão:** itens editáveis, `[!]`, página de referência; disciplinas novas propostas pelo horário; horários que conflitam entre si ou com os já cadastrados aparecem marcados e impedem o Confirmar até serem resolvidos; segundo plano da mesma disciplina pergunta se substitui ou cancela; Confirmar grava tudo numa transação; Descartar mantém o arquivo.
 11. **Provedor Gemini real** atrás da interface, com `GEMINI_API_KEY` e `GEMINI_MODEL` no `.env.example`; pela Interactions API (GA), com o arquivo embutido no pedido; `maxRetries: 0` e `automatic_continuation: false` em todo pedido (seção 4), com teste que confere essas opções. Nenhum teste chama a API; teste manual com um arquivo real.
 12. **Troca de horário a partir de uma data:** recalcula só as aulas futuras. O caso "material sem aula" só pode acontecer quando o material tiver aula ligada (etapa 4); até lá, nada a confirmar.
 13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" no README.
@@ -773,6 +782,11 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | Estado da leitura na Tarefa da IA; material só com o estado do arquivo; "descartado" é da leitura | O arquivo nunca some por causa da IA |
 | `[!]` marcado pelo código | A autoavaliação da IA não é confiável |
 | Leitura do horário propõe disciplinas, liga por `name_key` e o estudante confirma | Não duplica disciplinas e nada entra sem confirmação |
+| Horários que conflitam (mesma disciplina, dia, horas e validades que se cruzam) são recusados no cadastro e marcados na revisão da IA; `generateLessons()` não corrige duplicatas | Apagar a repetida em silêncio esconderia um erro de cadastro; a mensagem diz qual horário conflita |
+| Aulas recalculadas por comparação (horário, data), mantendo o ID das que continuam | Materiais ligados às aulas (etapa 4) não se perdem a cada recálculo |
+| Peso da avaliação como fração de 0 a 1, opcional | Igual à regra de média (seção 9); vazio quando o plano não diz, porque a IA não inventa peso |
+| Material sem estado; a etiqueta "Confirmado" saiu da lista | O estado é da leitura da IA (tabela `ai_jobs`); todo envio manual era "confirmado", então a etiqueta não dizia nada |
+| Uma leitura aberta por material, garantida por índice único parcial | Dois cliques em "Ler plano" não gastam a cota duas vezes |
 
 ## 15. Em aberto
 
@@ -841,7 +855,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título e a seção "Materiais" com a contagem. Sem abas enquanto houver só uma: as abas da seção 7.4 voltam quando existir a segunda.
-- **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data, etiqueta de status. No celular, a etiqueta mostra só o ícone, e o texto fica para o leitor de tela.
+- **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta de status volta no passo 9 da etapa 2, com o estado da leitura da IA; no celular, ela mostra só o ícone, e o texto fica para o leitor de tela.
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
 - **Tela "Hoje" (etapa futura):** com cartões com degrau, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.

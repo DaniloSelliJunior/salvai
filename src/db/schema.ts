@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   check,
   foreignKey,
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -26,6 +28,20 @@ const createdAt = () =>
   integer({ mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date());
+
+// CHECK constraints cannot take query parameters, so the allowed values are
+// written into the SQL. They are constants from this file, never user input.
+const oneOf = (column: AnySQLiteColumn, values: readonly string[]) =>
+  sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
+
+// "YYYY-MM-DD" shape only; whether the day exists is checked in code
+// (domain/calendar-date.ts and the Zod schemas).
+const isIsoDate = (column: AnySQLiteColumn) =>
+  sql`${column} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'`;
+
+// "HH:MM", 00:00 to 23:59.
+const isTime = (column: AnySQLiteColumn) =>
+  sql`(${column} GLOB '[0-1][0-9]:[0-5][0-9]' OR ${column} GLOB '2[0-3]:[0-5][0-9]')`;
 
 export const users = sqliteTable("users", {
   id: id(),
@@ -75,17 +91,8 @@ export const courses = sqliteTable(
   ],
 );
 
-// Matches the material state diagram (AGENTS.md, section 10).
-export const reviewStatuses = [
-  "uploaded",
-  "processing",
-  "awaiting_review",
-  "failed",
-  "confirmed",
-  "discarded",
-] as const;
-export type ReviewStatus = (typeof reviewStatuses)[number];
-
+// A material only records the file. What the AI read from it, and the state
+// of that reading, lives in ai_jobs (AGENTS.md, section 8).
 export const materials = sqliteTable(
   "materials",
   {
@@ -104,7 +111,6 @@ export const materials = sqliteTable(
     uploadedAt: integer({ mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
-    reviewStatus: text({ enum: reviewStatuses }).notNull(),
   },
   (t) => [
     // A NULL course_id skips this check (SQLite "MATCH SIMPLE"), which is what
@@ -117,5 +123,212 @@ export const materials = sqliteTable(
     index("materials_term_id_idx").on(t.termId),
     index("materials_course_id_idx").on(t.courseId),
     index("materials_sha256_idx").on(t.sha256),
+    // Target of the composite foreign key in events ("source file of this term").
+    uniqueIndex("materials_id_term_id_unique").on(t.id, t.termId),
+  ],
+);
+
+// One weekly class of a course (AGENTS.md, section 8). A schedule change from
+// a date is two rows: the old one valid until the day before, the new one
+// valid from the date. Overlapping slots of the same course are refused by the
+// form validation, not here: generateLessons() does not fix duplicates.
+export const scheduleSlots = sqliteTable(
+  "schedule_slots",
+  {
+    id: id(),
+    courseId: text()
+      .notNull()
+      .references(() => courses.id, { onDelete: "restrict" }),
+    weekday: integer().notNull(), // ISO 8601: 1 = Monday ... 7 = Sunday
+    startTime: text().notNull(), // "HH:MM"
+    endTime: text().notNull(),
+    location: text(),
+    validFrom: text(), // empty = from the term start
+    validUntil: text(), // empty = until the term end
+    // The schedule print it was read from, if any (principle 2).
+    sourceMaterialId: text().references(() => materials.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("schedule_slots_course_id_idx").on(t.courseId),
+    // Target of the composite foreign key in lessons.
+    uniqueIndex("schedule_slots_id_course_id_unique").on(t.id, t.courseId),
+    check("schedule_slots_weekday_iso", sql`${t.weekday} BETWEEN 1 AND 7`),
+    check("schedule_slots_times_format", sql`${isTime(t.startTime)} AND ${isTime(t.endTime)}`),
+    check("schedule_slots_end_after_start", sql`${t.endTime} > ${t.startTime}`),
+    check(
+      "schedule_slots_valid_dates_format",
+      sql`(${t.validFrom} IS NULL OR ${isIsoDate(t.validFrom)}) AND (${t.validUntil} IS NULL OR ${isIsoDate(t.validUntil)})`,
+    ),
+    check(
+      "schedule_slots_valid_until_after_from",
+      sql`${t.validFrom} IS NULL OR ${t.validUntil} IS NULL OR ${t.validUntil} >= ${t.validFrom}`,
+    ),
+  ],
+);
+
+// A class on a given day, generated from a slot by generateLessons() and kept
+// in sync by syncTermLessons() (db/lessons.ts). The pair (slot, date)
+// identifies it, so recalculating keeps the ids of lessons that did not change.
+// Time and place come from the slot. Title and summary arrive in stage 4.
+export const lessons = sqliteTable(
+  "lessons",
+  {
+    id: id(),
+    courseId: text().notNull(),
+    slotId: text().notNull(),
+    date: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The slot belongs to the same course as the lesson.
+    foreignKey({
+      name: "lessons_slot_in_course_fk",
+      columns: [t.slotId, t.courseId],
+      foreignColumns: [scheduleSlots.id, scheduleSlots.courseId],
+    }).onDelete("restrict"),
+    uniqueIndex("lessons_slot_id_date_unique").on(t.slotId, t.date),
+    index("lessons_course_id_date_idx").on(t.courseId, t.date),
+    check("lessons_date_format", isIsoDate(t.date)),
+  ],
+);
+
+export const eventKinds = ["exam", "assignment", "holiday", "other"] as const;
+export type EventKind = (typeof eventKinds)[number];
+
+// Something on a date: exam, assignment, holiday or other. Holidays belong to
+// the whole term (no course); exams and assignments always have a course.
+export const events = sqliteTable(
+  "events",
+  {
+    id: id(),
+    termId: text()
+      .notNull()
+      .references(() => terms.id, { onDelete: "restrict" }),
+    courseId: text(),
+    kind: text({ enum: eventKinds }).notNull(),
+    title: text().notNull(),
+    date: text().notNull(),
+    // File and page it was read from (principle 2). The page is only a
+    // reference until text extraction exists (stage 4 or 6).
+    sourceMaterialId: text(),
+    sourcePage: integer(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "events_course_in_term_fk",
+      columns: [t.courseId, t.termId],
+      foreignColumns: [courses.id, courses.termId],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "events_source_in_term_fk",
+      columns: [t.sourceMaterialId, t.termId],
+      foreignColumns: [materials.id, materials.termId],
+    }).onDelete("restrict"),
+    // Target of the composite foreign key in assessments.
+    uniqueIndex("events_id_course_id_unique").on(t.id, t.courseId),
+    index("events_term_id_date_idx").on(t.termId, t.date),
+    check("events_kind_known", oneOf(t.kind, eventKinds)),
+    check("events_date_format", isIsoDate(t.date)),
+    check(
+      "events_course_by_kind",
+      sql`(${t.kind} = 'holiday' AND ${t.courseId} IS NULL) OR (${t.kind} IN ('exam', 'assignment') AND ${t.courseId} IS NOT NULL) OR ${t.kind} = 'other'`,
+    ),
+    check(
+      "events_source_page",
+      sql`${t.sourcePage} IS NULL OR (${t.sourcePage} >= 1 AND ${t.sourceMaterialId} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// An exam or assignment that counts toward the grade: name and weight in
+// stage 2; group, maximum and grade arrive in stage 3. The date lives in the
+// linked event; an assessment without a known date has no event yet.
+export const assessments = sqliteTable(
+  "assessments",
+  {
+    id: id(),
+    courseId: text()
+      .notNull()
+      .references(() => courses.id, { onDelete: "restrict" }),
+    name: text().notNull(),
+    nameKey: text().notNull(),
+    // Fraction of the final grade, as in the grading rule (0.3 = 30%).
+    // Empty when the plan does not say: the AI never invents a weight.
+    weight: real(),
+    eventId: text(),
+    sourceMaterialId: text().references(() => materials.id, { onDelete: "restrict" }),
+    sourcePage: integer(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The event is of the same course.
+    foreignKey({
+      name: "assessments_event_in_course_fk",
+      columns: [t.eventId, t.courseId],
+      foreignColumns: [events.id, events.courseId],
+    }).onDelete("restrict"),
+    uniqueIndex("assessments_course_id_name_key_unique").on(t.courseId, t.nameKey),
+    // One assessment per event, at most.
+    uniqueIndex("assessments_event_id_unique").on(t.eventId),
+    check("assessments_weight_range", sql`${t.weight} IS NULL OR (${t.weight} > 0 AND ${t.weight} <= 1)`),
+    check(
+      "assessments_source_page",
+      sql`${t.sourcePage} IS NULL OR (${t.sourcePage} >= 1 AND ${t.sourceMaterialId} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// AI reading of a material (AGENTS.md, section 10, "Estados da leitura da IA").
+export const aiJobFlows = ["schedule", "syllabus"] as const;
+export type AiJobFlow = (typeof aiJobFlows)[number];
+
+export const aiJobStatuses = [
+  "pending",
+  "running",
+  "awaiting_review",
+  "failed",
+  "completed",
+  "discarded",
+] as const;
+export type AiJobStatus = (typeof aiJobStatuses)[number];
+
+export const aiJobs = sqliteTable(
+  "ai_jobs",
+  {
+    id: id(),
+    materialId: text()
+      .notNull()
+      .references(() => materials.id, { onDelete: "restrict" }),
+    flow: text({ enum: aiJobFlows }).notNull(),
+    status: text({ enum: aiJobStatuses }).notNull().default("pending"),
+    // Failures from rate limit, network or server (up to 5).
+    attempts: integer().notNull().default(0),
+    // Answers outside the expected format (one extra try).
+    invalidResponses: integer().notNull().default(0),
+    // Instant (ms, UTC) before which the processor must not try again.
+    nextAttemptAt: integer({ mode: "timestamp_ms" }),
+    // The full reading, validated by Zod, waiting for review. Stages 3 and 4
+    // reuse the parts stage 2 does not save (grading rule, topics, absences).
+    draft: text({ mode: "json" }),
+    // Last error, in Portuguese, shown with the manual entry option.
+    error: text(),
+    createdAt: createdAt(),
+    updatedAt: integer({ mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("ai_jobs_status_next_attempt_idx").on(t.status, t.nextAttemptAt),
+    // A material has at most one reading in progress or waiting for review.
+    uniqueIndex("ai_jobs_one_open_per_material")
+      .on(t.materialId)
+      .where(sql`${t.status} IN ('pending', 'running', 'awaiting_review')`),
+    check("ai_jobs_flow_known", oneOf(t.flow, aiJobFlows)),
+    check("ai_jobs_status_known", oneOf(t.status, aiJobStatuses)),
+    check("ai_jobs_counters", sql`${t.attempts} >= 0 AND ${t.invalidResponses} >= 0`),
+    check("ai_jobs_draft_json", sql`${t.draft} IS NULL OR json_valid(${t.draft})`),
+    check("ai_jobs_review_has_draft", sql`${t.status} <> 'awaiting_review' OR ${t.draft} IS NOT NULL`),
   ],
 );

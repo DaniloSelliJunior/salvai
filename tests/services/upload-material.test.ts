@@ -68,14 +68,13 @@ const storedFiles = () => fs.readdirSync(filesDir);
 const rows = () => ctx.db.select().from(materials).all();
 
 describe("successful upload", () => {
-  it("stores the file under the material ID and the row as confirmed", async () => {
+  it("stores the file under the material ID and the row", async () => {
     const result = await upload();
     if (!result.ok) throw new Error(result.reason);
     expect(result.material).toMatchObject({
       originalName: "plano.pdf",
       mimeType: "application/pdf",
       sizeBytes: sampleFiles.pdf.byteLength,
-      reviewStatus: "confirmed",
       courseId: base.courseId,
     });
     expect(result.material.sha256).toMatch(/^[0-9a-f]{64}$/);

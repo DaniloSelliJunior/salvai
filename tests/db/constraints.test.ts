@@ -44,7 +44,6 @@ function addMaterial(termId: string, courseId: string | null) {
       mimeType: "application/pdf",
       sizeBytes: 10,
       sha256: "abc",
-      reviewStatus: "confirmed",
     })
     .returning()
     .get();
