@@ -29,6 +29,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   const counts = countMaterialsByCourse(db, term.id);
   const termWide = listTermWideMaterials(db, term.id);
   const holidays = listTermHolidays(db, term.id);
+  const period = { startDate: term.startDate, endDate: term.endDate };
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (
@@ -82,16 +83,11 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
             count={holidays.length}
             icon={<CalendarOff />}
             description="Dias sem aula em todas as disciplinas."
-            action={
-              <HolidayDialog
-                action={createHolidayAction.bind(null, term.id)}
-                term={{ startDate: term.startDate, endDate: term.endDate }}
-              />
-            }
+            action={<HolidayDialog action={createHolidayAction.bind(null, term.id)} term={period} />}
           >
             Feriados
           </SectionTitle>
-          <HolidayList termId={term.id} holidays={holidays} />
+          <HolidayList termId={term.id} holidays={holidays} term={period} />
         </section>
 
         <section className="grid gap-4">

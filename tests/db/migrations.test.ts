@@ -97,3 +97,36 @@ it("adds the term to slots and assessments, keeping lessons and their ids", () =
     db.$client.close();
   }
 });
+
+it("stores the kind in assessments, taken from the event, and 'exam' when there is no date", () => {
+  const db = openDatabase(path.join(tempDir(), "salvai.db"));
+  try {
+    migrate(db, { migrationsFolder: migrationsUpTo(3) });
+    const sqlite = db.$client;
+    const run = (sql: string) => sqlite.prepare(sql).run();
+    run("INSERT INTO users (id, name, created_at) VALUES ('u', 'Estudante', 0)");
+    run("INSERT INTO terms (id, user_id, name, name_key, start_date, end_date, created_at) VALUES ('t', 'u', '2026/2', '2026/2', '2026-08-03', '2026-12-19', 0)");
+    run("INSERT INTO courses (id, term_id, name, name_key, created_at) VALUES ('c', 't', 'Cálculo', 'calculo', 0)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, created_at) VALUES ('e1', 't', 'c', 'exam', 'P1', '2026-10-02', 0)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, created_at) VALUES ('e2', 't', 'c', 'assignment', 'T1', '2026-10-09', 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, weight, event_id, created_at) VALUES ('a1', 't', 'c', 'P1', 'p1', 0.3, 'e1', 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, weight, event_id, created_at) VALUES ('a2', 't', 'c', 'T1', 't1', 0.2, 'e2', 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, created_at) VALUES ('a3', 't', 'c', 'Trabalho final', 'trabalho final', 0)");
+
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    assertMigrated(db);
+
+    expect(sqlite.prepare("SELECT id, kind, event_id, weight FROM assessments ORDER BY id").all()).toEqual([
+      { id: "a1", kind: "exam", event_id: "e1", weight: 0.3 },
+      { id: "a2", kind: "assignment", event_id: "e2", weight: 0.2 },
+      { id: "a3", kind: "exam", event_id: null, weight: null },
+    ]);
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE instr(sql, '__new_') > 0 OR name IN ('__new_assessments', 'events_id_course_id_unique')").all()).toEqual([]);
+    expect(() => run("UPDATE assessments SET kind = 'holiday' WHERE id = 'a3'")).toThrow(/assessments_kind_known/);
+    // The event kind must match the assessment kind.
+    expect(() => run("UPDATE assessments SET kind = 'assignment' WHERE id = 'a1'")).toThrow(/FOREIGN KEY constraint failed/);
+  } finally {
+    db.$client.close();
+  }
+});

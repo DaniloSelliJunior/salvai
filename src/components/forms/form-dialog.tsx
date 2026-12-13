@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,19 +17,24 @@ import type { FormState } from "@/actions/form-state";
 
 type State = FormState & { values: Record<string, string> };
 
-// "Adicionar ..." button (neutral: the yellow one is "Enviar arquivo") and a
-// dialog with a form that runs a Server Function. Closes when the server
-// accepts; reopening starts an empty form.
+// A dialog with a form that runs a Server Function. Closes when the server
+// accepts; reopening starts over. Two kinds of button open it:
+// - "add": neutral "Adicionar ..." with text (the yellow one is "Enviar arquivo");
+// - "edit": pencil icon in a list row, with `initial` filling the form.
 export function FormDialog({
   action,
+  mode = "add",
   trigger,
+  initial = {},
   title,
   description,
   submit,
   children,
 }: {
   action: Action;
+  mode?: "add" | "edit";
   trigger: string;
+  initial?: Record<string, string>;
   title: string;
   description: string;
   submit: { label: string; pending: string };
@@ -47,12 +52,29 @@ export function FormDialog({
         if (next) setRound((r) => r + 1);
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>
-        <Plus />
-        {trigger}
-      </DialogTrigger>
+      {mode === "add" ? (
+        <DialogTrigger render={<Button variant="outline" />}>
+          <Plus />
+          {trigger}
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger
+          render={<Button variant="ghost" className="size-11 shrink-0 p-0 text-muted-foreground" title={trigger} />}
+        >
+          <Pencil aria-hidden />
+          <span className="sr-only">{trigger}</span>
+        </DialogTrigger>
+      )}
       <DialogContent>
-        <DialogForm key={round} action={action} onDone={() => setOpen(false)} title={title} description={description} submit={submit}>
+        <DialogForm
+          key={round}
+          action={action}
+          initial={initial}
+          onDone={() => setOpen(false)}
+          title={title}
+          description={description}
+          submit={submit}
+        >
           {children}
         </DialogForm>
       </DialogContent>
@@ -62,6 +84,7 @@ export function FormDialog({
 
 function DialogForm({
   action,
+  initial,
   onDone,
   title,
   description,
@@ -69,13 +92,17 @@ function DialogForm({
   children,
 }: {
   action: Action;
+  initial: Record<string, string>;
   onDone: () => void;
   title: string;
   description: string;
   submit: { label: string; pending: string };
   children: (state: State) => React.ReactNode;
 }) {
-  const [state, formAction, pending] = useFormAction(action, onDone);
+  const [sent, formAction, pending] = useFormAction(action, onDone);
+  // Before the first send, the fields show `initial`; after a refused send,
+  // what was typed.
+  const state = Object.keys(sent.values).length > 0 ? sent : { ...sent, values: initial };
   return (
     <form action={formAction} className="grid gap-5">
       <DialogHeader>

@@ -1,8 +1,8 @@
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import { nameFields } from "../domain/name-key";
-import type { AssessmentInput, HolidayInput, SlotInput } from "../domain/schemas";
+import type { AssessmentInput, AssessmentKind, HolidayInput, SlotInput } from "../domain/schemas";
 import { findSlotConflict } from "../domain/slot-conflict";
-import { syncTermLessonsIn } from "./lessons";
+import { syncTermLessonsIn, type Tx } from "./lessons";
 import type { Db } from "./open";
 import { assessments, events, lessons, scheduleSlots, terms } from "./schema";
 import { isUniqueViolation } from "./terms";
@@ -40,24 +40,60 @@ export function listCourseSlots(db: Db, courseId: string): SlotWithLessons[] {
     .map((row) => ({ ...row.slot, lessonCount: row.lessonCount }));
 }
 
-export type CreateSlotResult = { ok: true; value: ScheduleSlot } | { ok: false; conflict: ScheduleSlot };
+export type SlotResult =
+  | { ok: true; value: ScheduleSlot }
+  | { ok: false; reason: "conflict"; conflict: ScheduleSlot }
+  | { ok: false; reason: "not_found" };
 
-// Refuses a slot that conflicts with another of the same course
-// (domain/slot-conflict.ts) and names the one it conflicts with.
-export function createScheduleSlot(db: Db, course: CourseRef, input: SlotInput): CreateSlotResult {
+// The first other slot of the course that conflicts with `input`
+// (domain/slot-conflict.ts). `exceptId` leaves out the slot being edited.
+function slotConflict(tx: Tx, course: CourseRef, input: SlotInput, exceptId?: string) {
+  const term = tx.select().from(terms).where(eq(terms.id, course.termId)).get();
+  if (!term) throw new Error(`Semestre não encontrado: ${course.termId}`);
+  const others = tx
+    .select()
+    .from(scheduleSlots)
+    .where(and(eq(scheduleSlots.courseId, course.id), exceptId ? ne(scheduleSlots.id, exceptId) : undefined))
+    .all();
+  return findSlotConflict({ courseId: course.id, ...input }, others, term);
+}
+
+// Refuses a slot that conflicts with another of the same course and names
+// the one it conflicts with.
+export function createScheduleSlot(db: Db, course: CourseRef, input: SlotInput): SlotResult {
   return db.transaction(
-    (tx): CreateSlotResult => {
-      const term = tx.select().from(terms).where(eq(terms.id, course.termId)).get();
-      if (!term) throw new Error(`Semestre não encontrado: ${course.termId}`);
-      const existing = tx.select().from(scheduleSlots).where(eq(scheduleSlots.courseId, course.id)).all();
-      const conflict = findSlotConflict({ courseId: course.id, ...input }, existing, term);
-      if (conflict) return { ok: false, conflict };
+    (tx): SlotResult => {
+      const conflict = slotConflict(tx, course, input);
+      if (conflict) return { ok: false, reason: "conflict", conflict };
 
       const slot = tx
         .insert(scheduleSlots)
         .values({ termId: course.termId, courseId: course.id, ...input })
         .returning()
         .get();
+      syncTermLessonsIn(tx, course.termId);
+      return { ok: true, value: slot };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+// Same conflict check as on creation, against the other slots. The lessons
+// are recalculated in the same transaction: a new weekday or validity moves
+// them; a new time or place keeps them (both come from the slot).
+export function updateScheduleSlot(db: Db, course: CourseRef, slotId: string, input: SlotInput): SlotResult {
+  return db.transaction(
+    (tx): SlotResult => {
+      const exists = tx
+        .select({ id: scheduleSlots.id })
+        .from(scheduleSlots)
+        .where(and(eq(scheduleSlots.id, slotId), eq(scheduleSlots.courseId, course.id)))
+        .get();
+      if (!exists) return { ok: false, reason: "not_found" };
+      const conflict = slotConflict(tx, course, input, slotId);
+      if (conflict) return { ok: false, reason: "conflict", conflict };
+
+      const slot = tx.update(scheduleSlots).set(input).where(eq(scheduleSlots.id, slotId)).returning().get();
       syncTermLessonsIn(tx, course.termId);
       return { ok: true, value: slot };
     },
@@ -113,6 +149,24 @@ export function createHoliday(db: Db, termId: string, input: HolidayInput): Holi
   );
 }
 
+// A new date brings back the lessons of the old day and removes the new one's.
+export function updateHoliday(db: Db, termId: string, holidayId: string, input: HolidayInput): boolean {
+  return db.transaction(
+    (tx) => {
+      const updated = tx
+        .update(events)
+        .set({ title: input.title, date: input.date })
+        .where(and(eq(events.id, holidayId), eq(events.termId, termId), eq(events.kind, "holiday")))
+        .returning({ id: events.id })
+        .get();
+      if (!updated) return false;
+      syncTermLessonsIn(tx, termId);
+      return true;
+    },
+    { behavior: "immediate" },
+  );
+}
+
 // The lessons of that day come back, unless another holiday is on the same date.
 export function deleteHoliday(db: Db, termId: string, holidayId: string): boolean {
   return db.transaction(
@@ -135,9 +189,9 @@ export function deleteHoliday(db: Db, termId: string, holidayId: string): boolea
 export type AssessmentRow = {
   id: string;
   name: string;
+  kind: AssessmentKind;
   weight: number | null;
   eventId: string | null;
-  kind: string | null;
   date: string | null;
 };
 
@@ -147,9 +201,9 @@ export function listCourseAssessments(db: Db, courseId: string): AssessmentRow[]
     .select({
       id: assessments.id,
       name: assessments.name,
+      kind: assessments.kind,
       weight: assessments.weight,
       eventId: assessments.eventId,
-      kind: events.kind,
       date: events.date,
     })
     .from(assessments)
@@ -159,15 +213,27 @@ export function listCourseAssessments(db: Db, courseId: string): AssessmentRow[]
     .all();
 }
 
-export type CreateAssessmentResult =
+export type AssessmentResult =
   | { ok: true; value: typeof assessments.$inferSelect }
-  | { ok: false; reason: "duplicate_name" };
+  | { ok: false; reason: "duplicate_name" | "not_found" };
 
-// With a date, the assessment gets its exam or assignment event on the
-// calendar; without one, it has no event (and no kind) until a date is known.
-export function createAssessment(db: Db, course: CourseRef, input: AssessmentInput): CreateAssessmentResult {
+// A name already used in the course becomes "duplicate_name"; anything else
+// is a real error.
+function catchDuplicate(write: () => AssessmentResult): AssessmentResult {
   try {
-    return db.transaction(
+    return write();
+  } catch (error) {
+    if (isUniqueViolation(error)) return { ok: false, reason: "duplicate_name" };
+    throw error;
+  }
+}
+
+// With a date, the assessment gets its exam or assignment event (same name
+// and kind) on the calendar; without one, it has no event until a date is
+// known, but keeps its kind.
+export function createAssessment(db: Db, course: CourseRef, input: AssessmentInput): AssessmentResult {
+  return catchDuplicate(() =>
+    db.transaction(
       (tx) => {
         const event = input.date
           ? tx
@@ -182,6 +248,7 @@ export function createAssessment(db: Db, course: CourseRef, input: AssessmentInp
             termId: course.termId,
             courseId: course.id,
             ...nameFields(input.name),
+            kind: input.kind,
             weight: input.weight,
             eventId: event?.id ?? null,
           })
@@ -190,11 +257,61 @@ export function createAssessment(db: Db, course: CourseRef, input: AssessmentInp
         return { ok: true as const, value: assessment };
       },
       { behavior: "immediate" },
-    );
-  } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, reason: "duplicate_name" };
-    throw error;
-  }
+    ),
+  );
+}
+
+// Keeps the event in step with the assessment: created when a date appears,
+// updated (title, kind, date) while there is one, removed when the date is
+// cleared. The key (event_id, course_id, kind) is checked after every
+// statement, so a change of kind or a removal first unlinks the event.
+export function updateAssessment(
+  db: Db,
+  course: CourseRef,
+  assessmentId: string,
+  input: AssessmentInput,
+): AssessmentResult {
+  return catchDuplicate(() =>
+    db.transaction(
+      (tx): AssessmentResult => {
+        const current = tx
+          .select()
+          .from(assessments)
+          .where(and(eq(assessments.id, assessmentId), eq(assessments.courseId, course.id)))
+          .get();
+        if (!current) return { ok: false, reason: "not_found" };
+
+        let eventId = current.eventId;
+        if (eventId && (!input.date || input.kind !== current.kind)) {
+          tx.update(assessments).set({ eventId: null }).where(eq(assessments.id, assessmentId)).run();
+        }
+        if (eventId && !input.date) {
+          tx.delete(events).where(eq(events.id, eventId)).run();
+          eventId = null;
+        } else if (eventId && input.date) {
+          tx.update(events)
+            .set({ kind: input.kind, title: input.name, date: input.date })
+            .where(eq(events.id, eventId))
+            .run();
+        } else if (input.date) {
+          eventId = tx
+            .insert(events)
+            .values({ termId: course.termId, courseId: course.id, kind: input.kind, title: input.name, date: input.date })
+            .returning({ id: events.id })
+            .get().id;
+        }
+
+        const assessment = tx
+          .update(assessments)
+          .set({ ...nameFields(input.name), kind: input.kind, weight: input.weight, eventId })
+          .where(eq(assessments.id, assessmentId))
+          .returning()
+          .get();
+        return { ok: true, value: assessment };
+      },
+      { behavior: "immediate" },
+    ),
+  );
 }
 
 // Removes the assessment and then its event (the event is referenced by it).

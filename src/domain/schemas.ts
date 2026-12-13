@@ -141,6 +141,7 @@ export function holidaySchema(term: TermPeriod) {
 export type HolidayInput = z.infer<ReturnType<typeof holidaySchema>>;
 
 export const assessmentKinds = ["exam", "assignment"] as const;
+export type AssessmentKind = (typeof assessmentKinds)[number];
 
 // Weight typed as a percentage ("30" or "30,5"), stored as a fraction (0.3),
 // the same unit as the grading rule (AGENTS.md, section 9). Empty = unknown.

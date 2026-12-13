@@ -231,7 +231,7 @@ describe("assessments", () => {
     const termId = db.select({ termId: courses.termId }).from(courses).where(eq(courses.id, courseId)).get()!.termId;
     return db
       .insert(assessments)
-      .values({ termId, courseId, ...nameFields("P1"), ...values })
+      .values({ termId, courseId, ...nameFields("P1"), kind: "exam", ...values })
       .returning()
       .get();
   }
@@ -254,6 +254,20 @@ describe("assessments", () => {
     const physics = s.course(term.id, "Física");
     const physicsExam = exam(term.id, physics.id);
     expect(() => addAssessment(calculus.id, { eventId: physicsExam.id })).toThrow(/FOREIGN KEY constraint failed/);
+  });
+
+  it("rejects an event of another kind (an assignment pointing to an exam)", () => {
+    const term = s.term();
+    const course = s.course(term.id);
+    const event = exam(term.id, course.id);
+    expect(() => addAssessment(course.id, { kind: "assignment", eventId: event.id })).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+  });
+
+  it.each(["holiday", "other"])("rejects kind %s", (kind) => {
+    const course = s.course(s.term().id);
+    expect(() => addAssessment(course.id, { kind: kind as "exam" })).toThrow(/assessments_kind_known/);
   });
 
   it("rejects an event without course (such as a term-wide 'other')", () => {

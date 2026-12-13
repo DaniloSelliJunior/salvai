@@ -1,5 +1,5 @@
 // A list of simple rows in a stepped card, like the material list: icon in a
-// square, title, a line of details and, at the end, an action (e.g. remove).
+// square, title, a line of details and, at the end, actions (edit, remove).
 
 export function ItemList({ children, label }: { children: React.ReactNode; label: string }) {
   return (
@@ -32,4 +32,9 @@ export function ItemRow({
       {action}
     </li>
   );
+}
+
+// The buttons at the end of a row (edit, remove), side by side.
+export function RowActions({ children }: { children: React.ReactNode }) {
+  return <span className="flex shrink-0 items-center">{children}</span>;
 }

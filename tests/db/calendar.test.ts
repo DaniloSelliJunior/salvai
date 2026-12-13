@@ -10,9 +10,12 @@ import {
   listCourseAssessments,
   listCourseSlots,
   listTermHolidays,
+  updateAssessment,
+  updateHoliday,
+  updateScheduleSlot,
 } from "../../src/db/calendar";
 import type { Db } from "../../src/db/open";
-import { events, lessons, scheduleSlots } from "../../src/db/schema";
+import { assessments, events, lessons, scheduleSlots } from "../../src/db/schema";
 import type { SlotInput } from "../../src/domain/schemas";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
@@ -65,7 +68,11 @@ describe("createScheduleSlot", () => {
     const { course } = setup();
     const first = createScheduleSlot(db, course, monday());
     const second = createScheduleSlot(db, course, monday({ startTime: "09:00", endTime: "11:00" }));
-    expect(second).toEqual({ ok: false, conflict: expect.objectContaining({ id: first.ok && first.value.id }) });
+    expect(second).toEqual({
+      ok: false,
+      reason: "conflict",
+      conflict: expect.objectContaining({ id: first.ok && first.value.id }),
+    });
     expect(db.select().from(scheduleSlots).all()).toHaveLength(1);
     expect(db.select().from(lessons).all()).toHaveLength(18);
   });
@@ -169,7 +176,7 @@ describe("assessments", () => {
     expect(listCourseAssessments(db, course.id)).toEqual([
       expect.objectContaining({ name: "P1", kind: "exam", date: "2026-10-02", weight: 0.3 }),
       expect.objectContaining({ name: "P2", kind: "exam", date: "2026-11-06", weight: 0.4 }),
-      expect.objectContaining({ name: "Trabalho final", kind: null, date: null, weight: null, eventId: null }),
+      expect.objectContaining({ name: "Trabalho final", kind: "assignment", date: null, weight: null, eventId: null }),
     ]);
     const exams = db.select().from(events).where(eq(events.courseId, course.id)).all();
     expect(exams.map((e) => [e.title, e.kind])).toEqual(
@@ -206,5 +213,133 @@ describe("assessments", () => {
     createScheduleSlot(db, course, monday());
     createAssessment(db, course, { name: "P1", kind: "exam", date: "2026-08-10", weight: null });
     expect(db.select().from(lessons).all()).toHaveLength(18);
+  });
+});
+
+describe("updateScheduleSlot", () => {
+  function created(course: { id: string; termId: string }, values: Partial<SlotInput> = {}) {
+    const result = createScheduleSlot(db, course, monday(values));
+    if (!result.ok) throw new Error("expected ok");
+    return result.value;
+  }
+
+  it("moves the lessons to the new weekday in the same step", () => {
+    const { course } = setup();
+    const slot = created(course);
+    const result = updateScheduleSlot(db, course, slot.id, monday({ weekday: 3 }));
+    expect(result).toMatchObject({ ok: true, value: { weekday: 3 } });
+    // Wednesdays from 2026-08-05 to 2026-12-09: 19.
+    expect(lessonDates(slot.id)).toHaveLength(19);
+    expect(lessonDates(slot.id)[0]).toBe("2026-08-05");
+  });
+
+  it("keeps the lesson ids when only the time or place changes", () => {
+    const { course } = setup();
+    const slot = created(course);
+    const before = db.select({ id: lessons.id }).from(lessons).orderBy(lessons.date).all();
+    updateScheduleSlot(db, course, slot.id, monday({ startTime: "09:00", endTime: "11:00", location: "Lab 3" }));
+    expect(db.select({ id: lessons.id }).from(lessons).orderBy(lessons.date).all()).toEqual(before);
+  });
+
+  it("checks the conflict against the other slots, not against itself", () => {
+    const { course } = setup();
+    const a = created(course);
+    const b = created(course, { weekday: 2 });
+    expect(updateScheduleSlot(db, course, a.id, monday({ startTime: "08:30", endTime: "10:30" })).ok).toBe(true);
+    const moved = updateScheduleSlot(db, course, b.id, monday({ startTime: "09:00", endTime: "11:00" }));
+    expect(moved).toMatchObject({ ok: false, reason: "conflict", conflict: { id: a.id } });
+    expect(db.select().from(scheduleSlots).where(eq(scheduleSlots.id, b.id)).get()?.weekday).toBe(2);
+  });
+
+  it("supports a schedule change: the old slot ends the day before, the new one starts on the date", () => {
+    const { course } = setup();
+    const old = created(course);
+    expect(createScheduleSlot(db, course, monday({ validFrom: "2026-10-05", startTime: "09:00", endTime: "11:00" })).ok).toBe(false);
+    expect(updateScheduleSlot(db, course, old.id, monday({ validUntil: "2026-10-04" })).ok).toBe(true);
+    expect(createScheduleSlot(db, course, monday({ validFrom: "2026-10-05", startTime: "09:00", endTime: "11:00" })).ok).toBe(true);
+    expect(db.select().from(lessons).all()).toHaveLength(18);
+  });
+
+  it("does not touch a slot of another course", () => {
+    const { term, course } = setup();
+    const physics = s.course(term.id, "Física");
+    const slot = created(course);
+    expect(updateScheduleSlot(db, physics, slot.id, monday({ weekday: 4 }))).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("updateHoliday", () => {
+  it("brings back the lessons of the old date and removes the new one's", () => {
+    const { term, course } = setup();
+    createScheduleSlot(db, course, monday());
+    const holiday = createHoliday(db, term.id, { title: "Feriado", date: "2026-09-07" });
+    expect(updateHoliday(db, term.id, holiday.id, { title: "Finados", date: "2026-11-02" })).toBe(true);
+    const dates = db.select({ date: lessons.date }).from(lessons).all().map((l) => l.date);
+    expect(dates).toContain("2026-09-07");
+    expect(dates).not.toContain("2026-11-02");
+    expect(listTermHolidays(db, term.id)).toEqual([expect.objectContaining({ title: "Finados", date: "2026-11-02" })]);
+  });
+
+  it("does not edit a holiday of another term", () => {
+    const { term } = setup();
+    const other = s.term("2027/1", "2027-02-01", "2027-07-01");
+    const holiday = createHoliday(db, term.id, { title: "Feriado", date: "2026-09-07" });
+    expect(updateHoliday(db, other.id, holiday.id, { title: "x", date: "2027-03-01" })).toBe(false);
+  });
+});
+
+describe("updateAssessment", () => {
+  function created(course: { id: string; termId: string }, date: string | null = "2026-10-02") {
+    const result = createAssessment(db, course, { name: "P1", kind: "exam", date, weight: 0.3 });
+    if (!result.ok) throw new Error("expected ok");
+    return result.value;
+  }
+  const eventOf = (id: string | null) => (id ? db.select().from(events).where(eq(events.id, id)).get() : undefined);
+
+  it("updates the event: name, date and kind together", () => {
+    const { course } = setup();
+    const a = created(course);
+    const result = updateAssessment(db, course, a.id, { name: "Projeto", kind: "assignment", date: "2026-10-09", weight: 0.4 });
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.value).toMatchObject({ kind: "assignment", weight: 0.4, eventId: a.eventId });
+    expect(eventOf(a.eventId)).toMatchObject({ kind: "assignment", title: "Projeto", date: "2026-10-09" });
+  });
+
+  it("removes the event when the date is cleared, keeping the kind", () => {
+    const { course } = setup();
+    const a = created(course);
+    const result = updateAssessment(db, course, a.id, { name: "P1", kind: "exam", date: null, weight: null });
+    expect(result).toMatchObject({ ok: true, value: { kind: "exam", eventId: null, weight: null } });
+    expect(db.select().from(events).all()).toEqual([]);
+  });
+
+  it("creates the event when a date appears", () => {
+    const { course } = setup();
+    const a = created(course, null);
+    const result = updateAssessment(db, course, a.id, { name: "P1", kind: "assignment", date: "2026-11-06", weight: 0.3 });
+    if (!result.ok) throw new Error("expected ok");
+    expect(eventOf(result.value.eventId)).toMatchObject({ kind: "assignment", date: "2026-11-06", courseId: course.id });
+  });
+
+  it("refuses a name taken by another assessment and changes nothing", () => {
+    const { course } = setup();
+    const a = created(course);
+    createAssessment(db, course, { name: "P2", kind: "exam", date: null, weight: null });
+    expect(updateAssessment(db, course, a.id, { name: "p2", kind: "assignment", date: null, weight: null })).toEqual({
+      ok: false,
+      reason: "duplicate_name",
+    });
+    expect(db.select().from(assessments).where(eq(assessments.id, a.id)).get()).toMatchObject({ kind: "exam", eventId: a.eventId });
+    expect(eventOf(a.eventId)).toMatchObject({ kind: "exam" });
+  });
+
+  it("does not edit an assessment of another course", () => {
+    const { term, course } = setup();
+    const physics = s.course(term.id, "Física");
+    const a = created(course);
+    expect(updateAssessment(db, physics, a.id, { name: "x", kind: "exam", date: null, weight: null })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
   });
 });

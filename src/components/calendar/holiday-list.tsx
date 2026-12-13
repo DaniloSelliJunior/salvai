@@ -1,12 +1,21 @@
 import { CalendarOff } from "lucide-react";
-import { deleteHolidayAction } from "@/actions/calendar";
+import { deleteHolidayAction, updateHolidayAction } from "@/actions/calendar";
+import { HolidayDialog } from "@/components/calendar/holiday-dialog";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
-import { ItemList, ItemRow } from "@/components/layout/item-list";
+import { ItemList, ItemRow, RowActions } from "@/components/layout/item-list";
 import type { Holiday } from "@/db/calendar";
 import { formatIsoDateWithWeekday } from "@/lib/format";
 
-export function HolidayList({ termId, holidays }: { termId: string; holidays: Holiday[] }) {
+export function HolidayList({
+  termId,
+  holidays,
+  term,
+}: {
+  termId: string;
+  holidays: Holiday[];
+  term: { startDate: string; endDate: string };
+}) {
   if (holidays.length === 0) {
     return (
       <EmptyState
@@ -25,11 +34,14 @@ export function HolidayList({ termId, holidays }: { termId: string; holidays: Ho
           title={holiday.title}
           details={formatIsoDateWithWeekday(holiday.date)}
           action={
-            <DeleteButton
-              action={deleteHolidayAction.bind(null, termId, holiday.id)}
-              what="feriado"
-              description={`"${holiday.title}" sai, e as aulas de ${formatIsoDateWithWeekday(holiday.date)} voltam.`}
-            />
+            <RowActions>
+              <HolidayDialog action={updateHolidayAction.bind(null, termId, holiday.id)} term={term} holiday={holiday} />
+              <DeleteButton
+                action={deleteHolidayAction.bind(null, termId, holiday.id)}
+                what="feriado"
+                description={`"${holiday.title}" sai, e as aulas de ${formatIsoDateWithWeekday(holiday.date)} voltam.`}
+              />
+            </RowActions>
           }
         />
       ))}

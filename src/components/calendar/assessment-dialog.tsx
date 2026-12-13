@@ -9,14 +9,38 @@ const KINDS = [
   { value: "assignment", label: "Trabalho" },
 ];
 
-export function AssessmentDialog({ action, term }: { action: Action; term: { startDate: string; endDate: string } }) {
+type AssessmentValues = { name: string; kind: string; date: string | null; weight: number | null };
+
+// The weight is stored as a fraction (0.3) and typed as a percentage ("30").
+const percentText = (weight: number | null) =>
+  weight === null ? "" : String(Math.round(weight * 1000) / 10).replace(".", ",");
+
+// With `assessment`, edits it (pencil button in its row).
+export function AssessmentDialog({
+  action,
+  term,
+  assessment,
+}: {
+  action: Action;
+  term: { startDate: string; endDate: string };
+  assessment?: AssessmentValues;
+}) {
   return (
     <FormDialog
       action={action}
-      trigger="Adicionar avaliação"
-      title="Adicionar avaliação"
+      mode={assessment ? "edit" : "add"}
+      trigger={assessment ? "Editar avaliação" : "Adicionar avaliação"}
+      initial={
+        assessment && {
+          name: assessment.name,
+          kind: assessment.kind,
+          date: assessment.date ?? "",
+          weight: percentText(assessment.weight),
+        }
+      }
+      title={assessment ? "Editar avaliação" : "Adicionar avaliação"}
       description="Provas e trabalhos com data aparecem no calendário. Data e peso podem ficar vazios se o plano não disser."
-      submit={{ label: "Salvar avaliação", pending: "Salvando…" }}
+      submit={{ label: assessment ? "Salvar alterações" : "Salvar avaliação", pending: "Salvando…" }}
     >
       {({ values, errors }) => (
         <>

@@ -10,6 +10,7 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { assessmentKinds } from "../domain/schemas";
 
 // Conventions (AGENTS.md, section 4):
 // - IDs are UUID text, generated in code.
@@ -240,8 +241,9 @@ export const events = sqliteTable(
       columns: [t.sourceMaterialId, t.termId],
       foreignColumns: [materials.id, materials.termId],
     }).onDelete("restrict"),
-    // Target of the composite foreign key in assessments.
-    uniqueIndex("events_id_course_id_unique").on(t.id, t.courseId),
+    // Target of the composite foreign key in assessments: same course and
+    // same kind (an exam assessment points to an exam event).
+    uniqueIndex("events_id_course_id_kind_unique").on(t.id, t.courseId, t.kind),
     index("events_term_id_date_idx").on(t.termId, t.date),
     check("events_kind_known", oneOf(t.kind, eventKinds)),
     check("events_date_format", isIsoDate(t.date)),
@@ -256,9 +258,10 @@ export const events = sqliteTable(
   ],
 );
 
-// An exam or assignment that counts toward the grade: name and weight in
-// stage 2; group, maximum and grade arrive in stage 3. The date lives in the
-// linked event; an assessment without a known date has no event yet.
+// An exam or assignment that counts toward the grade: name, kind and weight
+// in stage 2; group, maximum and grade arrive in stage 3. The date lives in
+// the linked event; an assessment without a known date has no event yet, but
+// keeps its kind.
 export const assessments = sqliteTable(
   "assessments",
   {
@@ -271,6 +274,7 @@ export const assessments = sqliteTable(
     courseId: text().notNull(),
     name: text().notNull(),
     nameKey: text().notNull(),
+    kind: text({ enum: assessmentKinds }).notNull(),
     // Fraction of the final grade, as in the grading rule (0.3 = 30%).
     // Empty when the plan does not say: the AI never invents a weight.
     weight: real(),
@@ -290,15 +294,18 @@ export const assessments = sqliteTable(
       columns: [t.sourceMaterialId, t.termId],
       foreignColumns: [materials.id, materials.termId],
     }).onDelete("restrict"),
-    // The event is of the same course.
+    // The event is of the same course and of the same kind. Changing the kind
+    // of a dated assessment unlinks the event, updates both and links again
+    // (db/calendar.ts), because SQLite checks this key after every statement.
     foreignKey({
       name: "assessments_event_in_course_fk",
-      columns: [t.eventId, t.courseId],
-      foreignColumns: [events.id, events.courseId],
+      columns: [t.eventId, t.courseId, t.kind],
+      foreignColumns: [events.id, events.courseId, events.kind],
     }).onDelete("restrict"),
     uniqueIndex("assessments_course_id_name_key_unique").on(t.courseId, t.nameKey),
     // One assessment per event, at most.
     uniqueIndex("assessments_event_id_unique").on(t.eventId),
+    check("assessments_kind_known", oneOf(t.kind, assessmentKinds)),
     check("assessments_weight_range", sql`${t.weight} IS NULL OR (${t.weight} > 0 AND ${t.weight} <= 1)`),
     check(
       "assessments_source_page",

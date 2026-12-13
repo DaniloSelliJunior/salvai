@@ -1,15 +1,18 @@
 import { Clock } from "lucide-react";
-import { deleteSlotAction } from "@/actions/calendar";
+import { deleteSlotAction, updateSlotAction } from "@/actions/calendar";
+import { SlotDialog } from "@/components/calendar/slot-dialog";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
-import { ItemList, ItemRow } from "@/components/layout/item-list";
+import { ItemList, ItemRow, RowActions } from "@/components/layout/item-list";
 import type { SlotWithLessons } from "@/db/calendar";
 import { describeValidity, weekdayName } from "@/domain/slot-conflict";
 import { pluralize } from "@/lib/format";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function SlotList({ courseId, slots }: { courseId: string; slots: SlotWithLessons[] }) {
+type Period = { startDate: string; endDate: string };
+
+export function SlotList({ courseId, slots, term }: { courseId: string; slots: SlotWithLessons[]; term: Period }) {
   if (slots.length === 0) {
     return (
       <EmptyState
@@ -30,13 +33,16 @@ export function SlotList({ courseId, slots }: { courseId: string; slots: SlotWit
             .filter(Boolean)
             .join(" · ")}
           action={
-            <DeleteButton
+            <RowActions>
+              <SlotDialog action={updateSlotAction.bind(null, courseId, slot.id)} term={term} slot={slot} />
+              <DeleteButton
               action={deleteSlotAction.bind(null, courseId, slot.id)}
               what="horário"
               description={`Sai o horário de ${weekdayName(slot.weekday)}, ${slot.startTime}–${slot.endTime} (${describeValidity(slot)})${
                 slot.lessonCount > 0 ? `, junto com ${pluralize(slot.lessonCount, "aula gerada", "aulas geradas")} a partir dele` : ""
               }.`}
-            />
+              />
+            </RowActions>
           }
         />
       ))}

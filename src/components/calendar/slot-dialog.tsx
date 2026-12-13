@@ -14,15 +14,48 @@ const WEEKDAYS = [
   { value: "7", label: "Domingo" },
 ];
 
-// One weekly class of the course. The lessons are generated from it.
-export function SlotDialog({ action, term }: { action: Action; term: { startDate: string; endDate: string } }) {
+type SlotValues = {
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  validFrom: string | null;
+  validUntil: string | null;
+};
+
+// One weekly class of the course. The lessons are generated from it. With
+// `slot`, edits that slot (pencil button in its row).
+export function SlotDialog({
+  action,
+  term,
+  slot,
+}: {
+  action: Action;
+  term: { startDate: string; endDate: string };
+  slot?: SlotValues;
+}) {
   return (
     <FormDialog
       action={action}
-      trigger="Adicionar horário"
-      title="Adicionar horário"
-      description="As aulas são geradas a partir do horário, toda semana, pulando os feriados."
-      submit={{ label: "Salvar horário", pending: "Salvando…" }}
+      mode={slot ? "edit" : "add"}
+      trigger={slot ? "Editar horário" : "Adicionar horário"}
+      initial={
+        slot && {
+          weekday: String(slot.weekday),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          location: slot.location ?? "",
+          validFrom: slot.validFrom ?? "",
+          validUntil: slot.validUntil ?? "",
+        }
+      }
+      title={slot ? "Editar horário" : "Adicionar horário"}
+      description={
+        slot
+          ? "As aulas deste horário são recalculadas ao salvar."
+          : "As aulas são geradas a partir do horário, toda semana, pulando os feriados."
+      }
+      submit={{ label: slot ? "Salvar alterações" : "Salvar horário", pending: "Salvando…" }}
     >
       {({ values, errors }) => (
         <>
@@ -48,8 +81,8 @@ export function SlotDialog({ action, term }: { action: Action; term: { startDate
           <fieldset className="grid gap-3">
             <legend className="text-sm font-medium">Validade (opcional)</legend>
             <p className="text-sm text-muted-foreground">
-              Vazia, vale o semestre inteiro. Se o horário mudou no meio do semestre, cadastre o novo com
-              &quot;Válido de&quot; na data da troca, e o antigo com &quot;Válido até&quot; a véspera.
+              Vazia, vale o semestre inteiro. Se o horário mudou no meio do semestre, edite o antigo com
+              &quot;Válido até&quot; a véspera da troca e cadastre o novo com &quot;Válido de&quot; na data.
             </p>
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <Field

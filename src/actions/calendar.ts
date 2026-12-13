@@ -8,16 +8,22 @@ import { revalidatePath } from "next/cache";
 import { NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
 import {
+  type AssessmentResult,
   createAssessment,
   createHoliday,
   createScheduleSlot,
   deleteAssessment,
   deleteHoliday,
   deleteScheduleSlot,
+  type SlotResult,
+  updateAssessment,
+  updateHoliday,
+  updateScheduleSlot,
 } from "@/db/calendar";
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import type { TermPeriod } from "@/domain/generate-lessons";
 import { assessmentSchema, fieldErrors, holidaySchema, slotSchema } from "@/domain/schemas";
 import { describeSlot } from "@/domain/slot-conflict";
 
@@ -53,10 +59,8 @@ async function userTerm(termId: string) {
 
 // ---- Schedule slots ----
 
-export async function createSlotAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const found = await userCourse(courseId);
-  if (!found) return NOT_FOUND;
-  const parsed = slotSchema(found.term).safeParse({
+function parseSlot(term: TermPeriod, form: FormData) {
+  return slotSchema(term).safeParse({
     weekday: field(form, "weekday"),
     startTime: field(form, "startTime"),
     endTime: field(form, "endTime"),
@@ -64,18 +68,40 @@ export async function createSlotAction(courseId: string, _prev: FormState, form:
     validFrom: field(form, "validFrom"),
     validUntil: field(form, "validUntil"),
   });
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+}
 
-  const result = createScheduleSlot(found.db, found.course, parsed.data);
-  if (!result.ok) {
-    return {
-      errors: {
-        form: `Conflita com um horário já cadastrado nesta disciplina: ${describeSlot(result.conflict)}. Mude o dia, as horas ou a validade.`,
-      },
-    };
+function slotOutcome(result: SlotResult): FormState {
+  if (result.ok) {
+    refresh();
+    return DONE;
   }
-  refresh();
-  return DONE;
+  if (result.reason === "not_found") return NOT_FOUND;
+  return {
+    errors: {
+      form: `Conflita com um horário já cadastrado nesta disciplina: ${describeSlot(result.conflict)}. Mude o dia, as horas ou a validade.`,
+    },
+  };
+}
+
+export async function createSlotAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const found = await userCourse(courseId);
+  if (!found) return NOT_FOUND;
+  const parsed = parseSlot(found.term, form);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  return slotOutcome(createScheduleSlot(found.db, found.course, parsed.data));
+}
+
+export async function updateSlotAction(
+  courseId: string,
+  slotId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const found = await userCourse(courseId);
+  if (!found || !isUuid(slotId)) return NOT_FOUND;
+  const parsed = parseSlot(found.term, form);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  return slotOutcome(updateScheduleSlot(found.db, found.course, slotId, parsed.data));
 }
 
 export async function deleteSlotAction(courseId: string, slotId: string): Promise<FormState> {
@@ -87,21 +113,43 @@ export async function deleteSlotAction(courseId: string, slotId: string): Promis
 
 // ---- Assessments ----
 
-export async function createAssessmentAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const found = await userCourse(courseId);
-  if (!found) return NOT_FOUND;
-  const parsed = assessmentSchema(found.term).safeParse({
+function parseAssessment(term: TermPeriod, form: FormData) {
+  return assessmentSchema(term).safeParse({
     name: field(form, "name"),
     kind: field(form, "kind"),
     date: field(form, "date"),
     weight: field(form, "weight"),
   });
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+}
 
-  const result = createAssessment(found.db, found.course, parsed.data);
-  if (!result.ok) return { errors: { name: "Esta disciplina já tem uma avaliação com esse nome." } };
-  refresh();
-  return DONE;
+function assessmentOutcome(result: AssessmentResult): FormState {
+  if (result.ok) {
+    refresh();
+    return DONE;
+  }
+  if (result.reason === "not_found") return NOT_FOUND;
+  return { errors: { name: "Esta disciplina já tem uma avaliação com esse nome." } };
+}
+
+export async function createAssessmentAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const found = await userCourse(courseId);
+  if (!found) return NOT_FOUND;
+  const parsed = parseAssessment(found.term, form);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  return assessmentOutcome(createAssessment(found.db, found.course, parsed.data));
+}
+
+export async function updateAssessmentAction(
+  courseId: string,
+  assessmentId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const found = await userCourse(courseId);
+  if (!found || !isUuid(assessmentId)) return NOT_FOUND;
+  const parsed = parseAssessment(found.term, form);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  return assessmentOutcome(updateAssessment(found.db, found.course, assessmentId, parsed.data));
 }
 
 export async function deleteAssessmentAction(courseId: string, assessmentId: string): Promise<FormState> {
@@ -120,6 +168,22 @@ export async function createHolidayAction(termId: string, _prev: FormState, form
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   createHoliday(found.db, found.term.id, parsed.data);
+  refresh();
+  return DONE;
+}
+
+export async function updateHolidayAction(
+  termId: string,
+  holidayId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const found = await userTerm(termId);
+  if (!found || !isUuid(holidayId)) return NOT_FOUND;
+  const parsed = holidaySchema(found.term).safeParse({ title: field(form, "title"), date: field(form, "date") });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  if (!updateHoliday(found.db, found.term.id, holidayId, parsed.data)) return NOT_FOUND;
   refresh();
   return DONE;
 }

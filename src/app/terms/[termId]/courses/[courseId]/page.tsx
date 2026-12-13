@@ -65,7 +65,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
           >
             Horário
           </SectionTitle>
-          <SlotList courseId={course.id} slots={slots} />
+          <SlotList courseId={course.id} slots={slots} term={period} />
         </section>
 
         <section className="grid gap-4">
@@ -77,7 +77,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
           >
             Avaliações
           </SectionTitle>
-          <AssessmentList courseId={course.id} assessments={assessments} />
+          <AssessmentList courseId={course.id} assessments={assessments} term={period} />
         </section>
 
         <section className="grid gap-4">

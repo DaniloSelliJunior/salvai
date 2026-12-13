@@ -84,7 +84,9 @@ export function SelectField({
   return (
     <div className="grid gap-2">
       <Label htmlFor={name}>{label}</Label>
-      <Select name={name} items={items} defaultValue={defaultValue}>
+      {/* Uncontrolled, so a new default (what was typed, after the server
+          refused the form) needs a new Select: the key remounts it. */}
+      <Select key={defaultValue} name={name} items={items} defaultValue={defaultValue}>
         <SelectTrigger
           id={name}
           className="w-full"

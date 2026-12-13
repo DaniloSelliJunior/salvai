@@ -1,14 +1,23 @@
 import { ClipboardList, NotebookPen } from "lucide-react";
-import { deleteAssessmentAction } from "@/actions/calendar";
+import { deleteAssessmentAction, updateAssessmentAction } from "@/actions/calendar";
+import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
-import { ItemList, ItemRow } from "@/components/layout/item-list";
+import { ItemList, ItemRow, RowActions } from "@/components/layout/item-list";
 import type { AssessmentRow } from "@/db/calendar";
 import { formatIsoDateWithWeekday, formatPercent } from "@/lib/format";
 
-const KIND_LABEL: Record<string, string> = { exam: "Prova", assignment: "Trabalho" };
+const KIND_LABEL: Record<AssessmentRow["kind"], string> = { exam: "Prova", assignment: "Trabalho" };
 
-export function AssessmentList({ courseId, assessments }: { courseId: string; assessments: AssessmentRow[] }) {
+export function AssessmentList({
+  courseId,
+  assessments,
+  term,
+}: {
+  courseId: string;
+  assessments: AssessmentRow[];
+  term: { startDate: string; endDate: string };
+}) {
   if (assessments.length === 0) {
     return (
       <EmptyState
@@ -26,18 +35,25 @@ export function AssessmentList({ courseId, assessments }: { courseId: string; as
           icon={assessment.kind === "assignment" ? <NotebookPen /> : <ClipboardList />}
           title={assessment.name}
           details={[
-            assessment.kind && KIND_LABEL[assessment.kind],
+            KIND_LABEL[assessment.kind],
             assessment.date ? formatIsoDateWithWeekday(assessment.date) : "sem data",
             assessment.weight === null ? "sem peso" : `peso ${formatPercent(assessment.weight)}`,
           ]
             .filter(Boolean)
             .join(" · ")}
           action={
-            <DeleteButton
-              action={deleteAssessmentAction.bind(null, courseId, assessment.id)}
-              what="avaliação"
-              description={`"${assessment.name}" sai da disciplina${assessment.date ? " e do calendário" : ""}.`}
-            />
+            <RowActions>
+              <AssessmentDialog
+                action={updateAssessmentAction.bind(null, courseId, assessment.id)}
+                term={term}
+                assessment={assessment}
+              />
+              <DeleteButton
+                action={deleteAssessmentAction.bind(null, courseId, assessment.id)}
+                what="avaliação"
+                description={`"${assessment.name}" sai da disciplina${assessment.date ? " e do calendário" : ""}.`}
+              />
+            </RowActions>
           }
         />
       ))}
