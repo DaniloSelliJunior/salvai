@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { BookOpen, CalendarOff, FolderOpen } from "lucide-react";
-import { createHolidayAction } from "@/actions/calendar";
+import { addNationalHolidaysAction, createHolidayAction } from "@/actions/calendar";
 import { renameTermAction } from "@/actions/terms";
 import { HolidayDialog } from "@/components/calendar/holiday-dialog";
 import { HolidayList } from "@/components/calendar/holiday-list";
+import { NationalHolidaysDialog } from "@/components/calendar/national-holidays-dialog";
 import { CourseCard, NewCourseCard } from "@/components/courses/course-card";
 import { RenameDialog } from "@/components/forms/rename-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -16,6 +17,7 @@ import { listTermHolidays } from "@/db/calendar";
 import { findUserTerm } from "@/db/materials";
 import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import { brazilianHolidaysBetween } from "@/domain/br-holidays";
 import { localIsoDate } from "@/domain/current-term";
 import { formatPeriod } from "@/lib/format";
 
@@ -30,6 +32,11 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   const termWide = listTermWideMaterials(db, term.id);
   const holidays = listTermHolidays(db, term.id);
   const period = { startDate: term.startDate, endDate: term.endDate };
+  const holidayDates = new Set(holidays.map((holiday) => holiday.date));
+  const national = brazilianHolidaysBetween(term.startDate, term.endDate).map((holiday) => ({
+    ...holiday,
+    exists: holidayDates.has(holiday.date),
+  }));
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (
@@ -83,7 +90,14 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
             count={holidays.length}
             icon={<CalendarOff />}
             description="Dias sem aula em todas as disciplinas."
-            action={<HolidayDialog action={createHolidayAction.bind(null, term.id)} term={period} />}
+            action={
+              <div className="flex flex-wrap gap-3">
+                {national.length > 0 && (
+                  <NationalHolidaysDialog action={addNationalHolidaysAction.bind(null, term.id)} holidays={national} />
+                )}
+                <HolidayDialog action={createHolidayAction.bind(null, term.id)} term={period} />
+              </div>
+            }
           >
             Feriados
           </SectionTitle>

@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
 import {
+  addHolidays,
   type AssessmentResult,
   createAssessment,
   createHoliday,
@@ -23,6 +24,7 @@ import {
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import { brazilianHolidaysBetween } from "@/domain/br-holidays";
 import type { TermPeriod } from "@/domain/generate-lessons";
 import { assessmentSchema, fieldErrors, holidaySchema, slotSchema } from "@/domain/schemas";
 import { describeSlot } from "@/domain/slot-conflict";
@@ -168,6 +170,22 @@ export async function createHolidayAction(termId: string, _prev: FormState, form
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   createHoliday(found.db, found.term.id, parsed.data);
+  refresh();
+  return DONE;
+}
+
+// The student only sends the dates they checked. Titles and the list itself
+// are computed again here from the term, so nothing outside it can be added.
+export async function addNationalHolidaysAction(termId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const found = await userTerm(termId);
+  if (!found) return NOT_FOUND;
+  const chosen = new Set(form.getAll("date").filter((value) => typeof value === "string"));
+  const holidays = brazilianHolidaysBetween(found.term.startDate, found.term.endDate)
+    .filter((holiday) => chosen.has(holiday.date))
+    .map(({ date, title }) => ({ date, title }));
+  if (holidays.length === 0) return { errors: { form: "Marque pelo menos um feriado para adicionar." } };
+
+  addHolidays(found.db, found.term.id, holidays);
   refresh();
   return DONE;
 }

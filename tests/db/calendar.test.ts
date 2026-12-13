@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  addHolidays,
   createAssessment,
   createHoliday,
   createScheduleSlot,
@@ -365,5 +366,48 @@ describe("listTermAgenda", () => {
         expect.objectContaining({ type: "event", kind: "exam", title: "P1", weight: 0.3, courseId: course.id }),
       ]),
     );
+  });
+});
+
+describe("addHolidays", () => {
+  it("adds the holidays and removes their lessons in the same step", () => {
+    const { term, course } = setup();
+    createScheduleSlot(db, course, monday());
+    // 07/09 and 02/11 are Mondays; 12/10 too.
+    const result = addHolidays(db, term.id, [
+      { title: "Independência do Brasil", date: "2026-09-07" },
+      { title: "Nossa Senhora Aparecida", date: "2026-10-12" },
+      { title: "Finados", date: "2026-11-02" },
+    ]);
+    expect(result).toEqual({ added: 3, skipped: 0 });
+    const dates = db.select({ date: lessons.date }).from(lessons).all().map((l) => l.date);
+    expect(dates).toHaveLength(15);
+    expect(dates).not.toContain("2026-10-12");
+  });
+
+  it("skips a date that already has a holiday, whatever its name", () => {
+    const { term } = setup();
+    createHoliday(db, term.id, { title: "Feriado da independência", date: "2026-09-07" });
+    const result = addHolidays(db, term.id, [
+      { title: "Independência do Brasil", date: "2026-09-07" },
+      { title: "Finados", date: "2026-11-02" },
+      { title: "Finados de novo", date: "2026-11-02" },
+    ]);
+    expect(result).toEqual({ added: 1, skipped: 2 });
+    expect(listTermHolidays(db, term.id).map((h) => [h.date, h.title])).toEqual([
+      ["2026-09-07", "Feriado da independência"],
+      ["2026-11-02", "Finados"],
+    ]);
+  });
+
+  it("saves nothing when one of them fails", () => {
+    const { term } = setup();
+    expect(() =>
+      addHolidays(db, term.id, [
+        { title: "Finados", date: "2026-11-02" },
+        { title: "Errado", date: "02/11/2026" },
+      ]),
+    ).toThrow(/events_date_format/);
+    expect(listTermHolidays(db, term.id)).toEqual([]);
   });
 });

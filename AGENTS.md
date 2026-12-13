@@ -291,7 +291,7 @@ Nome [2027/1]   Início [__/__]   Fim [__/__]
                                           [ Ler com IA ]
 ```
 
-Sem calendário acadêmico, feriados são cadastrados à mão. Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
+Sem calendário acadêmico, feriados são cadastrados à mão, um a um ou pelo botão "Adicionar feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
 
 ### 7.3 Envio e revisão
 
@@ -715,6 +715,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Edição** (depois da revisão do passo 4): lápis em cada linha, com o diálogo já preenchido. Horário editado passa pela mesma checagem de conflito (contra os outros horários da disciplina) e recalcula as aulas na mesma transação: mudar dia ou validade move as aulas; mudar só hora ou local mantém os IDs, porque hora e local vêm do horário. Feriado editado recalcula as aulas da data antiga e da nova. Avaliação editada mantém o evento junto: cria quando aparece data, atualiza nome, tipo e data, e apaga quando a data some. Como o SQLite confere a chave `(event_id, course_id, kind)` a cada comando, a troca de tipo primeiro desliga o evento, atualiza os dois e liga de novo.
    - **Migração `0003_stage2_assessment_kind`:** coluna `kind` em `assessments`, preenchida pelo tipo do evento ligado; avaliação sem data vira `exam`, porque o tipo dela não tinha sido gravado (dá para corrigir na edição). SQL editado à mão, como a 0002, com teste de migração com dados.
    - Trocar o horário no meio do semestre: editar o antigo com "Válido até" a véspera e cadastrar o novo com "Válido de" na data; o passo 12 trata o recálculo só das aulas futuras.
+   - **Feriados nacionais** (depois da revisão do passo 5): botão "Adicionar feriados nacionais" na seção Feriados. `brazilianHolidaysBetween()` (`src/domain/br-holidays.ts`, regra pura) calcula os do período: fixos (01/01, 21/04, 01/05, 07/09, 12/10, 02/11, 15/11, 20/11 desde 2024 pela Lei 14.759/2023, 25/12) e móveis pela Páscoa (`easterSunday()`, algoritmo de Meeus/Jones/Butcher): Sexta-feira Santa, e Carnaval (segunda e terça) e Corpus Christi como ponto facultativo. O diálogo mostra a lista para confirmar: feriados marcados, pontos facultativos desmarcados, datas que já têm feriado visíveis mas travadas. O servidor recebe só as datas marcadas e recalcula a lista a partir do semestre (não confia em nomes vindos da tela); `addHolidays()` ignora as datas que já têm feriado e recalcula as aulas na mesma transação.
 5. **Lista por semana** (feito em 13/12/2026): aulas, provas e trabalhos do semestre agrupados por semana, com feriados. O item "Calendário" do menu passa a abrir essa lista.
    - **Rota** `/terms/[termId]/calendar`. Consulta `listTermAgenda()` (`src/db/calendar.ts`): aulas com hora e local do horário, feriados e os outros eventos, com o peso da avaliação ligada. Agrupar é regra pura, `groupByWeek()` em `src/domain/week-agenda.ts`, com testes.
    - **Semanas de segunda a domingo**, da semana do início à semana do fim do semestre, inclusive as vazias ("Nada nesta semana"). O título é o período ("14/12 a 20/12"), não um número: o cartão de andamento conta semanas a partir do dia do início, e os dois números não bateriam quando o semestre começa no meio da semana. Um item fora do semestre alarga a lista em vez de sumir.
@@ -788,6 +789,9 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | A IA só lê quando o estudante escolhe "Ler horário" ou "Ler plano" | Gasta cota só no que importa; classificar todo envio é da etapa 4 |
 | Do plano, a etapa 2 salva só provas e trabalhos (data e peso); a leitura completa fica como rascunho JSON na tarefa; limite de faltas só no rascunho | Cada etapa cria só as tabelas que usa, sem chamar a IA de novo depois |
 | Feriados à mão na etapa 2; IA para o calendário acadêmico fica para depois | Menos um fluxo de IA agora |
+| Feriados nacionais calculados no código (fixos por lei e móveis pela Páscoa), com confirmação antes de gravar | Dispensa digitar os mesmos feriados todo semestre, sem API externa; o estudante desmarca o que não vale |
+| Carnaval e Corpus Christi oferecidos desmarcados, como "ponto facultativo" | Não são feriados por lei federal, mas muitas faculdades não têm aula; o estudante decide |
+| Feriado nacional numa data que já tem feriado é ignorado, qualquer que seja o nome | A aula daquele dia já saiu; dois feriados no mesmo dia só repetiriam a lista |
 | Sem FullCalendar na etapa 2: lista de aulas e avaliações por semana; a tela 7.5 fica para depois | Entrega o que a US03 pede sem dependência nova |
 | Processador dentro do servidor do Next (`instrumentation.ts`) | Um comando só para rodar o app |
 | Tentativas: 429, rede ou servidor contam nas 5, espera crescente até 15 min; resposta inválida tem uma nova tentativa e vai para o cadastro manual | Respeita o limite gratuito sem esconder resposta ruim |

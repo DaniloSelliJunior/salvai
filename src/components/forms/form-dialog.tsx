@@ -37,7 +37,7 @@ export function FormDialog({
   initial?: Record<string, string>;
   title: string;
   description: string;
-  submit: { label: string; pending: string };
+  submit: { label: string; pending: string; disabled?: boolean };
   children: (state: State) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -96,7 +96,7 @@ function DialogForm({
   onDone: () => void;
   title: string;
   description: string;
-  submit: { label: string; pending: string };
+  submit: { label: string; pending: string; disabled?: boolean };
   children: (state: State) => React.ReactNode;
 }) {
   const [sent, formAction, pending] = useFormAction(action, onDone);
@@ -112,7 +112,7 @@ function DialogForm({
       {children(state)}
       <FieldError id="dialog-form-error" message={state.errors.form} />
       <DialogFooter>
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button type="submit" disabled={pending || submit.disabled} className="w-full sm:w-auto">
           {pending ? submit.pending : submit.label}
         </Button>
       </DialogFooter>

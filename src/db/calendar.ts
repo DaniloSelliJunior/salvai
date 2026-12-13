@@ -150,6 +150,38 @@ export function createHoliday(db: Db, termId: string, input: HolidayInput): Holi
   );
 }
 
+// Several holidays at once (the national ones the student confirmed). A
+// date that already has a holiday is skipped, whatever its name. One
+// transaction: the holidays and the recalculated lessons commit together.
+export function addHolidays(
+  db: Db,
+  termId: string,
+  holidays: HolidayInput[],
+): { added: number; skipped: number } {
+  return db.transaction(
+    (tx) => {
+      const taken = new Set(
+        tx
+          .select({ date: events.date })
+          .from(events)
+          .where(and(eq(events.termId, termId), eq(events.kind, "holiday")))
+          .all()
+          .map((event) => event.date),
+      );
+      let added = 0;
+      for (const holiday of holidays) {
+        if (taken.has(holiday.date)) continue;
+        tx.insert(events).values({ termId, kind: "holiday", title: holiday.title, date: holiday.date }).run();
+        taken.add(holiday.date);
+        added++;
+      }
+      if (added > 0) syncTermLessonsIn(tx, termId);
+      return { added, skipped: holidays.length - added };
+    },
+    { behavior: "immediate" },
+  );
+}
+
 // A new date brings back the lessons of the old day and removes the new one's.
 export function updateHoliday(db: Db, termId: string, holidayId: string, input: HolidayInput): boolean {
   return db.transaction(
