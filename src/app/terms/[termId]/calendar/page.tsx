@@ -1,15 +1,20 @@
 import { notFound } from "next/navigation";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, CalendarOff } from "lucide-react";
+import { addNationalHolidaysAction, createHolidayAction } from "@/actions/calendar";
+import { HolidayDialog } from "@/components/calendar/holiday-dialog";
+import { HolidayList } from "@/components/calendar/holiday-list";
+import { NationalHolidaysDialog } from "@/components/calendar/national-holidays-dialog";
 import { ScrollToCurrentWeek } from "@/components/calendar/scroll-to-current-week";
 import { CURRENT_WEEK_ID, type CourseInfo, WeekList } from "@/components/calendar/week-list";
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { getDb } from "@/db";
-import { listTermAgenda } from "@/db/calendar";
+import { listTermAgenda, listTermHolidays } from "@/db/calendar";
 import { findUserTerm } from "@/db/materials";
 import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import { brazilianHolidaysBetween } from "@/domain/br-holidays";
 import { localIsoDate } from "@/domain/current-term";
 import { groupByWeek } from "@/domain/week-agenda";
 import { formatPeriod } from "@/lib/format";
@@ -31,6 +36,13 @@ export default async function CalendarPage({ params }: PageProps<"/terms/[termId
     listTermCourses(db, term.id).map((course, position) => [course.id, { name: course.name, position }]),
   );
   const hasCurrentWeek = weeks.some((week) => week.isCurrent);
+  const holidays = listTermHolidays(db, term.id);
+  const period = { startDate: term.startDate, endDate: term.endDate };
+  const holidayDates = new Set(holidays.map((holiday) => holiday.date));
+  const national = brazilianHolidaysBetween(term.startDate, term.endDate).map((holiday) => ({
+    ...holiday,
+    exists: holidayDates.has(holiday.date),
+  }));
 
   return (
     <>
@@ -47,10 +59,29 @@ export default async function CalendarPage({ params }: PageProps<"/terms/[termId
         }
       />
       <PageBody>
+        <section className="grid gap-4">
+          <SectionTitle
+            count={holidays.length}
+            icon={<CalendarOff />}
+            description="Dias sem aula em todas as disciplinas."
+            action={
+              <div className="flex flex-wrap gap-3">
+                {national.length > 0 && (
+                  <NationalHolidaysDialog action={addNationalHolidaysAction.bind(null, term.id)} holidays={national} />
+                )}
+                <HolidayDialog action={createHolidayAction.bind(null, term.id)} term={period} />
+              </div>
+            }
+          >
+            Feriados
+          </SectionTitle>
+          <HolidayList termId={term.id} holidays={holidays} term={period} />
+        </section>
+
         {entries.length === 0 ? (
           <EmptyState
             title="Nada no calendário ainda"
-            description="Cadastre o horário em cada disciplina e os feriados na página do semestre. As aulas aparecem aqui sozinhas, semana a semana."
+            description="Cadastre o horário em cada disciplina. As aulas aparecem aqui sozinhas, semana a semana, pulando os feriados."
             action={{ href: `/terms/${term.id}`, label: "Abrir o semestre" }}
           />
         ) : (

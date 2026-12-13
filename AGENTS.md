@@ -291,7 +291,7 @@ Nome [2027/1]   Início [__/__]   Fim [__/__]
                                           [ Ler com IA ]
 ```
 
-Sem calendário acadêmico, feriados são cadastrados à mão, um a um ou pelo botão "Adicionar feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
+Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendário (7.5), um a um ou pelo botão "Adicionar feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
 
 ### 7.3 Envio e revisão
 
@@ -338,6 +338,8 @@ Seg     Ter     Qua      Qui      Sex      Sáb
  aulaA   aulaB   aulaA    aulaC    aulaB    P3 Disc. A
 Filtros: [x] aulas  [x] provas  [x] trabalhos  [x] feriados
 ```
+
+Na etapa 2, esta tela é a lista por semana (passo 5), com a seção **Feriados** no topo: lista, adicionar, editar, remover e "Adicionar feriados nacionais". Os feriados ficam aqui, e não na página do semestre, porque é onde se vê o efeito deles (os dias sem aula). A página do semestre mostra o andamento, as disciplinas e os arquivos do semestre.
 
 ### 7.6 Notas
 
@@ -711,7 +713,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Conflito:** `slotsConflict()` e `findSlotConflict()` em `src/domain/slot-conflict.ts`. As validades são comparadas só dentro do semestre (vazia = semestre inteiro); horas que só se encostam não conflitam; a troca de horário (antigo até a véspera, novo a partir da data) não conflita, mas validades que dividem um dia conflitam. A mensagem usa `describeSlot()`: "segunda, 08:00–10:00, o semestre inteiro".
    - **Gravação:** `src/db/calendar.ts`. Criar ou remover horário e feriado roda numa transação que chama `syncTermLessonsIn()`, a versão de `syncTermLessons()` para uma transação já aberta: o horário e as aulas mudam juntos ou nada muda. A checagem de conflito fica dentro da mesma transação.
    - **Formulários** (`src/actions/calendar.ts`, esquemas em `src/domain/schemas.ts`): datas de validade, feriado e avaliação precisam estar dentro do semestre; o peso é digitado em porcentagem ("30" ou "12,5") e gravado como fração. Avaliação sem data não tem evento, mas guarda o tipo; com data, ganha o evento de prova ou trabalho com o mesmo nome e tipo.
-   - **Telas:** na disciplina, as seções Horário (com o número de aulas geradas por horário) e Avaliações (com a soma dos pesos, em texto neutro), antes de Materiais; no semestre, a seção Feriados. Adicionar é por diálogo; remover pede confirmação dizendo o que sai.
+   - **Telas:** na disciplina, as seções Horário (com o número de aulas geradas por horário) e Avaliações (com a soma dos pesos, em texto neutro), antes de Materiais; no semestre, a seção Feriados (desde a revisão do passo 5, no topo da tela Calendário). Adicionar é por diálogo; remover pede confirmação dizendo o que sai.
    - **Edição** (depois da revisão do passo 4): lápis em cada linha, com o diálogo já preenchido. Horário editado passa pela mesma checagem de conflito (contra os outros horários da disciplina) e recalcula as aulas na mesma transação: mudar dia ou validade move as aulas; mudar só hora ou local mantém os IDs, porque hora e local vêm do horário. Feriado editado recalcula as aulas da data antiga e da nova. Avaliação editada mantém o evento junto: cria quando aparece data, atualiza nome, tipo e data, e apaga quando a data some. Como o SQLite confere a chave `(event_id, course_id, kind)` a cada comando, a troca de tipo primeiro desliga o evento, atualiza os dois e liga de novo.
    - **Migração `0003_stage2_assessment_kind`:** coluna `kind` em `assessments`, preenchida pelo tipo do evento ligado; avaliação sem data vira `exam`, porque o tipo dela não tinha sido gravado (dá para corrigir na edição). SQL editado à mão, como a 0002, com teste de migração com dados.
    - Trocar o horário no meio do semestre: editar o antigo com "Válido até" a véspera e cadastrar o novo com "Válido de" na data; o passo 12 trata o recálculo só das aulas futuras.
@@ -723,6 +725,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Feriado** em caixa tracejada com fundo `muted`, ícone e as palavras "Feriado: …" e "Sem aula neste dia": marcado por forma e texto, sem cor nova.
    - **Semana atual** em destaque com o azul de "onde você está" (`link-edge` na borda, `link-soft` no topo, "Esta semana" em `link`), e "hoje" ao lado do dia. A página abre já rolada até ela; o botão "Ir para esta semana" volta lá.
    - O menu só ativa "Calendário" quando há um semestre; "Hoje" continua desativado.
+   - **Feriados no topo** (depois da revisão do passo 5): a seção Feriados saiu da página do semestre e fica acima das semanas, com os mesmos diálogos (adicionar, editar, remover, feriados nacionais).
 6. **Interface `AiProvider` e provedor falso;** esquemas Zod do horário e do plano; normalização em código (datas em ISO, ligação de disciplinas por `name_key`, marcas `[!]`; data fora do semestre ganha `[!]` e continua no rascunho, seção 7.3). Testes: campo ausente volta vazio, JSON inválido, texto malicioso dentro do arquivo tratado como conteúdo, pesos que não somam 100%.
 7. **Tabela de tarefas e processador:** pega uma tarefa por vez; **um processador só**, por uma trava no banco (quem está rodando e até quando, renovada enquanto ele roda): um segundo processador (por exemplo, `npm run dev` e `npm start` juntos) não pega tarefas enquanto a trava estiver válida, e só assume quando ela vence. Teste com dois processadores; espera crescente com teto de 15 minutos; 5 tentativas; resposta inválida com uma nova tentativa; tarefas "rodando" voltam para "pendente" quando o processador obtém a trava (não quando outro ainda a segura); ligado em `src/instrumentation.ts`. Testes com relógio e provedor falsos.
 8. **Teste da pré-visualização:** PDF e imagem dentro da página com `Content-Security-Policy: sandbox`, no Chrome e no Firefox. Decide o desenho da tela de revisão.
@@ -892,13 +895,13 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 
 - **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido; "Hoje" e "Calendário" com ícone em quadrado ("Hoje" desativado por enquanto; "Calendário" abre a lista por semana do semestre do menu); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
-- **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", a seção Feriados e os arquivos do semestre.
+- **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). Sem abas por enquanto: as abas da seção 7.4 voltam com a tela de notas (etapa 3).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta de status volta no passo 9 da etapa 2, com o estado da leitura da IA; no celular, ela mostra só o ícone, e o texto fica para o leitor de tela.
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`), para a tela não mostrar três Tonis.
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
-- **Calendário (lista por semana):** um cartão com degrau por semana, com o período e o resumo ("3 aulas · 1 prova") no topo, sobre fundo `muted`; dias numa coluna à esquerda (em cima, no celular). Semana atual com borda e topo azuis (`link-edge`, `link-soft`); feriado em caixa tracejada. Detalhes no passo 5 da etapa 2.
+- **Calendário (lista por semana):** no topo, a seção Feriados; abaixo, um cartão com degrau por semana, com o período e o resumo ("3 aulas · 1 prova") no topo, sobre fundo `muted`; dias numa coluna à esquerda (em cima, no celular). Semana atual com borda e topo azuis (`link-edge`, `link-soft`); feriado em caixa tracejada. Detalhes no passo 5 da etapa 2.
 - **Tela "Hoje" (etapa futura):** com cartões com degrau, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
 
 <!-- BEGIN:nextjs-agent-rules -->
