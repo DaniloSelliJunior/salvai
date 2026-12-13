@@ -19,6 +19,18 @@ export function toDayNumber(iso: string): number {
   return days;
 }
 
+// True for a "YYYY-MM-DD" date that exists. The CHECK in SQLite only looks
+// at the shape and would accept 2026-02-30, so every date goes through this
+// before reaching the database (AGENTS.md, section 4).
+export function isRealDate(value: string): boolean {
+  try {
+    toDayNumber(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function fromDayNumber(days: number): string {
   const shifted = days + 719468;
   const era = Math.floor(shifted / 146097);

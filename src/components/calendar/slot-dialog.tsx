@@ -2,6 +2,7 @@
 
 import type { Action } from "@/components/forms/field";
 import { Field, SelectField } from "@/components/forms/field";
+import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
 
 const WEEKDAYS = [
@@ -85,19 +86,17 @@ export function SlotDialog({
               &quot;Válido até&quot; a véspera da troca e cadastre o novo com &quot;Válido de&quot; na data.
             </p>
             <div className="grid items-start gap-5 sm:grid-cols-2">
-              <Field
+              <DateField
                 name="validFrom"
                 label="Válido de"
-                type="date"
                 min={term.startDate}
                 max={term.endDate}
                 defaultValue={values.validFrom}
                 error={errors.validFrom}
               />
-              <Field
+              <DateField
                 name="validUntil"
                 label="Válido até"
-                type="date"
                 min={term.startDate}
                 max={term.endDate}
                 defaultValue={values.validUntil}

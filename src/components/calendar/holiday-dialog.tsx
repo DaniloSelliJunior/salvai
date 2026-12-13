@@ -2,6 +2,7 @@
 
 import type { Action } from "@/components/forms/field";
 import { Field } from "@/components/forms/field";
+import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
 
 // With `holiday`, edits it (pencil button in its row).
@@ -35,10 +36,9 @@ export function HolidayDialog({
             defaultValue={values.title}
             error={errors.title}
           />
-          <Field
+          <DateField
             name="date"
             label="Data"
-            type="date"
             required
             min={term.startDate}
             max={term.endDate}

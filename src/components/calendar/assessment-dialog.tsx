@@ -2,6 +2,7 @@
 
 import type { Action } from "@/components/forms/field";
 import { Field, SelectField } from "@/components/forms/field";
+import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
 
 const KINDS = [
@@ -57,10 +58,9 @@ export function AssessmentDialog({
             <SelectField name="kind" label="Tipo" items={KINDS} defaultValue={values.kind ?? "exam"} error={errors.kind} />
           </div>
           <div className="grid items-start gap-5 sm:grid-cols-2">
-            <Field
+            <DateField
               name="date"
               label="Data (opcional)"
-              type="date"
               min={term.startDate}
               max={term.endDate}
               defaultValue={values.date}

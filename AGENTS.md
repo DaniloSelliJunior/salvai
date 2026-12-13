@@ -90,7 +90,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 | Arquivos | Pasta local | Basta para um usuário |
 | IA | Interface própria; começar pela camada gratuita do Gemini | Lê PDF e imagem; permite trocar de provedor |
 | Validação | Zod | Rejeitar resposta da IA fora do formato |
-| Testes | Vitest | Principalmente o cálculo de notas |
+| Testes | Vitest; nos testes de componente, jsdom e Testing Library | Principalmente o cálculo de notas; os componentes com comportamento próprio (como o campo de data) também |
 | Pacotes | npm | Já vem com o Node; uma ferramenta a menos para instalar |
 
 **Tipos do Node:** `@types/node` acompanha a versão do Node em uso (22). O Vitest 5 não aceita os tipos do Node 20 que o template trazia.
@@ -117,7 +117,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Nomes de coluna em `snake_case` no banco e `camelCase` no TypeScript**, pela opção `casing: "snake_case"` do Drizzle, ligada igual em `drizzle()` e no `drizzle.config.ts`.
 - **Chaves estrangeiras com `ON DELETE RESTRICT`**: o próprio banco impede apagar disciplina com material e **semestre com qualquer disciplina, mesmo sem material** (ou com material). Na prática, só se apaga semestre vazio.
 - **Regras simples também no banco**, além do Zod: `CHECK` de fim depois do início no semestre e índices únicos de nome (abaixo). Desde a etapa 2, também o formato das datas (`YYYY-MM-DD`, por `GLOB`) e das horas (`HH:MM`), os valores permitidos de tipo e estado e a disciplina obrigatória ou proibida por tipo de evento. Os `CHECK` têm nome, que aparece na mensagem de erro (`CHECK constraint failed: events_course_by_kind`).
-- **Toda data só entra no banco depois de validada por `toDayNumber()`** (`src/domain/calendar-date.ts`), porque o `CHECK` só confere o formato e aceitaria 31/02. Nos formulários, isso acontece nos esquemas Zod (`isRealDate()` em `src/domain/schemas.ts`); a leitura da IA (passo 6 da etapa 2) usa os mesmos esquemas.
+- **Toda data só entra no banco depois de validada por `toDayNumber()`** (`src/domain/calendar-date.ts`), porque o `CHECK` só confere o formato e aceitaria 31/02. Nos formulários, isso acontece nos esquemas Zod (`isRealDate()`, em `src/domain/calendar-date.ts`); a leitura da IA (passo 6 da etapa 2) usa os mesmos esquemas.
 - **Nomes únicos sem diferença de maiúscula, acento e espaços:** coluna `name_key`, calculada no código por `nameKey()` (`src/domain/name-key.ts`: tira espaços das pontas, junta espaços repetidos no meio, remove acentos e põe em minúsculas). Índices únicos `terms(user_id, name_key)` e `courses(term_id, name_key)`. O `name` guarda o nome original sem os espaços das pontas, e é ele que a tela mostra. Toda gravação de nome passa por `nameFields()`, que devolve os dois juntos.
 - **Dono pelo caminho**: `terms` tem `user_id`; disciplina e material chegam ao usuário pelo semestre, sem coluna `user_id` repetida. A coluna `term_id` só se repete (em horários, eventos e avaliações) quando serve a uma chave estrangeira composta, como a do item abaixo.
 - **A disciplina de um material é do mesmo semestre, garantido pelo banco:** índice único `courses(id, term_id)` e chave estrangeira composta `materials(course_id, term_id)` → `courses(id, term_id)`. Material sem disciplina (`course_id` vazio) não passa por essa checagem, como o horário e o calendário acadêmico.
@@ -195,6 +195,7 @@ data/             banco e arquivos enviados (fora do Git)
 - **Componente:** de um assunto, em `components/<assunto>/`; usado em vários assuntos, em `layout/` ou `forms/`. Nunca solto na raiz de `components/`. `ui/` só muda pelo `shadcn add` ou para ajustar cor aos tokens.
 - **Caso de uso** (passos com banco e armazenamento, recebidos como parâmetros): `src/services/`. **Regra pura**, sem banco nem rede: `src/domain/`. **Consulta ao banco:** `src/db/<assunto>.ts`.
 - **Teste:** `tests/` com o mesmo caminho da pasta testada (`src/services/x.ts` → `tests/services/x.test.ts`); rotas de servidor (`src/app/api/`) em `tests/api/`. Auxiliares de teste em `tests/helpers/`.
+- **Teste de componente:** `tests/components/<pasta>/<arquivo>.test.tsx`, com `// @vitest-environment jsdom` na primeira linha (os outros testes rodam em Node, mais rápidos). Renderiza com `@testing-library/react` e confere o que o formulário enviaria (o `input` com `name`).
 - **Arquivo da marca:** em `public/brand/` só quando uma tela o usar; ícones do navegador ficam em `src/app/`.
 
 - `domain/` não importa banco, rede nem React. É a parte mais testada.
@@ -776,6 +777,8 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | Zod instalado no passo 4 da etapa 1 | Validar os campos do envio |
 | Material alheio responde 404, não 403 | Não revelar que o material de outro usuário existe |
 | `Content-Security-Policy: sandbox` na entrega de arquivos | Arquivo enviado nunca roda como página do app |
+| Campo de data próprio (`DateField`), texto `dd/mm/aaaa` com as barras automáticas, no lugar do `<input type="date">` | No navegador do autor, o campo nativo não deixava digitar dois dígitos no dia e no mês; o texto funciona igual em todo navegador e ainda oferece o calendário nativo pelo botão |
+| `jsdom` e `@testing-library/react` (e `@testing-library/dom`, exigida por ela) como dependências de desenvolvimento | Testar o componente digitando e conferindo o que o formulário envia. Alternativa descartada: `react-dom/server`, que só mostra o HTML inicial e não testa digitação nem o calendário |
 | Vitest resolve `@/` pelo `tsconfig.json` (`resolve.tsconfigPaths`) | Testar rotas que usam os mesmos imports do app, sem plugin extra |
 | `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
@@ -872,6 +875,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn. Branco sobre cor sólida é `on-solid`. Exceção: o véu escuro atrás de diálogos e do menu no celular (`bg-black/10`), que vem do shadcn.
 - **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
+- **Datas nos formulários** sempre pelo `DateField` (`src/components/forms/date-field.tsx`), nunca `<input type="date">` direto: texto `dd/mm/aaaa` (digitar `15032027` já põe as barras; colar `2027-03-15` também funciona), botão de calendário opcional (`picker`), que abre o seletor nativo limitado por `min` e `max` (início e fim do semestre). O formulário envia `AAAA-MM-DD` por um `input` escondido; texto que não é data vai como foi digitado, para o servidor responder com a mensagem em vez de jogar fora. Ao sair do campo, a mesma checagem do servidor mostra o erro na hora (`dateTextProblem`); a conversão fica em `src/lib/date-text.ts` e a validação continua em `isRealDate()`/`toDayNumber()`.
 - **Erros de formulário** em terracota, com ícone, texto e borda do campo. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
 
 ### Marca

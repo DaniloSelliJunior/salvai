@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toDayNumber } from "./calendar-date";
+import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
 
 // What the forms accept. The database repeats the critical rules (unique
@@ -14,16 +14,8 @@ const name = (what: string, max: number) =>
     .max(max, { error: `O nome ${what} pode ter até ${max} caracteres.` });
 
 // Every calendar date passes through toDayNumber() before reaching the
-// database (AGENTS.md, section 4): the CHECK in SQLite only looks at the
-// "YYYY-MM-DD" shape and would accept 2026-02-30.
-export function isRealDate(value: string): boolean {
-  try {
-    toDayNumber(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
+// database (AGENTS.md, section 4): see isRealDate() in calendar-date.ts.
+export { isRealDate };
 
 const isoDate = (label: string) => {
   const error = `Informe uma data de ${label} válida.`;

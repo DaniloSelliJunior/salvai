@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/forms/date-field";
 import { Field, FieldError, useFormAction, type Action } from "@/components/forms/field";
 
 export function TermForm({ action }: { action: Action }) {
@@ -17,18 +18,16 @@ export function TermForm({ action }: { action: Action }) {
         error={state.errors.name}
       />
       <div className="grid items-start gap-5 sm:grid-cols-2">
-        <Field
+        <DateField
           name="startDate"
           label="Início"
-          type="date"
           required
           defaultValue={state.values.startDate}
           error={state.errors.startDate}
         />
-        <Field
+        <DateField
           name="endDate"
           label="Fim"
-          type="date"
           required
           defaultValue={state.values.endDate}
           error={state.errors.endDate}
