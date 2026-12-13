@@ -10,6 +10,12 @@ export function formatIsoDate(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
+// "10/08", for week ranges where the year is clear.
+export function formatDayMonth(iso: string): string {
+  const [, month, day] = iso.split("-");
+  return `${day}/${month}`;
+}
+
 // "segunda, 07/09/2026"
 export function formatIsoDateWithWeekday(iso: string): string {
   return `${weekdayName(isoWeekday(toDayNumber(iso)))}, ${formatIsoDate(iso)}`;

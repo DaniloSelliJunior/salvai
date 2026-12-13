@@ -2,6 +2,7 @@ import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import { nameFields } from "../domain/name-key";
 import type { AssessmentInput, AssessmentKind, HolidayInput, SlotInput } from "../domain/schemas";
 import { findSlotConflict } from "../domain/slot-conflict";
+import type { AgendaEntry } from "../domain/week-agenda";
 import { syncTermLessonsIn, type Tx } from "./lessons";
 import type { Db } from "./open";
 import { assessments, events, lessons, scheduleSlots, terms } from "./schema";
@@ -329,4 +330,48 @@ export function deleteAssessment(db: Db, course: CourseRef, assessmentId: string
     },
     { behavior: "immediate" },
   );
+}
+
+// ---- Agenda (the weekly list of stage 2, step 5) ----
+
+// Everything dated in the term: lessons (time and place from their slot),
+// holidays and the other events (with the weight of their assessment, if
+// any). Grouping by week is pure: domain/week-agenda.ts.
+export function listTermAgenda(db: Db, termId: string): AgendaEntry[] {
+  const lessonRows = db
+    .select({
+      id: lessons.id,
+      date: lessons.date,
+      courseId: lessons.courseId,
+      startTime: scheduleSlots.startTime,
+      endTime: scheduleSlots.endTime,
+      location: scheduleSlots.location,
+    })
+    .from(lessons)
+    .innerJoin(scheduleSlots, eq(scheduleSlots.id, lessons.slotId))
+    .where(eq(scheduleSlots.termId, termId))
+    .all();
+
+  const eventRows = db
+    .select({
+      id: events.id,
+      date: events.date,
+      kind: events.kind,
+      title: events.title,
+      courseId: events.courseId,
+      weight: assessments.weight,
+    })
+    .from(events)
+    .leftJoin(assessments, eq(assessments.eventId, events.id))
+    .where(eq(events.termId, termId))
+    .all();
+
+  return [
+    ...lessonRows.map((row) => ({ type: "lesson" as const, ...row })),
+    ...eventRows.map((row): AgendaEntry =>
+      row.kind === "holiday"
+        ? { type: "holiday", id: row.id, date: row.date, title: row.title }
+        : { type: "event", ...row, kind: row.kind },
+    ),
+  ];
 }

@@ -9,6 +9,7 @@ import {
   deleteScheduleSlot,
   listCourseAssessments,
   listCourseSlots,
+  listTermAgenda,
   listTermHolidays,
   updateAssessment,
   updateHoliday,
@@ -341,5 +342,28 @@ describe("updateAssessment", () => {
       ok: false,
       reason: "not_found",
     });
+  });
+});
+
+describe("listTermAgenda", () => {
+  it("lists lessons with time and place, holidays and exams with their weight, only of the term", () => {
+    const { term, course } = setup();
+    createScheduleSlot(db, course, monday({ location: "Sala 12", validUntil: "2026-08-17" }));
+    createHoliday(db, term.id, { title: "Independência", date: "2026-09-07" });
+    createAssessment(db, course, { name: "P1", kind: "exam", date: "2026-10-02", weight: 0.3 });
+    createAssessment(db, course, { name: "T1", kind: "assignment", date: null, weight: 0.2 });
+    const other = s.term("2027/1", "2027-02-01", "2027-07-01");
+    createHoliday(db, other.id, { title: "Carnaval", date: "2027-02-16" });
+
+    const agenda = listTermAgenda(db, term.id);
+    expect(agenda).toHaveLength(4);
+    expect(agenda).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "lesson", date: "2026-08-10", startTime: "08:00", endTime: "10:00", location: "Sala 12", courseId: course.id }),
+        expect.objectContaining({ type: "lesson", date: "2026-08-17" }),
+        expect.objectContaining({ type: "holiday", date: "2026-09-07", title: "Independência" }),
+        expect.objectContaining({ type: "event", kind: "exam", title: "P1", weight: 0.3, courseId: course.id }),
+      ]),
+    );
   });
 });

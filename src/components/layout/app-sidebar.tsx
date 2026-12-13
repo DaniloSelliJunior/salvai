@@ -72,7 +72,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {/* "Hoje" and "Calendário" come in later stages. */}
+              {/* "Hoje" comes in a later stage. */}
               <SidebarMenuItem>
                 <SidebarMenuButton disabled className={cn(NAV_ITEM, "text-sidebar-muted disabled:opacity-100")}>
                   <IconTile>
@@ -85,15 +85,26 @@ export function AppSidebar({
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton disabled className={cn(NAV_ITEM, "text-sidebar-muted disabled:opacity-100")}>
-                  <IconTile>
-                    <CalendarDays />
-                  </IconTile>
-                  <span>Calendário</span>
-                  <span className="ml-auto font-sans text-xs font-medium text-sidebar-muted">
-                    em breve
-                  </span>
-                </SidebarMenuButton>
+                {currentTerm ? (
+                  <SidebarMenuButton
+                    isActive={pathname === `/terms/${currentTerm.id}/calendar`}
+                    className={NAV_ITEM}
+                    render={<Link href={`/terms/${currentTerm.id}/calendar`} />}
+                  >
+                    <IconTile>
+                      <CalendarDays />
+                    </IconTile>
+                    <span>Calendário</span>
+                  </SidebarMenuButton>
+                ) : (
+                  // Without a term there is no calendar to open.
+                  <SidebarMenuButton disabled className={cn(NAV_ITEM, "text-sidebar-muted disabled:opacity-100")}>
+                    <IconTile>
+                      <CalendarDays />
+                    </IconTile>
+                    <span>Calendário</span>
+                  </SidebarMenuButton>
+                )}
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
