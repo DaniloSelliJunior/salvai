@@ -7,30 +7,8 @@ import { cn } from "@/lib/utils";
 
 export type CourseInfo = { name: string; position: number };
 
-export const CURRENT_WEEK_ID = "esta-semana";
-
 const EVENT_LABEL = { exam: "Prova", assignment: "Trabalho", other: "Evento" } as const;
 const EVENT_ICON = { exam: ClipboardList, assignment: NotebookPen, other: CalendarDays } as const;
-
-// The term, week by week (stage 2, step 5). The current week is "where you
-// are", so it gets the link blue (AGENTS.md, section 16), not a new color.
-export function WeekList({
-  weeks,
-  courses,
-  today,
-}: {
-  weeks: AgendaWeek[];
-  courses: Map<string, CourseInfo>;
-  today: string;
-}) {
-  return (
-    <ol className="grid gap-6" aria-label="Semanas do semestre">
-      {weeks.map((week) => (
-        <WeekCard key={week.start} week={week} courses={courses} today={today} />
-      ))}
-    </ol>
-  );
-}
 
 function summary(week: AgendaWeek): string {
   const all = week.days.flatMap((day) => day.entries);
@@ -47,11 +25,13 @@ function summary(week: AgendaWeek): string {
     .join(" · ");
 }
 
-function WeekCard({ week, courses, today }: { week: AgendaWeek; courses: Map<string, CourseInfo>; today: string }) {
+// One week as a list of days: the Calendar on a phone, where the table does
+// not fit (AGENTS.md, section 7.5). The current week is "where you are", so
+// it gets the link blue (section 16).
+export function WeekCard({ week, courses, today }: { week: AgendaWeek; courses: Map<string, CourseInfo>; today: string }) {
   const titleId = `semana-${week.start}`;
   return (
-    <li
-      id={week.isCurrent ? CURRENT_WEEK_ID : undefined}
+    <section
       aria-labelledby={titleId}
       className={cn(
         "scroll-mt-6 overflow-hidden rounded-[20px] border-2 border-b-[5px]",
@@ -77,7 +57,7 @@ function WeekCard({ week, courses, today }: { week: AgendaWeek; courses: Map<str
           ))}
         </ul>
       )}
-    </li>
+    </section>
   );
 }
 
@@ -101,14 +81,13 @@ function DayRow({ day, courses, isToday }: { day: AgendaDay; courses: Map<string
 
 function Entry({ entry, courses }: { entry: AgendaEntry; courses: Map<string, CourseInfo> }) {
   if (entry.type === "holiday") {
-    // Marked by shape, icon and words, not by a new color: dashed box and
-    // "sem aula", like the empty spaces of the app.
+    // The "sem aula" color, with the dashed border, the icon and the words.
     return (
-      <div className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-border-strong bg-muted px-3 py-2">
-        <CalendarOff className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-no-class-dash bg-no-class-cell px-3 py-2 text-no-class-text">
+        <CalendarOff className="size-5 shrink-0 text-no-class-icon" aria-hidden />
         <p className="min-w-0">
           <span className="font-semibold">Feriado: {entry.title}</span>
-          <span className="block text-sm text-muted-foreground">Sem aula neste dia</span>
+          <span className="block text-sm">Sem aula neste dia</span>
         </p>
       </div>
     );

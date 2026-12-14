@@ -41,6 +41,12 @@ export function listCourseSlots(db: Db, courseId: string): SlotWithLessons[] {
     .map((row) => ({ ...row.slot, lessonCount: row.lessonCount }));
 }
 
+// Every slot of the term, for the Calendar: its time rows and the lessons a
+// holiday took away (domain/calendar-views.ts).
+export function listTermSlots(db: Db, termId: string): ScheduleSlot[] {
+  return db.select().from(scheduleSlots).where(eq(scheduleSlots.termId, termId)).all();
+}
+
 export type SlotResult =
   | { ok: true; value: ScheduleSlot }
   | { ok: false; reason: "conflict"; conflict: ScheduleSlot }

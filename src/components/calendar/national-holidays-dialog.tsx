@@ -1,5 +1,6 @@
 "use client";
 
+import { Landmark } from "lucide-react";
 import type { Action } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { formatIsoDateWithWeekday } from "@/lib/format";
@@ -15,12 +16,21 @@ export type NationalHolidayOption = {
 // anything is saved. Legal holidays come checked; "ponto facultativo"
 // (Carnaval, Corpus Christi) unchecked; dates that already have a holiday
 // are shown but cannot be checked.
-export function NationalHolidaysDialog({ action, holidays }: { action: Action; holidays: NationalHolidayOption[] }) {
+export function NationalHolidaysDialog({
+  action,
+  holidays,
+  label = "Adicionar feriados nacionais",
+}: {
+  action: Action;
+  holidays: NationalHolidayOption[];
+  label?: string;
+}) {
   const available = holidays.filter((holiday) => !holiday.exists).length;
   return (
     <FormDialog
       action={action}
-      trigger="Adicionar feriados nacionais"
+      trigger={label}
+      triggerIcon={<Landmark />}
       title="Feriados nacionais no semestre"
       description={
         available > 0

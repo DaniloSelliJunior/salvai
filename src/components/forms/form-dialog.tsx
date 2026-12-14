@@ -25,6 +25,7 @@ export function FormDialog({
   action,
   mode = "add",
   trigger,
+  triggerIcon,
   initial = {},
   title,
   description,
@@ -34,6 +35,7 @@ export function FormDialog({
   action: Action;
   mode?: "add" | "edit";
   trigger: string;
+  triggerIcon?: React.ReactNode; // "add" only; a plus sign by default
   initial?: Record<string, string>;
   title: string;
   description: string;
@@ -54,7 +56,7 @@ export function FormDialog({
     >
       {mode === "add" ? (
         <DialogTrigger render={<Button variant="outline" />}>
-          <Plus />
+          {triggerIcon ?? <Plus />}
           {trigger}
         </DialogTrigger>
       ) : (
