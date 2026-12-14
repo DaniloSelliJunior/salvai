@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAiProvider, textReply } from "@/ai/fake-provider";
 import { AiError, DEFAULT_AI_TIMEOUT_MS, callAi } from "@/ai/provider";
 
@@ -18,6 +18,16 @@ async function failure(promise: Promise<unknown>): Promise<AiError> {
   throw new Error("expected a failure");
 }
 
+// The time limit runs on Vitest's fake timers: no test waits for real.
+beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+afterEach(() => vi.useRealTimers());
+
+async function timedOut(promise: Promise<unknown>, ms: number): Promise<AiError> {
+  const result = failure(promise);
+  await vi.advanceTimersByTimeAsync(ms);
+  return result;
+}
+
 describe("callAi", () => {
   it("returns the provider text and passes a signal along", async () => {
     const provider = new FakeAiProvider([textReply('{"slots":[]}')]);
@@ -27,13 +37,23 @@ describe("callAi", () => {
     expect(provider.requests[0].signal.aborted).toBe(false);
   });
 
-  it("has a 120 s limit by default", () => {
+  it("has a 120 s limit by default", async () => {
     expect(DEFAULT_AI_TIMEOUT_MS).toBe(120_000);
+    const provider = new FakeAiProvider([{ type: "hang" }]);
+    let settled = false;
+    const call = callAi(provider, request).catch((error) => {
+      settled = true;
+      return error;
+    });
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await call).message).toContain("120 s");
   });
 
   it("turns a hang into a network error and aborts the request", async () => {
     const provider = new FakeAiProvider([{ type: "hang" }]);
-    const error = await failure(callAi(provider, request, 20));
+    const error = await timedOut(callAi(provider, request), DEFAULT_AI_TIMEOUT_MS);
     expect(error.kind).toBe("network");
     expect(error.retryable).toBe(true);
     expect(error.message).toContain("não respondeu");
@@ -42,10 +62,8 @@ describe("callAi", () => {
 
   it("gets out even when the provider ignores the signal", async () => {
     const provider = new FakeAiProvider([{ type: "hang", ignoreAbort: true }]);
-    const started = Date.now();
-    const error = await failure(callAi(provider, request, 20));
+    const error = await timedOut(callAi(provider, request, 20), 20);
     expect(error.kind).toBe("network");
-    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it.each(["rate_limit", "network", "server"] as const)("keeps %s as a retryable error", async (kind) => {

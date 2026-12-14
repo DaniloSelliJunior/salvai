@@ -1,0 +1,203 @@
+import { eq } from "drizzle-orm";
+import { AiError, type AiFile, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
+import { parseScheduleResponse, requestSchedule } from "@/ai/schedule";
+import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
+import {
+  type ClaimedJob,
+  type JobOutcome,
+  acquireAiJobsLock,
+  claimNextAiJob,
+  finishAiJob,
+  nextAiJobDueAt,
+  releaseAiJobsLock,
+} from "@/db/ai-jobs";
+import type { Db } from "@/db/open";
+import { courses, scheduleSlots, terms } from "@/db/schema";
+import { type AiFailureKind, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
+import { buildScheduleDraft } from "@/domain/schedule-draft";
+import { buildSyllabusDraft } from "@/domain/syllabus-draft";
+import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
+
+// The AI reading processor (AGENTS.md, stage 2, step 7): one reading at a
+// time, and one processor only, thanks to the lock in the database. It never
+// logs the file content or the AI answer: only ids, flows and error kinds.
+
+// Files sent embedded in the request: 14 MB becomes about 18.7 MB in base64,
+// under the 20 MB limit of a request (AGENTS.md, section 4).
+export const AI_MAX_FILE_BYTES = 14 * 1024 * 1024;
+
+export type ProcessorDeps = {
+  db: Db;
+  storage: FileStorage;
+  provider: AiProvider;
+  ownerId: string; // a new id per process start
+  now: () => number; // ms
+  sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  random: () => number; // [0, 1)
+  log: (message: string) => void;
+  // The lock lasts longer than one reading (the AI call stops at
+  // timeoutMs), and it is renewed before and after each one and while idle.
+  lockTtlMs?: number;
+  idleMs?: number; // how often an idle processor looks for new readings
+  timeoutMs?: number;
+};
+
+export const DEFAULT_LOCK_TTL_MS = 5 * 60_000;
+export const DEFAULT_IDLE_MS = 10_000;
+
+export type StepResult = "locked" | "idle" | "processed" | "lost_lock";
+
+export function createAiProcessor(deps: ProcessorDeps) {
+  const lockTtlMs = deps.lockTtlMs ?? DEFAULT_LOCK_TTL_MS;
+  const idleMs = deps.idleMs ?? DEFAULT_IDLE_MS;
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
+
+  const renewLock = () => {
+    const lock = acquireAiJobsLock(deps.db, { ownerId: deps.ownerId, now: deps.now(), ttlMs: lockTtlMs });
+    if (lock.requeued > 0)
+      deps.log(`Processador de IA: trava obtida; ${lock.requeued} leitura(s) interrompida(s) voltaram para a fila.`);
+    return lock.held;
+  };
+
+  // At most one reading. Exported for the tests, which drive it step by step.
+  async function step(): Promise<StepResult> {
+    if (!renewLock()) return "locked";
+    const job = claimNextAiJob(deps.db, deps.ownerId, deps.now());
+    if (!job) return "idle";
+
+    let outcome: JobOutcome;
+    try {
+      outcome = await runJob(job);
+    } catch (error) {
+      // A bug in our code or a database error: no retry, manual entry.
+      // Only the error name goes to the log (a message could quote content).
+      deps.log(`Processador de IA: erro inesperado na leitura ${job.id} (${(error as Error)?.name ?? "erro"}).`);
+      outcome = failure(job, "permanent", "Erro inesperado ao processar a leitura.");
+    }
+
+    // Renew before saving: a reading slower than expected must not lose the
+    // lock between the call and the save.
+    renewLock();
+    const saved = finishAiJob(deps.db, deps.ownerId, job.id, deps.now(), outcome);
+    if (!saved) {
+      deps.log(`Processador de IA: leitura ${job.id} descartada; outro processador assumiu a trava.`);
+      return "lost_lock";
+    }
+    deps.log(
+      outcome.status === "awaiting_review"
+        ? `Processador de IA: leitura ${job.id} (${job.flow}) pronta para revisão.`
+        : `Processador de IA: leitura ${job.id} (${job.flow}) falhou (${outcome.errorKind}); ${outcome.status === "pending" ? "nova tentativa agendada" : "cadastro manual"}.`,
+    );
+    return "processed";
+  }
+
+  function failure(job: ClaimedJob, kind: AiFailureKind, message = failureMessage(kind)): JobOutcome {
+    return { ...decideAfterFailure(job, kind, deps.now(), deps.random()), errorKind: kind, error: message };
+  }
+
+  async function runJob(job: ClaimedJob): Promise<JobOutcome> {
+    if (job.sizeBytes > AI_MAX_FILE_BYTES) {
+      return failure(job, "permanent", "Arquivo grande demais para leitura automática; cadastre à mão.");
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = await readAll(deps.storage, job.materialId);
+    } catch (error) {
+      if (error instanceof FileNotFoundError) return failure(job, "permanent", "O arquivo não foi encontrado na pasta de dados.");
+      throw error;
+    }
+    const file: AiFile = { bytes, mimeType: job.mimeType };
+    const term = deps.db.select().from(terms).where(eq(terms.id, job.termId)).get();
+    if (!term) throw new Error("term not found");
+    const termCourses = deps.db
+      .select({ id: courses.id, name: courses.name })
+      .from(courses)
+      .where(eq(courses.termId, term.id))
+      .orderBy(courses.createdAt, courses.name)
+      .all();
+    const period = { startDate: term.startDate, endDate: term.endDate };
+
+    let text: string;
+    try {
+      text =
+        job.flow === "schedule"
+          ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs })
+          : await requestSyllabus(deps.provider, { file, timeoutMs });
+    } catch (error) {
+      if (error instanceof AiError) return failure(job, error.kind);
+      throw error;
+    }
+
+    if (job.flow === "schedule") {
+      const parsed = parseScheduleResponse(text);
+      if (!parsed.ok) return failure(job, "invalid_response");
+      const existingSlots = deps.db
+        .select({
+          courseId: scheduleSlots.courseId,
+          weekday: scheduleSlots.weekday,
+          startTime: scheduleSlots.startTime,
+          endTime: scheduleSlots.endTime,
+          validFrom: scheduleSlots.validFrom,
+          validUntil: scheduleSlots.validUntil,
+        })
+        .from(scheduleSlots)
+        .where(eq(scheduleSlots.termId, term.id))
+        .all();
+      const draft = buildScheduleDraft(parsed.data, { term: period, courses: termCourses, existingSlots });
+      return { status: "awaiting_review", draft };
+    }
+    const parsed = parseSyllabusResponse(text);
+    if (!parsed.ok) return failure(job, "invalid_response");
+    const draft = buildSyllabusDraft(parsed.data, {
+      term: period,
+      courses: termCourses,
+      materialCourseId: job.courseId,
+    });
+    return { status: "awaiting_review", draft };
+  }
+
+  // Runs until the signal aborts: one reading after another, then sleeps
+  // until the next one is due (at most idleMs, so new readings are seen).
+  async function run(signal: AbortSignal): Promise<void> {
+    deps.log("Processador de IA iniciado.");
+    while (!signal.aborted) {
+      let result: StepResult;
+      try {
+        result = await step();
+      } catch (error) {
+        deps.log(`Processador de IA: erro no laço (${(error as Error)?.name ?? "erro"}).`);
+        result = "idle";
+      }
+      if (result === "processed" || result === "lost_lock") continue;
+      let wait = result === "locked" ? Math.min(idleMs * 3, lockTtlMs) : idleMs;
+      if (result === "idle") {
+        const due = nextAiJobDueAt(deps.db);
+        if (due !== null) wait = Math.max(0, Math.min(wait, due - deps.now()));
+      }
+      await deps.sleep(wait, signal);
+    }
+    releaseAiJobsLock(deps.db, deps.ownerId);
+    deps.log("Processador de IA parado.");
+  }
+
+  return { step, run };
+}
+
+async function readAll(storage: FileStorage, id: string): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = (await storage.read(id)).getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}

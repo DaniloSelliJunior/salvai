@@ -1,0 +1,365 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type FakeReply, FakeAiProvider, textReply } from "@/ai/fake-provider";
+import { scheduleReplies, syllabusReplies } from "@/ai/fake-replies";
+import type { AiProvider } from "@/ai/provider";
+import { AI_JOBS_LOCK, acquireAiJobsLock, createAiJob } from "@/db/ai-jobs";
+import type { Db } from "@/db/open";
+import { aiJobs, materials, processorLocks } from "@/db/schema";
+import { MAX_DELAY_MS } from "@/domain/ai-retry";
+import { AI_MAX_FILE_BYTES, createAiProcessor } from "@/services/ai-processor";
+import { MemoryStorage } from "../helpers/memory-storage";
+import { seed } from "../helpers/seed";
+import { createTestDb } from "../helpers/test-db";
+
+const START = Date.UTC(2026, 9, 1, 12);
+const TTL = 5 * 60_000;
+// The file content: it must never reach a log or ai_jobs.error.
+const SECRET = "CONTEUDO-SECRETO-DO-ARQUIVO";
+
+let ctx: ReturnType<typeof createTestDb>;
+let db: Db;
+let storage: MemoryStorage;
+let clock: { now: number };
+let logs: string[];
+
+beforeEach(() => {
+  ctx = createTestDb();
+  db = ctx.db;
+  storage = new MemoryStorage();
+  clock = { now: START };
+  logs = [];
+});
+afterEach(() => ctx.cleanup());
+
+// Same term and courses as the canned replies (src/ai/fake-replies.ts).
+function setup() {
+  const s = seed(db);
+  const term = s.term("2026/2", "2026-08-03", "2026-12-11");
+  const calc = s.course(term.id, "Cálculo I");
+  const algo = s.course(term.id, "Algoritmos");
+  return { s, term, calc, algo };
+}
+
+async function addJob(flow: "schedule" | "syllabus", termId: string, courseId: string | null = null) {
+  const material = seed(db).material(termId, courseId);
+  await storage.save(material.id, new TextEncoder().encode(`%PDF-1.7 ${SECRET}`));
+  return createAiJob(db, material.id, flow);
+}
+
+function processor(provider: AiProvider, ownerId = "A", extra: { sleeps?: number[] } = {}) {
+  return createAiProcessor({
+    db,
+    storage,
+    provider,
+    ownerId,
+    now: () => clock.now,
+    // Never waits for real: moves the fake clock instead.
+    sleep: async (ms) => {
+      extra.sleeps?.push(ms);
+      clock.now += ms;
+    },
+    random: () => 0.5,
+    log: (message) => logs.push(message),
+    lockTtlMs: TTL,
+    idleMs: 10_000,
+    timeoutMs: 50,
+  });
+}
+
+const job = (id: string) => db.select().from(aiJobs).where(eq(aiJobs.id, id)).get()!;
+const fake = (...replies: FakeReply[]) => new FakeAiProvider(replies);
+
+describe("AI processor", () => {
+  it("reads a schedule into a draft waiting for review", async () => {
+    const { term, calc, algo } = setup();
+    const created = await addJob("schedule", term.id);
+    const provider = fake(textReply(scheduleReplies.good));
+
+    expect(await processor(provider).step()).toBe("processed");
+
+    const saved = job(created.id);
+    expect(saved).toMatchObject({ status: "awaiting_review", errorKind: null, error: null, attempts: 0 });
+    const draft = saved.draft as { schemaVersion: number; flow: string; slots: { courseId: string }[] };
+    expect(draft.schemaVersion).toBe(1);
+    expect(draft.flow).toBe("schedule");
+    expect(draft.slots.map((slot) => slot.courseId)).toEqual([calc.id, calc.id, algo.id]);
+    // The file went whole (the storage streams it in pieces), with its type,
+    // and the instructions carried the term courses.
+    expect(new TextDecoder().decode(provider.requests[0].file.bytes)).toBe(`%PDF-1.7 ${SECRET}`);
+    expect(provider.requests[0].file.mimeType).toBe("application/pdf");
+    expect(provider.requests[0].instructions).toContain('"Cálculo I"');
+    expect(provider.requests[0].instructions).toContain('"Algoritmos"');
+  });
+
+  it("marks a read slot that conflicts with one already saved", async () => {
+    const { s, term, calc } = setup();
+    s.slot(calc.id, { weekday: 1, startTime: "09:00", endTime: "11:00" });
+    const created = await addJob("schedule", term.id);
+    await processor(fake(textReply(scheduleReplies.good))).step();
+    const draft = job(created.id).draft as { slots: { flags: { code: string }[] }[] };
+    expect(draft.slots[0].flags.map((flag) => flag.code)).toEqual(["conflict"]);
+  });
+
+  it("reads a syllabus sent to a course", async () => {
+    const { term, calc } = setup();
+    const created = await addJob("syllabus", term.id, calc.id);
+    await processor(fake(textReply(syllabusReplies.good))).step();
+    const saved = job(created.id);
+    expect(saved.status).toBe("awaiting_review");
+    expect((saved.draft as { courseId: string }).courseId).toBe(calc.id);
+  });
+
+  it("takes one reading per step, oldest first, and goes idle", async () => {
+    const { term } = setup();
+    const first = await addJob("schedule", term.id);
+    clock.now += 1000;
+    const second = await addJob("syllabus", term.id);
+    const p = processor(fake(textReply(scheduleReplies.good), textReply(syllabusReplies.good)));
+
+    expect(await p.step()).toBe("processed");
+    expect(job(first.id).status).toBe("awaiting_review");
+    expect(job(second.id).status).toBe("pending");
+    expect(await p.step()).toBe("processed");
+    expect(job(second.id).status).toBe("awaiting_review");
+    expect(await p.step()).toBe("idle");
+  });
+
+  describe("retries", () => {
+    it.each(["rate_limit", "network", "server"] as const)(
+      "retries %s with growing waits, then fails after 5 attempts",
+      async (kind) => {
+        const { term } = setup();
+        const created = await addJob("schedule", term.id);
+        const p = processor(fake(...Array.from({ length: 5 }, () => ({ type: "error", kind }) as FakeReply)));
+
+        const waits: number[] = [];
+        for (let attempt = 1; attempt <= 4; attempt++) {
+          expect(await p.step()).toBe("processed");
+          const saved = job(created.id);
+          expect(saved).toMatchObject({ status: "pending", attempts: attempt, errorKind: kind });
+          const wait = saved.nextAttemptAt!.getTime() - clock.now;
+          waits.push(wait);
+          // Not taken before it is due.
+          clock.now += wait - 1;
+          expect(await p.step()).toBe("idle");
+          clock.now += 1;
+        }
+        expect(waits).toEqual([30_000, 60_000, 120_000, 240_000]);
+
+        expect(await p.step()).toBe("processed");
+        expect(job(created.id)).toMatchObject({ status: "failed", attempts: 5, errorKind: kind, nextAttemptAt: null });
+      },
+    );
+
+    it("never waits more than 15 minutes", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      db.update(aiJobs).set({ attempts: 3 }).where(eq(aiJobs.id, created.id)).run();
+      // random 0.999 and attempt 4: 240 s * 1.2 is still under the cap, so
+      // push the base up through the attempts already made.
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider: fake({ type: "error", kind: "server" }),
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: async () => {},
+        random: () => 0.999999,
+        log: () => {},
+      });
+      await p.step();
+      const wait = job(created.id).nextAttemptAt!.getTime() - clock.now;
+      expect(wait).toBeLessThanOrEqual(MAX_DELAY_MS);
+      expect(wait).toBe(288_000);
+    });
+
+    it("turns a hung provider into a network error, without waiting for real", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      // The 50 ms limit runs on Vitest's fake timers: nothing waits for real.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const running = processor(fake({ type: "hang", ignoreAbort: true })).step();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(await running).toBe("processed");
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(job(created.id)).toMatchObject({ status: "pending", attempts: 1, errorKind: "network" });
+    });
+
+    it("sends a permanent error straight to failed", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      await processor(fake({ type: "error", kind: "permanent", message: "chave inválida" })).step();
+      expect(job(created.id)).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        errorKind: "permanent",
+        error: "O provedor de IA recusou o pedido.",
+      });
+    });
+
+    it("gives an answer out of format one more try, then sends it to manual entry", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const p = processor(fake(textReply(scheduleReplies.brokenJson), textReply(scheduleReplies.missingRequired)));
+
+      await p.step();
+      expect(job(created.id)).toMatchObject({ status: "pending", invalidResponses: 1, errorKind: "invalid_response" });
+      expect(job(created.id).nextAttemptAt!.getTime()).toBe(clock.now); // right away
+      await p.step();
+      expect(job(created.id)).toMatchObject({ status: "failed", invalidResponses: 2, errorKind: "invalid_response" });
+    });
+
+    it("clears the error when the second try comes in format", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const p = processor(fake(textReply(scheduleReplies.brokenJson), textReply(scheduleReplies.good)));
+      await p.step();
+      await p.step();
+      expect(job(created.id)).toMatchObject({ status: "awaiting_review", errorKind: null, error: null });
+    });
+
+    it("refuses a file above 14 MB without calling the provider", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      db.update(materials).set({ sizeBytes: AI_MAX_FILE_BYTES + 1 }).where(eq(materials.id, created.materialId)).run();
+      const provider = fake();
+      await processor(provider).step();
+      expect(provider.requests).toHaveLength(0);
+      expect(job(created.id)).toMatchObject({ status: "failed", errorKind: "permanent" });
+      expect(job(created.id).error).toContain("grande demais");
+    });
+
+    it("fails a reading whose file is missing, without calling the provider", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      await storage.delete(created.materialId);
+      const provider = fake();
+      await processor(provider).step();
+      expect(provider.requests).toHaveLength(0);
+      expect(job(created.id)).toMatchObject({ status: "failed", errorKind: "permanent" });
+    });
+  });
+
+  describe("lock", () => {
+    it("lets a single processor take readings, and a second one only after the lock expires", async () => {
+      const { term } = setup();
+      const first = await addJob("schedule", term.id);
+      const a = processor(fake(textReply(scheduleReplies.good)), "A");
+      const b = processor(fake(textReply(syllabusReplies.good), textReply(scheduleReplies.good)), "B");
+
+      expect(await a.step()).toBe("processed");
+      const second = await addJob("syllabus", term.id);
+      // A holds a valid lock: B takes nothing.
+      expect(await b.step()).toBe("locked");
+      expect(job(second.id).status).toBe("pending");
+
+      // A stops renewing (crashed). Just before expiry, still locked.
+      clock.now += TTL - 1;
+      expect(await b.step()).toBe("locked");
+      clock.now += 1;
+      expect(await b.step()).toBe("processed");
+      expect(job(second.id).status).toBe("awaiting_review");
+      expect(db.select().from(processorLocks).get()).toMatchObject({ name: AI_JOBS_LOCK, ownerId: "B" });
+      expect(job(first.id).status).toBe("awaiting_review");
+    });
+
+    it("renews the lock on every step", async () => {
+      setup();
+      const a = processor(fake(), "A");
+      expect(await a.step()).toBe("idle");
+      clock.now += TTL - 1000;
+      expect(await a.step()).toBe("idle");
+      expect(db.select().from(processorLocks).get()!.expiresAt.getTime()).toBe(clock.now + TTL);
+    });
+
+    it("sends readings left running back to pending when it takes the lock", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      // A took the lock and crashed in the middle of a reading.
+      acquireAiJobsLock(db, { ownerId: "A", now: clock.now, ttlMs: TTL });
+      db.update(aiJobs).set({ status: "running" }).where(eq(aiJobs.id, created.id)).run();
+
+      const b = processor(fake(textReply(scheduleReplies.good)), "B");
+      expect(await b.step()).toBe("locked");
+      expect(job(created.id).status).toBe("running"); // A's lock is still valid
+
+      clock.now += TTL;
+      expect(await b.step()).toBe("processed");
+      expect(job(created.id).status).toBe("awaiting_review");
+      expect(logs).toContain("Processador de IA: trava obtida; 1 leitura(s) interrompida(s) voltaram para a fila.");
+    });
+
+    it("discards the result of a processor that lost the lock during the call", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      // The provider call outlives the lock: by the time it answers, B took over.
+      const slow: AiProvider = {
+        async generate() {
+          clock.now += TTL + 1;
+          acquireAiJobsLock(db, { ownerId: "B", now: clock.now, ttlMs: TTL });
+          return scheduleReplies.good;
+        },
+      };
+      expect(await processor(slow, "A").step()).toBe("lost_lock");
+      // B's takeover put the reading back in the queue; A's answer was not saved.
+      expect(job(created.id)).toMatchObject({ status: "pending", draft: null });
+    });
+  });
+
+  describe("run loop", () => {
+    it("processes, sleeps until the next reading is due and stops on abort", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const controller = new AbortController();
+      const sleeps: number[] = [];
+      const provider = fake({ type: "error", kind: "server" }, textReply(scheduleReplies.good));
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider,
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: async (ms) => {
+          sleeps.push(ms);
+          clock.now += ms;
+          if (sleeps.length === 3) controller.abort();
+        },
+        random: () => 0.5,
+        log: (message) => logs.push(message),
+        idleMs: 20_000,
+      });
+
+      await p.run(controller.signal);
+
+      // Fails (retry due in 30 s), sleeps 20 s (idle), then only the 10 s
+      // left until the retry, processes it, and sleeps 20 s with nothing due.
+      expect(sleeps).toEqual([20_000, 10_000, 20_000]);
+      expect(job(created.id).status).toBe("awaiting_review");
+      // The lock is released on stop, so the next start takes it at once.
+      expect(db.select().from(processorLocks).all()).toEqual([]);
+    });
+  });
+
+  it("never logs or saves the file content or the raw AI answer", async () => {
+    const { term } = setup();
+    const broken = await addJob("schedule", term.id);
+    const provider = fake(
+      textReply(`{"slots": "${SECRET}`),
+      { type: "error", kind: "server", message: SECRET },
+    );
+    const p = processor(provider);
+    await p.step();
+    clock.now = job(broken.id).nextAttemptAt!.getTime();
+    await p.step();
+
+    const saved = job(broken.id);
+    expect(saved.error).not.toContain(SECRET);
+    expect(saved.error).toBe("O provedor de IA teve um erro no servidor.");
+    expect(logs.join("\n")).not.toContain(SECRET);
+    expect(logs.join("\n")).not.toContain("slots");
+  });
+});

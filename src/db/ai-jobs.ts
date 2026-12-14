@@ -1,0 +1,156 @@
+import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import type { RetryDecision } from "@/domain/ai-retry";
+import type { Db } from "./open";
+import { type AiJobErrorKind, type AiJobFlow, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks } from "./schema";
+import type { Tx } from "./lessons";
+
+// AI readings (ai_jobs) and the lock that lets a single processor take them
+// (AGENTS.md, stage 2, step 7). Every function is one synchronous transaction.
+
+export const AI_JOBS_LOCK = "ai_jobs";
+
+export function createAiJob(db: Db, materialId: string, flow: AiJobFlow) {
+  return db.insert(aiJobs).values({ materialId, flow }).returning().get();
+}
+
+export type LockRequest = { ownerId: string; now: number; ttlMs: number };
+
+const lockHeld = (tx: Tx, ownerId: string, now: number) => {
+  const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
+  return lock !== undefined && lock.ownerId === ownerId && lock.expiresAt.getTime() > now;
+};
+
+// Takes or renews the lock. Another owner's lock is respected while it is
+// valid; once it expires (its processor died or stalled), it can be taken.
+// When the lock changes hands, readings left "running" go back to "pending":
+// whoever was running them is gone. A renewal does not touch them, since the
+// running reading is this processor's own.
+export function acquireAiJobsLock(
+  db: Db,
+  { ownerId, now, ttlMs }: LockRequest,
+): { held: boolean; fresh: boolean; requeued: number } {
+  return db.transaction(
+    (tx) => {
+      const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
+      const expiresAt = new Date(now + ttlMs);
+      if (lock && lock.ownerId === ownerId && lock.expiresAt.getTime() > now) {
+        tx.update(processorLocks).set({ expiresAt }).where(eq(processorLocks.name, AI_JOBS_LOCK)).run();
+        return { held: true, fresh: false, requeued: 0 };
+      }
+      if (lock && lock.expiresAt.getTime() > now) return { held: false, fresh: false, requeued: 0 };
+
+      tx.insert(processorLocks)
+        .values({ name: AI_JOBS_LOCK, ownerId, acquiredAt: new Date(now), expiresAt })
+        .onConflictDoUpdate({
+          target: processorLocks.name,
+          set: { ownerId, acquiredAt: new Date(now), expiresAt },
+        })
+        .run();
+      const requeued = tx
+        .update(aiJobs)
+        .set({ status: "pending", updatedAt: new Date(now) })
+        .where(eq(aiJobs.status, "running"))
+        .run().changes;
+      return { held: true, fresh: true, requeued };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export function releaseAiJobsLock(db: Db, ownerId: string) {
+  db.delete(processorLocks)
+    .where(and(eq(processorLocks.name, AI_JOBS_LOCK), eq(processorLocks.ownerId, ownerId)))
+    .run();
+}
+
+export type ClaimedJob = {
+  id: string;
+  flow: AiJobFlow;
+  attempts: number;
+  invalidResponses: number;
+  materialId: string;
+  termId: string;
+  courseId: string | null;
+  mimeType: string;
+  sizeBytes: number;
+};
+
+// The next reading due (oldest first), now marked "running". Only for the
+// lock holder: a processor that lost the lock takes nothing.
+export function claimNextAiJob(db: Db, ownerId: string, now: number): ClaimedJob | null {
+  return db.transaction(
+    (tx) => {
+      if (!lockHeld(tx, ownerId, now)) return null;
+      const job = tx
+        .select({
+          id: aiJobs.id,
+          flow: aiJobs.flow,
+          attempts: aiJobs.attempts,
+          invalidResponses: aiJobs.invalidResponses,
+          materialId: materials.id,
+          termId: materials.termId,
+          courseId: materials.courseId,
+          mimeType: materials.mimeType,
+          sizeBytes: materials.sizeBytes,
+        })
+        .from(aiJobs)
+        .innerJoin(materials, eq(materials.id, aiJobs.materialId))
+        .where(
+          and(
+            eq(aiJobs.status, "pending"),
+            or(isNull(aiJobs.nextAttemptAt), lte(aiJobs.nextAttemptAt, new Date(now))),
+          ),
+        )
+        .orderBy(asc(aiJobs.createdAt), asc(aiJobs.id))
+        .limit(1)
+        .get();
+      if (!job) return null;
+      tx.update(aiJobs).set({ status: "running", updatedAt: new Date(now) }).where(eq(aiJobs.id, job.id)).run();
+      return job;
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export type JobOutcome =
+  | { status: "awaiting_review"; draft: unknown }
+  | (RetryDecision & { errorKind: AiJobErrorKind; error: string });
+
+// Saves the result of a run. Refused (false) when this processor no longer
+// holds the lock or the reading is no longer "running": another processor
+// took over, and its run is the one that counts.
+export function finishAiJob(db: Db, ownerId: string, jobId: string, now: number, outcome: JobOutcome): boolean {
+  return db.transaction(
+    (tx) => {
+      if (!lockHeld(tx, ownerId, now)) return false;
+      const values =
+        outcome.status === "awaiting_review"
+          ? { status: outcome.status, draft: outcome.draft, errorKind: null, error: null, nextAttemptAt: null }
+          : {
+              status: outcome.status,
+              attempts: outcome.attempts,
+              invalidResponses: outcome.invalidResponses,
+              nextAttemptAt: outcome.nextAttemptAt === null ? null : new Date(outcome.nextAttemptAt),
+              errorKind: outcome.errorKind,
+              error: outcome.error.slice(0, AI_JOB_ERROR_MAX),
+            };
+      const result = tx
+        .update(aiJobs)
+        .set({ ...values, updatedAt: new Date(now) })
+        .where(and(eq(aiJobs.id, jobId), eq(aiJobs.status, "running")))
+        .run();
+      return result.changes === 1;
+    },
+    { behavior: "immediate" },
+  );
+}
+
+// When the next pending reading is due (ms), or null when there is none.
+export function nextAiJobDueAt(db: Db): number | null {
+  const row = db
+    .select({ due: sql<number | null>`min(coalesce(${aiJobs.nextAttemptAt}, 0))` })
+    .from(aiJobs)
+    .where(inArray(aiJobs.status, ["pending"]))
+    .get();
+  return row?.due ?? null;
+}
