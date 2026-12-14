@@ -45,7 +45,7 @@ function setup() {
 async function addJob(flow: "schedule" | "syllabus", termId: string, courseId: string | null = null) {
   const material = seed(db).material(termId, courseId);
   await storage.save(material.id, new TextEncoder().encode(`%PDF-1.7 ${SECRET}`));
-  return createAiJob(db, material.id, flow);
+  return createAiJob(db, material.id, flow, new Date(clock.now));
 }
 
 function processor(provider: AiProvider, ownerId = "A", extra: { sleeps?: number[] } = {}) {

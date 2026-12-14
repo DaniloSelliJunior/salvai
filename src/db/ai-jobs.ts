@@ -9,8 +9,9 @@ import type { Tx } from "./lessons";
 
 export const AI_JOBS_LOCK = "ai_jobs";
 
-export function createAiJob(db: Db, materialId: string, flow: AiJobFlow) {
-  return db.insert(aiJobs).values({ materialId, flow }).returning().get();
+// `now` orders the queue (oldest first); tests pass their fake clock.
+export function createAiJob(db: Db, materialId: string, flow: AiJobFlow, now = new Date()) {
+  return db.insert(aiJobs).values({ materialId, flow, createdAt: now, updatedAt: now }).returning().get();
 }
 
 export type LockRequest = { ownerId: string; now: number; ttlMs: number; random?: number };
