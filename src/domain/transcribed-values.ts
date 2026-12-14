@@ -1,0 +1,79 @@
+import { isRealDate } from "./calendar-date";
+import type { TermPeriod } from "./generate-lessons";
+
+// Values the AI copies as they are written in the file (times, dates,
+// weights), turned into data only when the text is unambiguous. Anything
+// else stays unrecognized, and the draft marks [!] with the original text in
+// view (AGENTS.md, stage 2, step 6).
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+// "08:00", "8:00", "8h", "8h30", "08h00" -> "HH:MM". Null for anything else
+// ("25:00", "8", "manhã").
+export function parseTimeText(text: string): string | null {
+  const value = text.trim();
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value) ?? /^(\d{1,2})\s*h\s*(\d{2})?$/i.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2] ?? "0");
+  if (hours > 23 || minutes > 59) return null;
+  return `${pad(hours)}:${pad(minutes)}`;
+}
+
+export type DateReading = { kind: "date"; date: string; outsideTerm: boolean } | { kind: "unrecognized" };
+
+const yearOf = (iso: string) => Number(iso.slice(0, 4));
+const inside = (date: string, term: TermPeriod) => date >= term.startDate && date <= term.endDate;
+
+// One date inside the text: "2026-10-02", "02/10/2026", "2/10" or "02.10",
+// possibly with words around it ("qua, 02/10"). A two-digit year ("02/10/26")
+// and two different dates ("02/10 a 06/10") are not taken.
+const DATE_IN_TEXT = /(?<![\d/.-])(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?)(?![\d]|[/.-]\d)/g;
+
+// Without a year, the date gets the year that puts it inside the term (a
+// term may cross the new year). When no year does, it gets the year of the
+// term start and is reported as outside the term, never dropped.
+function withYear(day: number, month: number, year: number | null, term: TermPeriod): string | null {
+  const iso = (y: number) => `${y}-${pad(month)}-${pad(day)}`;
+  if (year !== null) return isRealDate(iso(year)) ? iso(year) : null;
+  for (let y = yearOf(term.startDate); y <= yearOf(term.endDate); y++) {
+    if (isRealDate(iso(y)) && inside(iso(y), term)) return iso(y);
+  }
+  const fallback = iso(yearOf(term.startDate));
+  return isRealDate(fallback) ? fallback : null;
+}
+
+export function parseDateText(text: string, term: TermPeriod): DateReading {
+  const found = new Set<string>();
+  for (const match of text.matchAll(DATE_IN_TEXT)) {
+    const date = match[1]
+      ? withYear(Number(match[3]), Number(match[2]), Number(match[1]), term)
+      : withYear(Number(match[4]), Number(match[5]), match[6] ? Number(match[6]) : null, term);
+    if (date === null) return { kind: "unrecognized" }; // "31/02"
+    found.add(date);
+  }
+  if (found.size !== 1) return { kind: "unrecognized" };
+  const [date] = found;
+  return { kind: "date", date, outsideTerm: !inside(date, term) };
+}
+
+export type WeightReading =
+  | { kind: "weight"; fraction: number }
+  | { kind: "invalid" } // 0% or more than 100%
+  | { kind: "unrecognized" };
+
+// Only the unambiguous forms: a percentage ("30%", "30 %", "12,5%") or a
+// fraction below 1 ("0,3", "0.3"). "peso 3", "3,0 pontos" and a bare "30"
+// depend on the rest of the plan, so the student fills them in.
+export function parseWeightText(text: string): WeightReading {
+  const value = text.trim();
+  const percent = /^(\d{1,3}(?:[.,]\d+)?)\s*%$/.exec(value);
+  const fraction = /^0[.,]\d+$/.exec(value);
+  let result: number;
+  if (percent) result = Number(percent[1].replace(",", ".")) / 100;
+  else if (fraction) result = Number(value.replace(",", "."));
+  else return { kind: "unrecognized" };
+  if (!(result > 0 && result <= 1)) return { kind: "invalid" };
+  // 0.125 stays 0.125 instead of 0.12500000000000003.
+  return { kind: "weight", fraction: Math.round(result * 1e6) / 1e6 };
+}
