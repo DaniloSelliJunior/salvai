@@ -4,6 +4,7 @@ import { type FakeReply, FakeAiProvider, textReply } from "@/ai/fake-provider";
 import { scheduleReplies, syllabusReplies } from "@/ai/fake-replies";
 import type { AiProvider } from "@/ai/provider";
 import { AI_JOBS_LOCK, acquireAiJobsLock, createAiJob } from "@/db/ai-jobs";
+import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
 import type { Db } from "@/db/open";
 import { aiJobs, materials, processorLocks } from "@/db/schema";
 import { MAX_DELAY_MS } from "@/domain/ai-retry";
@@ -201,6 +202,18 @@ describe("AI processor", () => {
       });
     });
 
+    it("says the AI reading is not configured yet, instead of a refusal", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      await processor(new UnconfiguredAiProvider()).step();
+      expect(job(created.id)).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        errorKind: "permanent",
+        error: "A leitura por IA ainda não está configurada.",
+      });
+    });
+
     it("gives an answer out of format one more try, then sends it to manual entry", async () => {
       const { term } = setup();
       const created = await addJob("schedule", term.id);
@@ -288,9 +301,46 @@ describe("AI processor", () => {
       expect(job(created.id).status).toBe("running"); // A's lock is still valid
 
       clock.now += TTL;
-      expect(await b.step()).toBe("processed");
-      expect(job(created.id).status).toBe("awaiting_review");
+      // Taking the lock requeues it with one more attempt and the usual wait.
+      expect(await b.step()).toBe("idle");
+      expect(job(created.id)).toMatchObject({
+        status: "pending",
+        attempts: 1,
+        errorKind: "network",
+        error: "A leitura foi interrompida no meio (o app reiniciou).",
+      });
+      expect(job(created.id).nextAttemptAt!.getTime()).toBe(clock.now + 30_000);
       expect(logs).toContain("Processador de IA: trava obtida; 1 leitura(s) interrompida(s) voltaram para a fila.");
+
+      clock.now += 30_000;
+      expect(await b.step()).toBe("processed");
+      expect(job(created.id)).toMatchObject({ status: "awaiting_review", errorKind: null, error: null });
+    });
+
+    it("fails a reading interrupted five times", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      // Each processor takes the reading and dies; the next one takes over.
+      for (let crash = 1; crash <= 5; crash++) {
+        const owner = `P${crash}`;
+        acquireAiJobsLock(db, { ownerId: owner, now: clock.now, ttlMs: TTL });
+        db.update(aiJobs).set({ status: "running" }).where(eq(aiJobs.id, created.id)).run();
+        clock.now += TTL;
+      }
+      const last = processor(fake(), "last");
+      expect(await last.step()).toBe("idle");
+      expect(job(created.id)).toMatchObject({ status: "failed", attempts: 5, errorKind: "network", nextAttemptAt: null });
+      expect(logs).toContain(
+        "Processador de IA: 1 leitura(s) interrompida(s) cinco vezes foram para o cadastro manual.",
+      );
+    });
+
+    it("counts an interruption together with the other failures", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      db.update(aiJobs).set({ attempts: 4, status: "running" }).where(eq(aiJobs.id, created.id)).run();
+      await processor(fake(), "A").step();
+      expect(job(created.id)).toMatchObject({ status: "failed", attempts: 5 });
     });
 
     it("discards the result of a processor that lost the lock during the call", async () => {

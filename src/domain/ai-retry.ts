@@ -51,6 +51,16 @@ export function decideAfterFailure(
       };
 }
 
+// A reading left "running" by a processor that died (the app restarted in
+// the middle of it). It counts as an attempt of the "network" kind: the
+// connection to the provider was lost mid-call. Five interruptions in a row
+// (a file that crashes the app every time, say) end in "falhou" instead of a
+// loop.
+export const INTERRUPTED_MESSAGE = "A leitura foi interrompida no meio (o app reiniciou).";
+
+// The reading needs a provider that is not configured yet (stage 2, step 11).
+export const NOT_CONFIGURED_MESSAGE = "A leitura por IA ainda não está configurada.";
+
 // The short message saved in ai_jobs.error and shown next to "cadastrar à
 // mão". Fixed per kind: it never carries the file content, the raw answer or
 // whatever text the provider put in its error.

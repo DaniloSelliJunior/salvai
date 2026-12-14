@@ -39,6 +39,15 @@ export class AiError extends Error {
   }
 }
 
+// No provider is configured yet. Permanent, with its own message on screen
+// ("A leitura por IA ainda não está configurada"), not "recusou o pedido".
+export class AiNotConfiguredError extends AiError {
+  constructor() {
+    super("permanent", "Nenhum provedor de IA configurado.");
+    this.name = "AiNotConfiguredError";
+  }
+}
+
 export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 
 // Calls the provider with a time limit. When it runs out, the request is

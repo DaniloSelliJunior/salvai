@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import type { RetryDecision } from "@/domain/ai-retry";
+import { INTERRUPTED_MESSAGE, type RetryDecision, decideAfterFailure } from "@/domain/ai-retry";
 import type { Db } from "./open";
 import { type AiJobErrorKind, type AiJobFlow, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks } from "./schema";
 import type { Tx } from "./lessons";
@@ -13,7 +13,7 @@ export function createAiJob(db: Db, materialId: string, flow: AiJobFlow) {
   return db.insert(aiJobs).values({ materialId, flow }).returning().get();
 }
 
-export type LockRequest = { ownerId: string; now: number; ttlMs: number };
+export type LockRequest = { ownerId: string; now: number; ttlMs: number; random?: number };
 
 const lockHeld = (tx: Tx, ownerId: string, now: number) => {
   const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
@@ -22,22 +22,23 @@ const lockHeld = (tx: Tx, ownerId: string, now: number) => {
 
 // Takes or renews the lock. Another owner's lock is respected while it is
 // valid; once it expires (its processor died or stalled), it can be taken.
-// When the lock changes hands, readings left "running" go back to "pending":
-// whoever was running them is gone. A renewal does not touch them, since the
-// running reading is this processor's own.
+// When the lock changes hands, readings left "running" go back to "pending"
+// with one more attempt (5 at most, then "falhou"): whoever was running them
+// is gone. A renewal does not touch them, since the running reading is this
+// processor's own.
 export function acquireAiJobsLock(
   db: Db,
-  { ownerId, now, ttlMs }: LockRequest,
-): { held: boolean; fresh: boolean; requeued: number } {
+  { ownerId, now, ttlMs, random = 0.5 }: LockRequest,
+): { held: boolean; fresh: boolean; requeued: number; failed: number } {
   return db.transaction(
     (tx) => {
       const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
       const expiresAt = new Date(now + ttlMs);
       if (lock && lock.ownerId === ownerId && lock.expiresAt.getTime() > now) {
         tx.update(processorLocks).set({ expiresAt }).where(eq(processorLocks.name, AI_JOBS_LOCK)).run();
-        return { held: true, fresh: false, requeued: 0 };
+        return { held: true, fresh: false, requeued: 0, failed: 0 };
       }
-      if (lock && lock.expiresAt.getTime() > now) return { held: false, fresh: false, requeued: 0 };
+      if (lock && lock.expiresAt.getTime() > now) return { held: false, fresh: false, requeued: 0, failed: 0 };
 
       tx.insert(processorLocks)
         .values({ name: AI_JOBS_LOCK, ownerId, acquiredAt: new Date(now), expiresAt })
@@ -46,12 +47,30 @@ export function acquireAiJobsLock(
           set: { ownerId, acquiredAt: new Date(now), expiresAt },
         })
         .run();
-      const requeued = tx
-        .update(aiJobs)
-        .set({ status: "pending", updatedAt: new Date(now) })
+      let requeued = 0;
+      let failed = 0;
+      const interrupted = tx
+        .select({ id: aiJobs.id, attempts: aiJobs.attempts, invalidResponses: aiJobs.invalidResponses })
+        .from(aiJobs)
         .where(eq(aiJobs.status, "running"))
-        .run().changes;
-      return { held: true, fresh: true, requeued };
+        .all();
+      for (const job of interrupted) {
+        const decision = decideAfterFailure(job, "network", now, random);
+        tx.update(aiJobs)
+          .set({
+            status: decision.status,
+            attempts: decision.attempts,
+            nextAttemptAt: decision.nextAttemptAt === null ? null : new Date(decision.nextAttemptAt),
+            errorKind: "network",
+            error: INTERRUPTED_MESSAGE,
+            updatedAt: new Date(now),
+          })
+          .where(eq(aiJobs.id, job.id))
+          .run();
+        if (decision.status === "pending") requeued++;
+        else failed++;
+      }
+      return { held: true, fresh: true, requeued, failed };
     },
     { behavior: "immediate" },
   );

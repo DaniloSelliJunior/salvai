@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { AiError, type AiFile, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
+import { AiError, type AiFile, AiNotConfiguredError, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
 import { parseScheduleResponse, requestSchedule } from "@/ai/schedule";
 import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/db/ai-jobs";
 import type { Db } from "@/db/open";
 import { courses, scheduleSlots, terms } from "@/db/schema";
-import { type AiFailureKind, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
+import { type AiFailureKind, NOT_CONFIGURED_MESSAGE, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
@@ -53,9 +53,16 @@ export function createAiProcessor(deps: ProcessorDeps) {
   const timeoutMs = deps.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
 
   const renewLock = () => {
-    const lock = acquireAiJobsLock(deps.db, { ownerId: deps.ownerId, now: deps.now(), ttlMs: lockTtlMs });
+    const lock = acquireAiJobsLock(deps.db, {
+      ownerId: deps.ownerId,
+      now: deps.now(),
+      ttlMs: lockTtlMs,
+      random: deps.random(),
+    });
     if (lock.requeued > 0)
       deps.log(`Processador de IA: trava obtida; ${lock.requeued} leitura(s) interrompida(s) voltaram para a fila.`);
+    if (lock.failed > 0)
+      deps.log(`Processador de IA: ${lock.failed} leitura(s) interrompida(s) cinco vezes foram para o cadastro manual.`);
     return lock.held;
   };
 
@@ -124,6 +131,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
           ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs })
           : await requestSyllabus(deps.provider, { file, timeoutMs });
     } catch (error) {
+      if (error instanceof AiNotConfiguredError) return failure(job, "permanent", NOT_CONFIGURED_MESSAGE);
       if (error instanceof AiError) return failure(job, error.kind);
       throw error;
     }
