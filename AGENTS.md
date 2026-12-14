@@ -885,7 +885,8 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `ok` | `#166534` | "confirmado" |
 | `link` (`ring`) | `#1D4ED8` | fontes, links, foco e "onde você está" no menu; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
 | `border` / `border-strong` | `#EEE9E1` / `#E2DCD2` | bordas de cartões / bordas de botões neutros e campos |
-| `disc-1` a `disc-6` | violeta, ciano, rosa, ardósia, ameixa, índigo (`-edge`: tom mais escuro) | selo das disciplinas, em rodízio de seis pela ordem de criação; nenhuma é verde, terracota ou amarela, e todas passam de 5:1 com texto branco |
+| `disc-1` a `disc-6` | violeta, ciano, rosa, verde-azulado, ameixa, índigo (`-edge`: tom mais escuro) | selo das disciplinas, em rodízio de seis pela ordem de criação; nenhuma é verde, terracota, amarela ou ardósia, e todas passam de 5:1 com texto branco. O `disc-4` era ardósia (`#475569`) e virou verde-azulado (`#0F766E`, degrau `#115E59`, 5,5:1) quando a ardósia passou a ser "sem aula" |
+| `no-class` (sem aula, ardósia) | fundo `#F1F5F9`, borda `no-class-edge` `#CBD5E1`, célula `no-class-cell` `#E2E8F0` com borda tracejada `no-class-dash` `#94A3B8`, texto `no-class-text` `#334155`, ícone `no-class-icon` `#475569` | **só** feriados e dias sem aula: a caixa de feriados do Calendário, a coluna e a célula de feriado, a aula que não acontece (riscada) e a legenda "Sem aula". Texto 8,4:1 sobre a célula |
 
 - **Cartões com degrau:** cartões e botões com borda de 2 px e um "degrau" embaixo (borda inferior de 4 a 5 px, num tom mais escuro), que some ao apertar. Cantos de 14 px nos botões e campos e de 18 a 20 px nos cartões e diálogos. Botões e campos com 44 px de altura. Títulos e botões em Plus Jakarta Sans ExtraBold.
 - Ficaram de fora do guia: as cores do Toni (`--fur*`), o `--chart-5` que as usava (agora `side-muted`) e o tema escuro (`.dark`), que era o genérico do shadcn, sem as cores da marca.
@@ -905,6 +906,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado".
+- **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn. Branco sobre cor sólida é `on-solid`. Exceção: o véu escuro atrás de diálogos e do menu no celular (`bg-black/10`), que vem do shadcn.
 - **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
