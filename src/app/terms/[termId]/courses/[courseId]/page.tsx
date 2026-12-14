@@ -13,6 +13,7 @@ import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-hea
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { getDb } from "@/db";
 import { listCourseAssessments, listCourseSlots } from "@/db/calendar";
+import { withReadings } from "@/db/ai-jobs";
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -27,7 +28,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
   const period = { startDate: term.startDate, endDate: term.endDate };
   const courses = listTermCourses(db, termId);
   const position = courses.findIndex((c) => c.id === course.id);
-  const materials = listCourseMaterials(db, course.id);
+  const materials = withReadings(db, listCourseMaterials(db, course.id));
   const slots = listCourseSlots(db, course.id);
   const assessments = listCourseAssessments(db, course.id);
 
@@ -56,7 +57,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
       <PageBody>
         {/* Sections stacked, no tabs yet (AGENTS.md, section 16): the tabs of
             section 7.4 come back with the grades screen (stage 3). */}
-        <section className="grid gap-4">
+        <section id="horario" className="grid scroll-mt-6 gap-4">
           <SectionTitle
             count={slots.length}
             icon={<Clock />}
@@ -68,7 +69,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
           <SlotList courseId={course.id} slots={slots} term={period} />
         </section>
 
-        <section className="grid gap-4">
+        <section id="avaliacoes" className="grid scroll-mt-6 gap-4">
           <SectionTitle
             count={assessments.length}
             icon={<ClipboardCheck />}
@@ -85,6 +86,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
             Materiais
           </SectionTitle>
           <MaterialList
+            termId={termId}
             materials={materials}
             empty="Nenhum material nesta disciplina ainda"
             emptyHint='Slides, listas e fotos do quadro entram aqui. Use "Enviar arquivo".'

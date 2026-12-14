@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Upload, UploadCloud, X } from "lucide-react";
+import { FileText, ShieldAlert, Upload, UploadCloud, X } from "lucide-react";
 import { FieldError } from "@/components/forms/field";
 import {
   AlertDialog,
@@ -32,8 +32,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AI_MAX_FILE_BYTES } from "@/domain/ai-reading";
 import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ReadingChoice, type ReadingChoiceValue } from "./reading-choice";
 
 // Select needs a string; this one means "no course, a file of the term".
 const TERM_WIDE = "term";
@@ -45,9 +47,21 @@ type Duplicate = {
   courseName: string | null;
 };
 
+type SendOptions = { allowDuplicate: boolean; acceptAiPrivacy: boolean };
+
+const submitLabel: Record<ReadingChoiceValue, string> = {
+  none: "Enviar",
+  schedule: "Enviar e ler horário",
+  syllabus: "Enviar e ler plano",
+};
+
 // The yellow "Enviar arquivo" button and its dialog. Sends the file to
-// POST /api/materials; a 409 (same file already sent) asks before resending
-// with allowDuplicate=true.
+// POST /api/materials, optionally asking for an AI reading ("Ler horário",
+// "Ler plano"). The server decides what to ask, and the dialog resends with
+// the answer: 409 ai_privacy_required shows the privacy notice (first
+// reading only) and resends with acceptAiPrivacy=true; 409 duplicate asks
+// before resending with allowDuplicate=true. Each resend keeps the earlier
+// answers.
 export function UploadDialog({
   termId,
   courses,
@@ -66,6 +80,9 @@ export function UploadDialog({
   const [duplicate, setDuplicate] = useState<Duplicate>();
   const [chosen, setChosen] = useState<File>();
   const [dragging, setDragging] = useState(false);
+  const [flow, setFlow] = useState<ReadingChoiceValue>("none");
+  const [askPrivacy, setAskPrivacy] = useState(false);
+  const [answers, setAnswers] = useState<SendOptions>({ allowDuplicate: false, acceptAiPrivacy: false });
 
   // The hidden <input type="file"> stays the single source of the file, so
   // choosing by click and by dropping work the same way.
@@ -74,6 +91,7 @@ export function UploadDialog({
     if (fileInput.current && files) fileInput.current.files = files;
     setChosen(file);
     setError(undefined);
+    if (file && file.size > AI_MAX_FILE_BYTES) setFlow("none");
   }
 
   function clearFile() {
@@ -86,7 +104,7 @@ export function UploadDialog({
     ...courses.map((c) => ({ value: c.id, label: c.name })),
   ];
 
-  async function send(allowDuplicate: boolean) {
+  async function send(options: SendOptions) {
     const file = fileInput.current?.files?.[0];
     if (!file) {
       setError("Escolha um arquivo.");
@@ -96,7 +114,10 @@ export function UploadDialog({
     body.set("file", file);
     body.set("termId", termId);
     if (courseId !== TERM_WIDE) body.set("courseId", courseId);
-    if (allowDuplicate) body.set("allowDuplicate", "true");
+    if (options.allowDuplicate) body.set("allowDuplicate", "true");
+    if (flow !== "none") body.set("aiFlow", flow);
+    if (options.acceptAiPrivacy) body.set("acceptAiPrivacy", "true");
+    setAnswers(options);
 
     setPending(true);
     setError(undefined);
@@ -104,17 +125,29 @@ export function UploadDialog({
       const response = await fetch("/api/materials", { method: "POST", body });
       if (response.ok) {
         setDuplicate(undefined);
+        setAskPrivacy(false);
         setOpen(false);
         router.refresh();
         return;
       }
       const data = await response.json().catch(() => null);
+      if (response.status === 409 && data?.error?.code === "ai_privacy_required") {
+        setDuplicate(undefined);
+        setAskPrivacy(true);
+        return;
+      }
       if (response.status === 409 && data?.duplicate) {
+        setAskPrivacy(false);
         setDuplicate(data.duplicate);
         return;
       }
+      // Any other refusal shows in the upload dialog, behind the questions.
+      setAskPrivacy(false);
+      setDuplicate(undefined);
       setError(data?.error?.message ?? "Não foi possível enviar o arquivo.");
     } catch {
+      setAskPrivacy(false);
+      setDuplicate(undefined);
       setError("Sem conexão com o app. Ele está rodando?");
     } finally {
       setPending(false);
@@ -127,6 +160,7 @@ export function UploadDialog({
       setError(undefined);
       setChosen(undefined);
       setCourseId(defaultCourseId ?? TERM_WIDE);
+      setFlow("none");
     }
   }
 
@@ -142,7 +176,7 @@ export function UploadDialog({
             className="grid gap-5"
             onSubmit={(event) => {
               event.preventDefault();
-              void send(false);
+              void send({ allowDuplicate: false, acceptAiPrivacy: false });
             }}
           >
             <DialogHeader>
@@ -234,10 +268,12 @@ export function UploadDialog({
               <FieldError id="upload-error" message={error} />
             </div>
 
+            <ReadingChoice value={flow} onChange={setFlow} fileSize={chosen?.size} />
+
             <DialogFooter>
               <Button type="submit" disabled={pending} className="w-full sm:w-auto">
                 <Upload />
-                {pending ? "Enviando…" : "Enviar"}
+                {pending ? "Enviando…" : submitLabel[flow]}
               </Button>
             </DialogFooter>
           </form>
@@ -257,8 +293,41 @@ export function UploadDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Não enviar</AlertDialogCancel>
-            <AlertDialogAction variant="outline" disabled={pending} onClick={() => void send(true)}>
+            <AlertDialogAction
+              variant="outline"
+              disabled={pending}
+              onClick={() => void send({ ...answers, allowDuplicate: true })}
+            >
               Enviar mesmo assim
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Privacy notice of the free AI tier (AGENTS.md, section 4), before the
+          first reading. Accepting is saved with the reading, on the server. */}
+      <AlertDialog open={askPrivacy} onOpenChange={(next) => !next && setAskPrivacy(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="size-5 shrink-0" aria-hidden />
+              Antes da primeira leitura por IA
+            </AlertDialogTitle>
+            <AlertDialogDescription render={<div />} className="grid gap-2 text-left">
+              <p>
+                O arquivo vai para o Google, que faz a leitura (Gemini, camada gratuita). Nessa camada, o Google
+                pode usar o conteúdo para melhorar os produtos dele, e pessoas podem ler o que foi enviado.
+              </p>
+              <p>
+                Não envie dados sensíveis: recorte a matrícula e outros dados pessoais dos prints antes de enviar.
+                Este aviso aparece só uma vez.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Não enviar</AlertDialogCancel>
+            <AlertDialogAction disabled={pending} onClick={() => void send({ ...answers, acceptAiPrivacy: true })}>
+              Enviar para leitura
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

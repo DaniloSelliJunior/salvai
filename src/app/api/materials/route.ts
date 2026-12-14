@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { maxUploadBytes } from "@/config";
 import { getDb } from "@/db";
+import { aiJobFlows } from "@/db/schema";
 import { getCurrentUser } from "@/db/users";
+import { TOO_LARGE_FOR_AI_MESSAGE } from "@/domain/ai-reading";
 import { errorResponse } from "@/http/responses";
 import { isLocalSameOriginRequest } from "@/http/same-origin";
+import { wakeAiProcessor } from "@/services/ai-wake";
 import { uploadMaterial } from "@/services/upload-material";
 import { getFileStorage, HardLinksNotSupportedError } from "@/storage";
 
@@ -14,6 +17,8 @@ const fieldsSchema = z.object({
   termId: z.uuid({ error: "Semestre inválido." }),
   courseId: z.uuid({ error: "Disciplina inválida." }).nullable(),
   allowDuplicate: z.boolean(),
+  aiFlow: z.enum(aiJobFlows, { error: "Leitura inválida." }).nullable(),
+  acceptAiPrivacy: z.boolean(),
 });
 
 // Receives one file as multipart/form-data:
@@ -21,6 +26,8 @@ const fieldsSchema = z.object({
 //   termId          term it belongs to
 //   courseId        course (optional; empty for term-wide files)
 //   allowDuplicate  "true" to save even if the same file was already sent
+//   aiFlow          "schedule" or "syllabus" to queue an AI reading (optional)
+//   acceptAiPrivacy "true" once the student accepted the privacy notice
 export async function POST(request: Request) {
   if (!isLocalSameOriginRequest(request)) {
     return errorResponse(403, "forbidden_origin", "Envio recusado: origem não permitida.");
@@ -52,6 +59,8 @@ export async function POST(request: Request) {
     termId: form.get("termId"),
     courseId: form.get("courseId") || null,
     allowDuplicate: form.get("allowDuplicate") === "true",
+    aiFlow: form.get("aiFlow") || null,
+    acceptAiPrivacy: form.get("acceptAiPrivacy") === "true",
   });
   if (!fields.success) {
     const message = fields.error.issues.map((issue) => issue.message).join(" ");
@@ -71,6 +80,8 @@ export async function POST(request: Request) {
         bytes: new Uint8Array(await file.arrayBuffer()),
         allowDuplicate: fields.data.allowDuplicate,
         maxBytes,
+        aiFlow: fields.data.aiFlow,
+        acceptAiPrivacy: fields.data.acceptAiPrivacy,
       },
     );
   } catch (error) {
@@ -81,7 +92,9 @@ export async function POST(request: Request) {
   }
 
   if (result.ok) {
-    return Response.json({ material: result.material }, { status: 201 });
+    // Starts the reading now instead of after the processor's idle wait.
+    if (result.aiJob) wakeAiProcessor();
+    return Response.json({ material: result.material, aiJob: result.aiJob }, { status: 201 });
   }
   switch (result.reason) {
     case "term_not_found":
@@ -97,6 +110,14 @@ export async function POST(request: Request) {
         415,
         result.reason,
         "Formato não aceito. Envie PDF ou imagem (JPEG, PNG ou WebP).",
+      );
+    case "too_large_for_ai":
+      return errorResponse(413, result.reason, TOO_LARGE_FOR_AI_MESSAGE);
+    case "ai_privacy_required":
+      return errorResponse(
+        409,
+        result.reason,
+        "Antes da primeira leitura por IA, confirme o aviso de privacidade.",
       );
     case "duplicate":
       return errorResponse(

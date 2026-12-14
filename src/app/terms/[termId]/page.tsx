@@ -9,6 +9,7 @@ import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-hea
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { TermProgressCard } from "@/components/terms/term-progress-card";
 import { getDb } from "@/db";
+import { withReadings } from "@/db/ai-jobs";
 import { findUserTerm } from "@/db/materials";
 import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -23,7 +24,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   if (!term) notFound();
   const courses = listTermCourses(db, term.id);
   const counts = countMaterialsByCourse(db, term.id);
-  const termWide = listTermWideMaterials(db, term.id);
+  const termWide = withReadings(db, listTermWideMaterials(db, term.id));
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (
@@ -45,7 +46,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
       <PageBody>
         <TermProgressCard startDate={term.startDate} endDate={term.endDate} today={localIsoDate()} />
 
-        <section className="grid gap-4">
+        <section id="disciplinas" className="grid scroll-mt-6 gap-4">
           <SectionTitle count={courses.length} icon={<BookOpen />}>
             Disciplinas
           </SectionTitle>
@@ -81,6 +82,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
             Arquivos do semestre
           </SectionTitle>
           <MaterialList
+            termId={term.id}
             materials={termWide}
             empty="Nenhum arquivo do semestre ainda"
             emptyHint='O print do horário entra aqui. Use "Enviar arquivo" e escolha "Arquivo do semestre".'

@@ -1,14 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
+import { AI_MAX_FILE_BYTES } from "../domain/ai-reading";
 import { detectFileType } from "../domain/file-signature";
 import {
   findDuplicate,
   findTermCourse,
   findUserTerm,
   insertMaterial,
+  type AiJob,
   type Duplicate,
   type Material,
 } from "../db/materials";
 import type { Db } from "../db/open";
+import type { AiJobFlow } from "../db/schema";
+import { hasAcceptedAiPrivacy } from "../db/users";
 import type { FileStorage } from "../storage/file-storage";
 
 export type UploadInput = {
@@ -19,10 +23,14 @@ export type UploadInput = {
   bytes: Uint8Array;
   allowDuplicate: boolean;
   maxBytes: number;
+  // "Ler horário" or "Ler plano" in the upload dialog; null just stores.
+  aiFlow: AiJobFlow | null;
+  // The student accepted the privacy notice shown before the first reading.
+  acceptAiPrivacy: boolean;
 };
 
 export type UploadResult =
-  | { ok: true; material: Material }
+  | { ok: true; material: Material; aiJob: AiJob | null }
   | {
       ok: false;
       reason:
@@ -30,7 +38,12 @@ export type UploadResult =
         | "course_not_found"
         | "empty"
         | "too_large"
-        | "unsupported_type";
+        | "unsupported_type"
+        // Asked to read a file above 14 MB (AGENTS.md, section 4).
+        | "too_large_for_ai"
+        // Asked to read before accepting the privacy notice: the screen
+        // shows it and sends again with acceptAiPrivacy.
+        | "ai_privacy_required";
     }
   | { ok: false; reason: "duplicate"; duplicate: Duplicate };
 
@@ -58,6 +71,17 @@ export async function uploadMaterial(
   const mimeType = detectFileType(input.bytes);
   if (!mimeType) return { ok: false, reason: "unsupported_type" };
 
+  // Reading checks come before the duplicate question: the privacy notice
+  // must be accepted before anything else is asked or saved.
+  let acceptPrivacyFor: string | undefined;
+  if (input.aiFlow) {
+    if (input.bytes.byteLength > AI_MAX_FILE_BYTES) return { ok: false, reason: "too_large_for_ai" };
+    if (!hasAcceptedAiPrivacy(db, input.userId)) {
+      if (!input.acceptAiPrivacy) return { ok: false, reason: "ai_privacy_required" };
+      acceptPrivacyFor = input.userId;
+    }
+  }
+
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   if (!input.allowDuplicate) {
     const duplicate = findDuplicate(db, input.userId, sha256);
@@ -69,16 +93,20 @@ export async function uploadMaterial(
   const id = randomUUID();
   await storage.save(id, input.bytes);
   try {
-    const material = insertMaterial(db, {
-      id,
-      termId: input.termId,
-      courseId: input.courseId,
-      originalName: cleanOriginalName(input.fileName),
-      mimeType,
-      sizeBytes: input.bytes.byteLength,
-      sha256,
-    });
-    return { ok: true, material };
+    const saved = insertMaterial(
+      db,
+      {
+        id,
+        termId: input.termId,
+        courseId: input.courseId,
+        originalName: cleanOriginalName(input.fileName),
+        mimeType,
+        sizeBytes: input.bytes.byteLength,
+        sha256,
+      },
+      input.aiFlow ? { flow: input.aiFlow, acceptPrivacyFor, now: new Date() } : undefined,
+    );
+    return { ok: true, ...saved };
   } catch (error) {
     await storage.delete(id);
     throw error;

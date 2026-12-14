@@ -35,6 +35,8 @@ async function addMaterial(userId: string, termName: string, fileName: string) {
       bytes: sampleFiles.pdf,
       allowDuplicate: true,
       maxBytes: 1024,
+      aiFlow: null,
+      acceptAiPrivacy: false,
     },
   );
   if (!result.ok) throw new Error(result.reason);

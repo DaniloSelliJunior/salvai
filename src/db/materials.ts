@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "./open";
-import { courses, materials, terms } from "./schema";
+import { type AiJobFlow, aiJobs, courses, materials, terms, users } from "./schema";
 
 export type Material = typeof materials.$inferSelect;
 export type NewMaterial = typeof materials.$inferInsert;
@@ -52,6 +52,34 @@ export function findUserMaterial(db: Db, userId: string, materialId: string) {
     .get()?.material;
 }
 
-export function insertMaterial(db: Db, values: NewMaterial): Material {
-  return db.insert(materials).values(values).returning().get();
+export type AiJob = typeof aiJobs.$inferSelect;
+
+// The material and, when the student asked for it, its AI reading ("Ler
+// horário", "Ler plano"), in one transaction: a reading never points to a
+// material that failed to save. Accepting the privacy notice is saved in the
+// same transaction, so it is recorded only together with a reading.
+export function insertMaterial(
+  db: Db,
+  values: NewMaterial,
+  reading?: { flow: AiJobFlow; acceptPrivacyFor?: string; now: Date },
+): { material: Material; aiJob: AiJob | null } {
+  return db.transaction(
+    (tx) => {
+      const material = tx.insert(materials).values(values).returning().get();
+      if (!reading) return { material, aiJob: null };
+      if (reading.acceptPrivacyFor) {
+        tx.update(users)
+          .set({ aiPrivacyAcceptedAt: reading.now })
+          .where(eq(users.id, reading.acceptPrivacyFor))
+          .run();
+      }
+      const aiJob = tx
+        .insert(aiJobs)
+        .values({ materialId: material.id, flow: reading.flow, createdAt: reading.now, updatedAt: reading.now })
+        .returning()
+        .get();
+      return { material, aiJob };
+    },
+    { behavior: "immediate" },
+  );
 }

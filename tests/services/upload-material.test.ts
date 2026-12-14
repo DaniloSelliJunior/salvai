@@ -3,7 +3,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nameFields } from "../../src/domain/name-key";
-import { courses, materials, terms } from "../../src/db/schema";
+import { aiJobs, courses, materials, terms, users } from "../../src/db/schema";
+import { AI_MAX_FILE_BYTES } from "../../src/domain/ai-reading";
 import { ensureSingleUser } from "../../src/db/users";
 import {
   cleanOriginalName,
@@ -54,6 +55,8 @@ beforeEach(async () => {
     bytes: sampleFiles.pdf,
     allowDuplicate: false,
     maxBytes: 1024,
+    aiFlow: null,
+    acceptAiPrivacy: false,
   };
 });
 
@@ -154,6 +157,87 @@ describe("duplicates", () => {
     const other = ctx.db.select().from(courses).all().find((c) => c.id === otherTermCourseId)!;
     const result = await upload({ termId: other.termId, courseId: other.id });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("AI reading", () => {
+  const jobs = () => ctx.db.select().from(aiJobs).all();
+  const acceptedAt = () => ctx.db.select().from(users).get()!.aiPrivacyAcceptedAt;
+  // Just above 14 MB, with a PDF signature.
+  const bigPdf = () => {
+    const bytes = new Uint8Array(AI_MAX_FILE_BYTES + 1);
+    bytes.set(sampleFiles.pdf);
+    return bytes;
+  };
+
+  it("only stores the file when no reading is asked", async () => {
+    const result = await upload();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.aiJob).toBeNull();
+    expect(jobs()).toEqual([]);
+  });
+
+  it("asks for the privacy notice before the first reading, saving nothing", async () => {
+    const save = vi.spyOn(storage, "save");
+    const result = await upload({ aiFlow: "schedule" });
+    expect(result).toEqual({ ok: false, reason: "ai_privacy_required" });
+    expect(save).not.toHaveBeenCalled();
+    expect(rows()).toEqual([]);
+    expect(jobs()).toEqual([]);
+    expect(acceptedAt()).toBeNull();
+  });
+
+  it("queues the reading and records the acceptance together", async () => {
+    const result = await upload({ aiFlow: "syllabus", acceptAiPrivacy: true });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.aiJob).toMatchObject({ materialId: result.material.id, flow: "syllabus", status: "pending", attempts: 0 });
+    expect(jobs()).toHaveLength(1);
+    expect(acceptedAt()).toBeInstanceOf(Date);
+  });
+
+  it("does not ask again once accepted, and keeps the first acceptance", async () => {
+    await upload({ aiFlow: "schedule", acceptAiPrivacy: true });
+    const first = acceptedAt();
+    const result = await upload({ aiFlow: "schedule", bytes: sampleFiles.png });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.aiJob?.flow).toBe("schedule");
+    expect(acceptedAt()).toEqual(first);
+  });
+
+  it("does not record the acceptance when no reading is asked", async () => {
+    await upload({ acceptAiPrivacy: true });
+    expect(acceptedAt()).toBeNull();
+  });
+
+  it("refuses to read a file above 14 MB, but stores it when no reading is asked", async () => {
+    const maxBytes = 20 * 1024 * 1024;
+    const refused = await upload({ bytes: bigPdf(), maxBytes, aiFlow: "syllabus", acceptAiPrivacy: true });
+    expect(refused).toEqual({ ok: false, reason: "too_large_for_ai" });
+    expect(rows()).toEqual([]);
+    expect(acceptedAt()).toBeNull();
+
+    const stored = await upload({ bytes: bigPdf(), maxBytes });
+    expect(stored.ok).toBe(true);
+  });
+
+  it("asks for the privacy notice before the duplicate question", async () => {
+    await upload();
+    expect(await upload({ aiFlow: "syllabus" })).toEqual({ ok: false, reason: "ai_privacy_required" });
+    const duplicate = await upload({ aiFlow: "syllabus", acceptAiPrivacy: true });
+    expect(duplicate).toMatchObject({ ok: false, reason: "duplicate" });
+    const saved = await upload({ aiFlow: "syllabus", acceptAiPrivacy: true, allowDuplicate: true });
+    expect(saved.ok && saved.aiJob?.status).toBe("pending");
+  });
+
+  it("saves neither material, reading nor acceptance when the reading fails to save", async () => {
+    ctx.db.$client.exec(`
+      CREATE TRIGGER fail_job BEFORE INSERT ON ai_jobs
+      BEGIN SELECT RAISE(ABORT, 'falha simulada no banco'); END;
+    `);
+    await expect(upload({ aiFlow: "schedule", acceptAiPrivacy: true })).rejects.toThrow(/falha simulada/);
+    expect(rows()).toEqual([]);
+    expect(storedFiles()).toEqual([]);
+    expect(acceptedAt()).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { getDb } from "./index";
 import type { Db } from "./open";
 import { users } from "./schema";
@@ -31,4 +31,11 @@ export function ensureSingleUser(db: Db): User {
 // session instead.
 export async function getCurrentUser(): Promise<User> {
   return ensureSingleUser(await getDb());
+}
+
+// Whether the user already accepted the privacy notice of the free AI tier
+// (AGENTS.md, section 4): it is shown before the first reading only.
+export function hasAcceptedAiPrivacy(db: Db, userId: string): boolean {
+  const row = db.select({ at: users.aiPrivacyAcceptedAt }).from(users).where(eq(users.id, userId)).get();
+  return row?.at != null;
 }

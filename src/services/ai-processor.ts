@@ -14,6 +14,7 @@ import {
 import type { Db } from "@/db/open";
 import { courses, scheduleSlots, terms } from "@/db/schema";
 import { type AiFailureKind, NOT_CONFIGURED_MESSAGE, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
+import { AI_MAX_FILE_BYTES, TOO_LARGE_FOR_AI_MESSAGE } from "@/domain/ai-reading";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
@@ -22,9 +23,6 @@ import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
 // time, and one processor only, thanks to the lock in the database. It never
 // logs the file content or the AI answer: only ids, flows and error kinds.
 
-// Files sent embedded in the request: 14 MB becomes about 18.7 MB in base64,
-// under the 20 MB limit of a request (AGENTS.md, section 4).
-export const AI_MAX_FILE_BYTES = 14 * 1024 * 1024;
 
 export type ProcessorDeps = {
   db: Db;
@@ -104,7 +102,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
 
   async function runJob(job: ClaimedJob): Promise<JobOutcome> {
     if (job.sizeBytes > AI_MAX_FILE_BYTES) {
-      return failure(job, "permanent", "Arquivo grande demais para leitura automática; cadastre à mão.");
+      return failure(job, "permanent", TOO_LARGE_FOR_AI_MESSAGE);
     }
     let bytes: Uint8Array;
     try {
@@ -164,11 +162,22 @@ export function createAiProcessor(deps: ProcessorDeps) {
     return { status: "awaiting_review", draft };
   }
 
+  // wake() cuts the current sleep short, so a reading just created starts
+  // at once instead of after up to idleMs. Called while a step is running, it
+  // makes the loop skip the next sleep, so the call is never lost.
+  let wakeRequested = false;
+  let sleeping: AbortController | null = null;
+  function wake() {
+    wakeRequested = true;
+    sleeping?.abort();
+  }
+
   // Runs until the signal aborts: one reading after another, then sleeps
   // until the next one is due (at most idleMs, so new readings are seen).
   async function run(signal: AbortSignal): Promise<void> {
     deps.log("Processador de IA iniciado.");
     while (!signal.aborted) {
+      wakeRequested = false;
       let result: StepResult;
       try {
         result = await step();
@@ -182,13 +191,16 @@ export function createAiProcessor(deps: ProcessorDeps) {
         const due = nextAiJobDueAt(deps.db);
         if (due !== null) wait = Math.max(0, Math.min(wait, due - deps.now()));
       }
-      await deps.sleep(wait, signal);
+      if (wakeRequested) continue;
+      sleeping = new AbortController();
+      await deps.sleep(wait, AbortSignal.any([signal, sleeping.signal]));
+      sleeping = null;
     }
     releaseAiJobsLock(deps.db, deps.ownerId);
     deps.log("Processador de IA parado.");
   }
 
-  return { step, run };
+  return { step, run, wake };
 }
 
 async function readAll(storage: FileStorage, id: string): Promise<Uint8Array> {

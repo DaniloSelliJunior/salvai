@@ -114,7 +114,7 @@ describe("courses", () => {
     for (const courseId of [c.value.id, c.value.id, null]) {
       await uploadMaterial(
         { db: ctx.db, storage },
-        { userId, termId: t.id, courseId, fileName: "a.pdf", bytes: sampleFiles.pdf, allowDuplicate: true, maxBytes: 1024 },
+        { userId, termId: t.id, courseId, fileName: "a.pdf", bytes: sampleFiles.pdf, allowDuplicate: true, maxBytes: 1024, aiFlow: null, acceptAiPrivacy: false },
       );
     }
     expect(countMaterialsByCourse(ctx.db, t.id)).toEqual(new Map([[c.value.id, 2]]));

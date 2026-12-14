@@ -9,7 +9,10 @@ import { getFileStorage } from "@/storage";
 // Starts the AI processor in the background. register() must finish, so the
 // loop runs without await. Changing the processor needs a restart of
 // npm run dev: register() does not run again on reload (AGENTS.md, step 1).
-const globalForProcessor = globalThis as unknown as { salvaiAiProcessor?: AbortController };
+const globalForProcessor = globalThis as unknown as {
+  salvaiAiProcessor?: AbortController;
+  salvaiAiProcessorWake?: () => void;
+};
 
 export function startAiProcessor() {
   if (globalForProcessor.salvaiAiProcessor) return;
@@ -48,7 +51,12 @@ export function startAiProcessor() {
       random: Math.random,
       log: (message) => console.log(message),
     });
+    // Called by src/services/ai-wake.ts after a reading is created. Kept on
+    // globalThis because the route and this file are compiled into different
+    // bundles that do not share module state.
+    globalForProcessor.salvaiAiProcessorWake = processor.wake;
     await processor.run(controller.signal);
+    globalForProcessor.salvaiAiProcessorWake = undefined;
   })().catch((error) => {
     console.error(`Processador de IA parou (${(error as Error)?.name ?? "erro"}).`);
     globalForProcessor.salvaiAiProcessor = undefined;

@@ -8,7 +8,8 @@ import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
 import type { Db } from "@/db/open";
 import { aiJobs, materials, processorLocks } from "@/db/schema";
 import { MAX_DELAY_MS } from "@/domain/ai-retry";
-import { AI_MAX_FILE_BYTES, createAiProcessor } from "@/services/ai-processor";
+import { AI_MAX_FILE_BYTES } from "@/domain/ai-reading";
+import { createAiProcessor } from "@/services/ai-processor";
 import { MemoryStorage } from "../helpers/memory-storage";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
@@ -243,7 +244,7 @@ describe("AI processor", () => {
       await processor(provider).step();
       expect(provider.requests).toHaveLength(0);
       expect(job(created.id)).toMatchObject({ status: "failed", errorKind: "permanent" });
-      expect(job(created.id).error).toContain("grande demais");
+      expect(job(created.id).error).toMatch(/grande demais/i);
     });
 
     it("fails a reading whose file is missing, without calling the provider", async () => {
@@ -391,6 +392,78 @@ describe("AI processor", () => {
       expect(job(created.id).status).toBe("awaiting_review");
       // The lock is released on stop, so the next start takes it at once.
       expect(db.select().from(processorLocks).all()).toEqual([]);
+    });
+  });
+
+  describe("wake", () => {
+    // A sleep that only ends when its signal aborts: without wake(), the
+    // loop would never take the reading created during it.
+    const sleepUntilAborted = (sleeps: number[]) => (ms: number, signal: AbortSignal) => {
+      sleeps.push(ms);
+      return new Promise<void>((resolve) => {
+        if (signal.aborted) resolve();
+        else signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+    };
+
+    it("cuts the idle sleep short, so a new reading starts at once", async () => {
+      const { term } = setup();
+      const controller = new AbortController();
+      const sleeps: number[] = [];
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider: new UnconfiguredAiProvider(),
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: sleepUntilAborted(sleeps),
+        random: () => 0.5,
+        log: (message) => {
+          logs.push(message);
+          if (message.includes("falhou")) controller.abort();
+        },
+      });
+
+      const running = p.run(controller.signal);
+      await vi.waitFor(() => expect(sleeps).toHaveLength(1));
+      const created = await addJob("syllabus", term.id);
+      p.wake();
+      await running;
+
+      expect(sleeps).toEqual([10_000]);
+      expect(job(created.id)).toMatchObject({ status: "failed", error: "A leitura por IA ainda não está configurada." });
+    });
+
+    it("skips the next sleep when woken during a step, so the call is not lost", async () => {
+      setup();
+      const controller = new AbortController();
+      const sleptAfterStep: number[] = [];
+      let steps = 0;
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider: new UnconfiguredAiProvider(),
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: async () => {
+          sleptAfterStep.push(steps);
+        },
+        // Called once per step, while renewing the lock: the first step is
+        // woken in the middle; the second one stops the loop.
+        random: () => {
+          steps++;
+          if (steps === 1) p.wake();
+          if (steps === 2) controller.abort();
+          return 0.5;
+        },
+        log: (message) => logs.push(message),
+      });
+
+      await p.run(controller.signal);
+      // No sleep between the two steps; the only one comes after the loop
+      // was stopped, and ends at once.
+      expect(steps).toBe(2);
+      expect(sleptAfterStep).toEqual([2]);
     });
   });
 

@@ -1,50 +1,122 @@
-import { ExternalLink, FileImage, FileText } from "lucide-react";
+import Link from "next/link";
+import {
+  CircleCheck,
+  Clock,
+  ExternalLink,
+  FileImage,
+  FileSearch,
+  FileText,
+  LoaderCircle,
+  PencilLine,
+  TriangleAlert,
+} from "lucide-react";
 import { EmptyState } from "@/components/layout/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import type { MaterialReading } from "@/db/ai-jobs";
 import type { Material } from "@/db/materials";
+import { type ReadingStatus, isReadingActive, readingBadge, readingFlowLabel } from "@/domain/ai-reading";
 import { formatBytes, formatInstant } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ReadingAutoRefresh } from "./reading-auto-refresh";
+
+export type MaterialWithReading = Material & { reading: MaterialReading | null };
+
+const statusIcon: Record<ReadingStatus, typeof Clock> = {
+  pending: Clock,
+  running: LoaderCircle,
+  awaiting_review: FileSearch,
+  failed: TriangleAlert,
+  completed: CircleCheck,
+  discarded: Clock,
+};
+
+// Where the manual entry of a failed reading is: the schedule and the
+// assessments are entered per course (AGENTS.md, stage 2, step 4). A file of
+// the term goes to the list of courses.
+export function manualEntryHref(termId: string, material: Pick<Material, "courseId">, flow: MaterialReading["flow"]) {
+  if (!material.courseId) return `/terms/${termId}#disciplinas`;
+  return `/terms/${termId}/courses/${material.courseId}#${flow === "schedule" ? "horario" : "avaliacoes"}`;
+}
 
 // Materials of a course (or of the term), newest first. Each row opens the
-// file in a new tab through GET /api/materials/[id]/file.
+// file in a new tab through GET /api/materials/[id]/file, and shows the state
+// of its latest AI reading, refreshed while it is in the queue or running.
 export function MaterialList({
+  termId,
   materials,
   empty,
   emptyHint = 'Use o botão "Enviar arquivo" no topo da página.',
 }: {
-  materials: Material[];
+  termId: string;
+  materials: MaterialWithReading[];
   empty: string;
   emptyHint?: string;
 }) {
   if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} />;
+  const active = materials.some((m) => m.reading && isReadingActive(m.reading.status));
 
   return (
-    <ul className="overflow-hidden rounded-[20px] border-2 border-b-[5px] border-border">
-      {materials.map((material) => {
-        const isPdf = material.mimeType === "application/pdf";
-        const Icon = isPdf ? FileText : FileImage;
-        return (
-          <li key={material.id} className="border-b-2 border-border last:border-b-0">
-            <a
-              href={`/api/materials/${material.id}/file`}
-              target="_blank"
-              rel="noopener"
-              className="group flex items-center gap-4 px-5 py-4 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-            >
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground group-hover:bg-background">
-                <Icon className="size-5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{material.originalName}</span>
-                <span className="block text-sm text-muted-foreground tabular-nums">
-                  {isPdf ? "PDF" : "Imagem"} · {formatBytes(material.sizeBytes)} · enviado em{" "}
-                  {formatInstant(material.uploadedAt)}
+    <>
+      <ReadingAutoRefresh active={active} />
+      <ul className="overflow-hidden rounded-[20px] border-2 border-b-[5px] border-border">
+        {materials.map((material) => {
+          const isPdf = material.mimeType === "application/pdf";
+          const Icon = isPdf ? FileText : FileImage;
+          const { reading } = material;
+          const badge = reading && readingBadge(reading.status);
+          const StatusIcon = reading && statusIcon[reading.status];
+          return (
+            <li key={material.id} className="border-b-2 border-border last:border-b-0">
+              <a
+                href={`/api/materials/${material.id}/file`}
+                target="_blank"
+                rel="noopener"
+                className="group flex items-center gap-4 px-5 py-4 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground group-hover:bg-background">
+                  <Icon className="size-5" aria-hidden />
                 </span>
-              </span>
-              <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-              <span className="sr-only">(abre em nova aba)</span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{material.originalName}</span>
+                  <span className="block text-sm text-muted-foreground tabular-nums">
+                    {isPdf ? "PDF" : "Imagem"} · {formatBytes(material.sizeBytes)} · enviado em{" "}
+                    {formatInstant(material.uploadedAt)}
+                  </span>
+                </span>
+                {reading && badge && StatusIcon && (
+                  // On a phone only the icon shows; the words stay for screen
+                  // readers (AGENTS.md, section 16).
+                  <Badge variant={badge.tone} className="shrink-0">
+                    <StatusIcon
+                      aria-hidden
+                      className={cn(reading.status === "running" && "motion-safe:animate-spin")}
+                    />
+                    <span className="sr-only">Leitura do {readingFlowLabel[reading.flow]}: </span>
+                    <span className="max-sm:sr-only">{badge.label}</span>
+                  </Badge>
+                )}
+                <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+                <span className="sr-only">(abre em nova aba)</span>
+              </a>
+              {reading?.status === "failed" && (
+                <div className="grid justify-items-start gap-2 px-5 pb-4 sm:flex sm:items-center sm:gap-4 sm:pl-[80px]">
+                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                    Leitura do {readingFlowLabel[reading.flow]}: {reading.error ?? "a leitura falhou."}
+                  </p>
+                  <Link
+                    href={manualEntryHref(termId, material, reading.flow)}
+                    className={cn(buttonVariants({ variant: "outline" }))}
+                  >
+                    <PencilLine />
+                    Cadastrar à mão
+                  </Link>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

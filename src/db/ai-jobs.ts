@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { INTERRUPTED_MESSAGE, type RetryDecision, decideAfterFailure } from "@/domain/ai-retry";
 import type { Db } from "./open";
-import { type AiJobErrorKind, type AiJobFlow, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks } from "./schema";
+import { type AiJobErrorKind, type AiJobFlow, type AiJobStatus, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks } from "./schema";
 import type { Tx } from "./lessons";
 
 // AI readings (ai_jobs) and the lock that lets a single processor take them
@@ -173,4 +173,28 @@ export function nextAiJobDueAt(db: Db): number | null {
     .where(inArray(aiJobs.status, ["pending"]))
     .get();
   return row?.due ?? null;
+}
+
+export type MaterialReading = { status: AiJobStatus; flow: AiJobFlow; error: string | null };
+
+// The latest reading of each material, for the status badge of the list.
+// A material may have older readings (failed or discarded, then asked
+// again); only the newest one tells where it stands.
+export function latestReadings(db: Db, materialIds: string[]): Map<string, MaterialReading> {
+  const latest = new Map<string, MaterialReading>();
+  if (materialIds.length === 0) return latest;
+  const rows = db
+    .select({ materialId: aiJobs.materialId, status: aiJobs.status, flow: aiJobs.flow, error: aiJobs.error })
+    .from(aiJobs)
+    .where(inArray(aiJobs.materialId, materialIds))
+    .orderBy(asc(aiJobs.createdAt), asc(aiJobs.id))
+    .all();
+  for (const { materialId, ...reading } of rows) latest.set(materialId, reading);
+  return latest;
+}
+
+// The materials with their latest reading (or null), in the same order.
+export function withReadings<T extends { id: string }>(db: Db, list: T[]): (T & { reading: MaterialReading | null })[] {
+  const readings = latestReadings(db, list.map((m) => m.id));
+  return list.map((m) => ({ ...m, reading: readings.get(m.id) ?? null }));
 }
