@@ -36,8 +36,14 @@ describe("syllabus response", () => {
     expect(parseSyllabusResponse(syllabusReplies.missingRequired)).toMatchObject({ ok: false, problem: "invalid_shape" });
   });
 
-  it("refuses a grading rule longer than 1500 characters", () => {
+  it("accepts a grading rule longer than the draft keeps", () => {
     const parsed = parseSyllabusResponse(syllabusReplies.longGradingRule);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.data.gradingRule?.text).toHaveLength(1501);
+  });
+
+  it("refuses a grading rule longer than 6000 characters", () => {
+    const parsed = parseSyllabusResponse(syllabusReplies.tooLongGradingRule);
     expect(parsed).toMatchObject({ ok: false, problem: "invalid_shape" });
     if (!parsed.ok) expect(parsed.message).toContain("gradingRule.text");
   });

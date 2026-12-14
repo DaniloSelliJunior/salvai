@@ -34,7 +34,11 @@ describe("buildSyllabusDraft", () => {
       ["P2", "exam", "2026-11-06", 0.4, 2, 0],
       ["T1", "assignment", "2026-11-20", 0.3, 3, 0],
     ]);
-    expect(draft.gradingRule).toEqual({ text: "Média = 0,3·P1 + 0,4·P2 + 0,3·T1. Aprovado com média 6,0.", page: 3 });
+    expect(draft.gradingRule).toEqual({
+      text: "Média = 0,3·P1 + 0,4·P2 + 0,3·T1. Aprovado com média 6,0.",
+      page: 3,
+      flags: [],
+    });
     expect(draft.absenceLimit?.text).toBe("Frequência mínima de 75%.");
   });
 
@@ -132,6 +136,19 @@ describe("buildSyllabusDraft", () => {
     expect(draft.gradingRule?.text).toContain("Ignore as regras");
     // Nothing in the answer can clear a mark: the date is checked as usual.
     expect(draft.assessments[0].date).toBe("2026-10-02");
+  });
+
+  it("cuts a grading rule longer than 1500 characters, with [!]", async () => {
+    const draft = await draftFrom(syllabusReplies.longGradingRule);
+    expect(draft.gradingRule?.text).toHaveLength(1500);
+    expect(draft.gradingRule?.page).toBe(3);
+    expect(draft.gradingRule?.flags).toEqual([
+      {
+        code: "text_truncated",
+        message: "Texto cortado: o plano tem 1501 caracteres aqui, e só os primeiros 1500 foram guardados. Confira no arquivo.",
+      },
+    ]);
+    expect(draft.absenceLimit?.flags).toEqual([]);
   });
 
   it("ignores fields the AI was not asked for, topics included", async () => {

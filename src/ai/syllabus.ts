@@ -13,14 +13,19 @@ import { type ParsedResponse, parseAiResponse, responseJsonSchema } from "./resp
 // now: no screen uses them, and a longer answer raises the chance of a cut
 // JSON losing the whole read. Stage 4 reads the syllabus again for topics.
 
+// The draft keeps up to LITERAL_TEXT_MAX characters of the grading rule and
+// of the absence limit (cut with [!], src/domain/syllabus-draft.ts). The
+// answer may bring up to LITERAL_RESPONSE_MAX: a long rule must not throw the
+// whole read away as out of format.
 export const LITERAL_TEXT_MAX = 1500;
+export const LITERAL_RESPONSE_MAX = 6000;
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().default(null);
 const page = z.number().int().min(1).nullable().default(null);
 
 const literalSchema = z
   .object({
-    text: z.string().trim().min(1).max(LITERAL_TEXT_MAX),
+    text: z.string().trim().min(1).max(LITERAL_RESPONSE_MAX),
     page,
   })
   .nullable()

@@ -1,4 +1,4 @@
-import type { SyllabusResponse } from "@/ai/syllabus";
+import { LITERAL_TEXT_MAX, type SyllabusResponse } from "@/ai/syllabus";
 import { DRAFT_SCHEMA_VERSION, type DraftFlag, brDate, percentText } from "./draft-flag";
 import type { TermPeriod } from "./generate-lessons";
 import { nameKey } from "./name-key";
@@ -29,9 +29,27 @@ export type SyllabusDraft = {
   assessments: SyllabusDraftAssessment[];
   listFlags: DraftFlag[]; // weights that do not add up to 100%
   // Kept for stage 3 as copied text with the page (section 8).
-  gradingRule: SyllabusResponse["gradingRule"];
-  absenceLimit: SyllabusResponse["absenceLimit"];
+  gradingRule: LiteralText | null;
+  absenceLimit: LiteralText | null;
 };
+
+// At most LITERAL_TEXT_MAX characters; a longer text is cut, with [!].
+export type LiteralText = { text: string; page: number | null; flags: DraftFlag[] };
+
+function literal(read: SyllabusResponse["gradingRule"]): LiteralText | null {
+  if (read === null) return null;
+  if (read.text.length <= LITERAL_TEXT_MAX) return { text: read.text, page: read.page, flags: [] };
+  return {
+    text: read.text.slice(0, LITERAL_TEXT_MAX),
+    page: read.page,
+    flags: [
+      {
+        code: "text_truncated",
+        message: `Texto cortado: o plano tem ${read.text.length} caracteres aqui, e só os primeiros ${LITERAL_TEXT_MAX} foram guardados. Confira no arquivo.`,
+      },
+    ],
+  };
+}
 
 export type SyllabusDraftContext = {
   term: TermPeriod;
@@ -128,8 +146,8 @@ export function buildSyllabusDraft(response: SyllabusResponse, context: Syllabus
     courseFlags,
     assessments,
     listFlags,
-    gradingRule: response.gradingRule,
-    absenceLimit: response.absenceLimit,
+    gradingRule: literal(response.gradingRule),
+    absenceLimit: literal(response.absenceLimit),
   };
 }
 

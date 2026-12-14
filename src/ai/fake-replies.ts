@@ -1,4 +1,4 @@
-import { LITERAL_TEXT_MAX } from "./syllabus";
+import { LITERAL_RESPONSE_MAX, LITERAL_TEXT_MAX } from "./syllabus";
 
 // Canned answers for FakeAiProvider, good and bad. They assume the term of
 // FAKE_TERM, with the courses "Cálculo I" and "Algoritmos" already created.
@@ -166,7 +166,11 @@ export const syllabusReplies = {
     }),
   ),
 
+  // Longer than the draft keeps: cut with [!].
   longGradingRule: json(syllabus({ gradingRule: { text: "a".repeat(LITERAL_TEXT_MAX + 1), page: 3 } })),
+
+  // Longer than any grading rule: out of format.
+  tooLongGradingRule: json(syllabus({ gradingRule: { text: "a".repeat(LITERAL_RESPONSE_MAX + 1), page: 3 } })),
 
   extraFields: json({
     ...syllabus({ assessments: [{ ...assessment({ weightText: "100%" }), weight: 0.3, flags: ["ok"] }] }),
