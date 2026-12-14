@@ -49,6 +49,9 @@ export const users = sqliteTable("users", {
   name: text().notNull(),
   // Optional until login exists (stage 10).
   email: text(),
+  // When the user accepted the privacy notice of the free AI tier (AGENTS.md,
+  // section 4). Empty until the first reading; asked once per user.
+  aiPrivacyAcceptedAt: integer({ mode: "timestamp_ms" }),
   createdAt: createdAt(),
 });
 

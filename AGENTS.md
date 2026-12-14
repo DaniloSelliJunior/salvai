@@ -420,7 +420,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 
 | Entidade | Campos principais |
 | --- | --- |
-| Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão) |
+| Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão), quando aceitou o aviso de privacidade da IA |
 | Semestre | usuário, nome, início, fim |
 | Disciplina | semestre, nome, professor (opcional), limite de faltas, faltas, regra de média |
 | Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
@@ -762,6 +762,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Limites do teste:** navegador sem janela não garante o mesmo no navegador de mesa do autor (extensões, leitor de PDF trocado nas configurações), por isso há o roteiro manual; navegador de celular costuma não mostrar PDF dentro da página.
    - **Opções descartadas:** só o botão "Abrir arquivo", sem o quadro (o aluno alternaria entre abas para conferir a origem, princípio 2); e o pdf.js dentro do app (dependência grande, e o PDF passaria a ser lido na origem do app, fora do sandbox). Entre `<iframe>`, `<object>` e `<embed>`, o `<iframe>`: aceita `title` para o leitor de tela e foi o mais previsível.
 9. **Envio com leitura:** no diálogo, "Ler horário" ou "Ler plano"; aviso de privacidade na primeira vez e a linha fixa "o arquivo vai para o Google"; a lista mostra Na fila, Lendo, Falhou ou Para revisar, atualizando sozinha. Arquivo acima de 14 MB não oferece a leitura: "grande demais para leitura automática; cadastre à mão".
+   - **Migração `0005_stage2_ai_privacy`:** coluna `ai_privacy_accepted_at` em `users` (instante em ms, vazia até o primeiro aceite). O aceite fica no usuário, não no navegador: na etapa 10, cada colega aceita o seu.
 10. **Tela de revisão:** itens editáveis, `[!]` (inclusive data fora do semestre, que aparece e não é descartada), página de referência; disciplinas novas propostas pelo horário; horários que conflitam entre si ou com os já cadastrados aparecem marcados e impedem o Confirmar até serem resolvidos; segundo plano da mesma disciplina pergunta se substitui ou cancela; Confirmar grava tudo numa transação; Descartar mantém o arquivo.
    - Cada item com `[!]` tem um botão **"Corrigir"**, que abre o formulário do cadastro manual já preenchido com o que a IA leu (inclusive o texto original da data ou do peso não reconhecido). **Confirmar só libera quando todos os itens com `[!]` forem corrigidos ou descartados.**
    - **Nomes e textos lidos pela IA são mostrados sempre como texto**, nunca como HTML, markdown ou link (nada de `dangerouslySetInnerHTML`, renderizador de markdown ou URL transformada em link). O arquivo pode trazer qualquer texto, e ele chega à tela do jeito que foi escrito.
