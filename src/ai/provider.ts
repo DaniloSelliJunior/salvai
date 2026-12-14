@@ -1,0 +1,74 @@
+// The AI provider behind an interface (AGENTS.md, section 4): Gemini today,
+// another one tomorrow, a fake one in the tests. The provider only sends the
+// file and returns the raw text; parsing the JSON and checking it with Zod is
+// our code's job (src/ai/response.ts), so every provider is checked the same way.
+
+export type AiFile = {
+  bytes: Uint8Array;
+  mimeType: string; // the type detected from the bytes: application/pdf, image/png...
+};
+
+export type AiRequest = {
+  instructions: string; // ours, fixed per flow
+  file: AiFile;
+  responseSchema: Record<string, unknown>; // JSON Schema generated from Zod
+  signal: AbortSignal; // aborted when the time limit runs out
+};
+
+export interface AiProvider {
+  // Resolves with the model's text. Fails only with AiError.
+  generate(request: AiRequest): Promise<string>;
+}
+
+// What the queue (stage 2, step 7) needs to know about a failure:
+// - rate_limit, network, server: count towards the 5 attempts, with growing waits;
+// - permanent: straight to "falhou" (400, 402, 403, invalid key).
+export type AiErrorKind = "rate_limit" | "network" | "server" | "permanent";
+
+export class AiError extends Error {
+  readonly kind: AiErrorKind;
+
+  constructor(kind: AiErrorKind, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "AiError";
+    this.kind = kind;
+  }
+
+  get retryable(): boolean {
+    return this.kind !== "permanent";
+  }
+}
+
+export const DEFAULT_AI_TIMEOUT_MS = 120_000;
+
+// Calls the provider with a time limit. When it runs out, the request is
+// aborted and the call fails as a network error (it counts as an attempt).
+// The race also covers a provider that ignores the signal: the call never
+// waits longer than the limit.
+export async function callAi(
+  provider: AiProvider,
+  request: Omit<AiRequest, "signal">,
+  timeoutMs: number = DEFAULT_AI_TIMEOUT_MS,
+): Promise<string> {
+  const controller = new AbortController();
+  const timedOut = () => new AiError("network", `O provedor de IA não respondeu em ${Math.round(timeoutMs / 1000)} s.`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(timedOut());
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([provider.generate({ ...request, signal: controller.signal }), timeout]);
+  } catch (error) {
+    if (controller.signal.aborted) throw timedOut();
+    if (error instanceof AiError) throw error;
+    // A provider must fail with AiError. Anything else is a bug in our code,
+    // and repeating it would only spend the quota.
+    throw new AiError("permanent", "Erro inesperado ao chamar o provedor de IA.", { cause: error });
+  } finally {
+    clearTimeout(timer);
+  }
+}
