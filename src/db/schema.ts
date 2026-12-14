@@ -328,6 +328,13 @@ export const aiJobStatuses = [
 ] as const;
 export type AiJobStatus = (typeof aiJobStatuses)[number];
 
+// Why the last attempt failed: the AiError kinds (src/ai/provider.ts) plus an
+// answer outside the format. Only the kind and a short message are kept,
+// never the file content or the raw AI answer.
+export const aiJobErrorKinds = ["rate_limit", "network", "server", "permanent", "invalid_response"] as const;
+export type AiJobErrorKind = (typeof aiJobErrorKinds)[number];
+export const AI_JOB_ERROR_MAX = 300;
+
 export const aiJobs = sqliteTable(
   "ai_jobs",
   {
@@ -346,7 +353,9 @@ export const aiJobs = sqliteTable(
     // The full reading, validated by Zod, waiting for review. Stages 3 and 4
     // reuse the parts stage 2 does not save (grading rule, topics, absences).
     draft: text({ mode: "json" }),
-    // Last error, in Portuguese, shown with the manual entry option.
+    // Last error: its kind and a short message in Portuguese, shown with the
+    // manual entry option. Both set or both empty.
+    errorKind: text({ enum: aiJobErrorKinds }),
     error: text(),
     createdAt: createdAt(),
     updatedAt: integer({ mode: "timestamp_ms" })
@@ -364,5 +373,25 @@ export const aiJobs = sqliteTable(
     check("ai_jobs_counters", sql`${t.attempts} >= 0 AND ${t.invalidResponses} >= 0`),
     check("ai_jobs_draft_json", sql`${t.draft} IS NULL OR json_valid(${t.draft})`),
     check("ai_jobs_review_has_draft", sql`${t.status} <> 'awaiting_review' OR ${t.draft} IS NOT NULL`),
+    check("ai_jobs_error_kind_known", sql`${t.errorKind} IS NULL OR ${oneOf(t.errorKind, aiJobErrorKinds)}`),
+    check(
+      "ai_jobs_error_short",
+      sql`(${t.errorKind} IS NULL) = (${t.error} IS NULL) AND (${t.error} IS NULL OR length(${t.error}) <= ${sql.raw(String(AI_JOB_ERROR_MAX))})`,
+    ),
   ],
+);
+
+// Lets a single processor take AI jobs (stage 2, step 7). One row per lock:
+// whoever holds it renews `expiresAt` while running; another processor takes
+// over only after it expires.
+export const processorLocks = sqliteTable(
+  "processor_locks",
+  {
+    name: text().primaryKey(),
+    ownerId: text().notNull(),
+    // Instants in ms, UTC.
+    acquiredAt: integer({ mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer({ mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [check("processor_locks_expires_after_acquired", sql`${t.expiresAt} > ${t.acquiredAt}`)],
 );
