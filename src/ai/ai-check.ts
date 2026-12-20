@@ -128,8 +128,8 @@ function conclusion(schema: CheckResult, control: CheckResult): string {
   return "o pedido é recusado mesmo sem o esquema: há outra causa (modelo, input, store, response_format).";
 }
 
-// Two calls per flow, with and without the schema, and three lines: one per
-// call and the conclusion. Returns true when both calls with the schema (what
+// Two calls per flow, with and without the schema, and four lines: the size
+// of the schema sent, one per call and the conclusion. Returns true when both calls with the schema (what
 // the app sends) are OK.
 export async function runAiCheck(provider: AiProvider, print: (line: string) => void): Promise<boolean> {
   const image = { bytes: samplePng(), mimeType: "image/png" };
@@ -149,7 +149,15 @@ export async function runAiCheck(provider: AiProvider, print: (line: string) => 
 
   let allOk = true;
   for (const { name, call, parse } of flows) {
-    const schema = await checkOne(() => call(provider), parse);
+    let size = 0;
+    const measured: AiProvider = {
+      generate: (request) => {
+        size = JSON.stringify(request.responseSchema).length;
+        return provider.generate(request);
+      },
+    };
+    const schema = await checkOne(() => call(measured), parse);
+    print(`${name}, tamanho do esquema: ${size} caracteres`);
     print(`${name}, com esquema: ${describe(schema)}`);
     const control = await checkOne(() => call(withoutSchema(provider)), parse);
     print(`${name}, sem esquema: ${describe(control)}`);

@@ -26,14 +26,18 @@ describe("npm run ai:check (no network: fake providers)", () => {
     JSON.stringify({ courseName: SECRET_ANSWER, professor: null, assessments: [], gradingRule: null, absenceLimit: null }),
   );
 
-  it("calls each flow with and without the schema: one line per call and the conclusion", async () => {
+  it("calls each flow with and without the schema: the size, one line per call and the conclusion", async () => {
     const provider = new FakeAiProvider([schedule, schedule, syllabus, syllabus]);
     const { ok, output } = await run(provider);
     expect(ok).toBe(true);
+    const size = (index: number) => JSON.stringify(provider.requests[index].responseSchema).length;
+    expect(size(0)).toBeGreaterThan(100);
     expect(output.split("\n")).toEqual([
+      `Ler horário (imagem sintética), tamanho do esquema: ${size(0)} caracteres`,
       "Ler horário (imagem sintética), com esquema: OK (resposta no formato esperado)",
       "Ler horário (imagem sintética), sem esquema: OK (resposta no formato esperado)",
       "Ler horário (imagem sintética), conclusão: o esquema foi aceito e a resposta veio no formato.",
+      `Ler plano (PDF sintético), tamanho do esquema: ${size(2)} caracteres`,
       "Ler plano (PDF sintético), com esquema: OK (resposta no formato esperado)",
       "Ler plano (PDF sintético), sem esquema: OK (resposta no formato esperado)",
       "Ler plano (PDF sintético), conclusão: o esquema foi aceito e a resposta veio no formato.",
