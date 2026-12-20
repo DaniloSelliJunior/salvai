@@ -3,7 +3,7 @@ import { nameKey } from "@/domain/name-key";
 import { type ScheduleDraft, buildScheduleDraft } from "@/domain/schedule-draft";
 import { type SyllabusDraft, buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { MEASURE_CASES, MEASURE_TERM, type MeasureCase, type ScheduleCase, type SyllabusCase } from "./measure-cases";
-import { AiDailyLimitError, AiError, type AiProvider } from "./provider";
+import { AiDailyLimitError, AiError, type AiModelAttempt, type AiProvider, describeAttempt } from "./provider";
 import { dailyLimitMessage } from "@/domain/ai-retry";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
@@ -239,6 +239,7 @@ async function measureCase(
   provider: AiProvider,
   testCase: MeasureCase,
   now: () => number,
+  onAttempt: (attempt: AiModelAttempt) => void,
 ): Promise<CaseResult> {
   const base = { id: testCase.id, title: testCase.title };
   const file = testCase.file();
@@ -247,8 +248,8 @@ async function measureCase(
   try {
     text =
       testCase.flow === "schedule"
-        ? await requestSchedule(provider, { file, courseNames: testCase.courseNames })
-        : await requestSyllabus(provider, { file });
+        ? await requestSchedule(provider, { file, courseNames: testCase.courseNames, onAttempt })
+        : await requestSyllabus(provider, { file, onAttempt });
   } catch (error) {
     const ms = now() - started;
     if (error instanceof AiDailyLimitError) throw new DailyLimitReached(error.retryAfterMs ?? null);
@@ -302,11 +303,19 @@ export async function runMeasure(
   const results: CaseResult[] = [];
   for (const [index, testCase] of cases.entries()) {
     let result: CaseResult;
+    // Which model answered this file (and which were tried before it).
+    const attempts: string[] = [];
+    const onAttempt = (attempt: AiModelAttempt) => attempts.push(describeAttempt(attempt));
     try {
-      result = await measureCase(provider, testCase, now);
+      result = await measureCase(provider, testCase, now, onAttempt);
     } catch (error) {
       if (!(error instanceof DailyLimitReached)) throw error;
       const left = cases.slice(index).map((c) => c.id);
+      if (attempts.length > 0) {
+        print("");
+        print(`${testCase.title} [${testCase.id}]`);
+        for (const attempt of attempts) print(`  ${attempt}`);
+      }
       print("");
       print(`Parado: ${dailyLimitMessage(error.retryAfterMs)}`);
       print(`Não rodaram (nada foi medido neles): ${left.join(", ")}.`);
@@ -315,6 +324,7 @@ export async function runMeasure(
     results.push(result);
     print("");
     print(`${result.title} [${result.id}]`);
+    for (const attempt of attempts) print(`  ${attempt}`);
     print(`  tempo: ${seconds(result.ms)}`);
     if (result.failure) {
       print(`  FALHOU: ${result.failure}`);

@@ -503,6 +503,23 @@ describe("AI processor", () => {
     });
   });
 
+  it("logs which model answered each reading (and which were tried), and nothing more", async () => {
+    const { term } = setup();
+    const added = await addJob("syllabus", term.id);
+    const provider = fake({
+      ...textReply(syllabusReplies.good),
+      attempts: [
+        { model: "gemini-3.8-flash", outcome: "daily_limit", httpStatus: 429 },
+        { model: "gemini-helium", outcome: "answered" },
+      ],
+    });
+    await processor(provider).step();
+    expect(logs).toContain(`Processador de IA: leitura ${added.id} (syllabus): modelo gemini-3.8-flash bateu o limite diário.`);
+    expect(logs).toContain(`Processador de IA: leitura ${added.id} (syllabus): modelo gemini-helium respondeu.`);
+    // The model's name goes to the log only, never to the database.
+    expect(JSON.stringify(job(added.id))).not.toContain("gemini");
+  });
+
   it("never logs or saves the file content or the raw AI answer", async () => {
     const { term } = setup();
     const broken = await addJob("schedule", term.id);

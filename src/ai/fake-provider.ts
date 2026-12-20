@@ -1,10 +1,12 @@
-import { AiDailyLimitError, AiError, type AiErrorKind, type AiProvider, type AiRequest } from "./provider";
+import { AiDailyLimitError, AiError, type AiErrorKind, type AiModelAttempt, type AiProvider, type AiRequest } from "./provider";
 
 // A provider with scripted answers, for tests (they never call the real API,
 // AGENTS.md section 11). Each call consumes the next reply; the requests are
 // kept so a test can check what was sent.
 
-export type FakeReply =
+// `attempts`: the models the reply says it tried (request.onAttempt), as a
+// provider with a list of models would (stage 2, step 15).
+export type FakeReply = (
   | { type: "text"; text: string }
   | { type: "error"; kind: AiErrorKind; message?: string }
   // The quota of the day is over (AiDailyLimitError), with the wait asked, if any.
@@ -12,7 +14,8 @@ export type FakeReply =
   // Never answers. By default it gives up when the signal aborts, like a real
   // HTTP client; with ignoreAbort it hangs for good, and only the race in
   // callAi() gets the caller out.
-  | { type: "hang"; ignoreAbort?: boolean };
+  | { type: "hang"; ignoreAbort?: boolean }
+) & { attempts?: AiModelAttempt[] };
 
 export class FakeAiProvider implements AiProvider {
   readonly requests: AiRequest[] = [];
@@ -26,6 +29,7 @@ export class FakeAiProvider implements AiProvider {
     this.requests.push(request);
     const reply = this.replies.shift();
     if (!reply) throw new Error("FakeAiProvider: nenhuma resposta programada para esta chamada.");
+    for (const attempt of reply.attempts ?? []) request.onAttempt?.(attempt);
     switch (reply.type) {
       case "text":
         return reply.text;

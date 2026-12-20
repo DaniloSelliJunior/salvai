@@ -4,9 +4,11 @@ import {
   AiError,
   type AiFile,
   AiKeyRejectedError,
+  type AiModelAttempt,
   AiNotConfiguredError,
   type AiProvider,
   DEFAULT_AI_TIMEOUT_MS,
+  describeAttempt,
 } from "@/ai/provider";
 import { parseScheduleResponse, requestSchedule } from "@/ai/schedule";
 import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
@@ -137,12 +139,15 @@ export function createAiProcessor(deps: ProcessorDeps) {
       .all();
     const period = { startDate: term.startDate, endDate: term.endDate };
 
+    // Which model answered (or was skipped): only its name and HTTP status.
+    const onAttempt = (attempt: AiModelAttempt) =>
+      deps.log(`Processador de IA: leitura ${job.id} (${job.flow}): ${describeAttempt(attempt)}.`);
     let text: string;
     try {
       text =
         job.flow === "schedule"
-          ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs })
-          : await requestSyllabus(deps.provider, { file, timeoutMs });
+          ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs, onAttempt })
+          : await requestSyllabus(deps.provider, { file, timeoutMs, onAttempt });
     } catch (error) {
       if (error instanceof AiNotConfiguredError) return failure(job, "permanent", NOT_CONFIGURED_MESSAGE);
       if (error instanceof AiKeyRejectedError) return failure(job, "permanent", KEY_REJECTED_MESSAGE);

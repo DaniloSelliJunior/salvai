@@ -1,4 +1,4 @@
-import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider } from "./provider";
+import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiModelAttempt, type AiProvider, describeAttempt } from "./provider";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 import { grayPng, textPdf } from "./synthetic-files";
@@ -33,7 +33,15 @@ export type CheckResult =
   | { ok: true }
   | { ok: false; kind: string; httpStatus?: number; keyRejected: boolean; detail?: string };
 
-async function checkOne(call: () => Promise<string>, parse: (text: string) => { ok: boolean; problem?: string }) {
+type OnAttempt = (attempt: AiModelAttempt) => void;
+
+async function checkOne(call: (onAttempt: OnAttempt) => Promise<string>, parse: (text: string) => { ok: boolean; problem?: string }) {
+  const attempts: string[] = [];
+  const result = await checkCall(() => call((attempt) => attempts.push(describeAttempt(attempt))), parse);
+  return { result, attempts };
+}
+
+async function checkCall(call: () => Promise<string>, parse: (text: string) => { ok: boolean; problem?: string }) {
   try {
     const parsed = parse(await call());
     // Only the kind of problem (invalid_json, invalid_shape), never the text.
@@ -72,6 +80,9 @@ const withoutSchema = (provider: AiProvider): AiProvider => ({
     }),
 });
 
+// Which model answered each call, and which were tried before it.
+const models = (attempts: string[]) => (attempts.length > 0 ? ` [${attempts.join("; ")}]` : "");
+
 const TRANSIENT = ["rate_limit", "limite diário", "network", "server"];
 const OUT_OF_FORMAT = ["invalid_json", "invalid_shape"];
 // The provider answered, even if the answer did not pass our Zod check.
@@ -97,12 +108,13 @@ export async function runAiCheck(provider: AiProvider, print: (line: string) => 
   const flows = [
     {
       name: "Ler horário (imagem sintética)",
-      call: (p: AiProvider) => requestSchedule(p, { file: image, courseNames: ["Disciplina Exemplo"] }),
+      call: (p: AiProvider, onAttempt: OnAttempt) =>
+        requestSchedule(p, { file: image, courseNames: ["Disciplina Exemplo"], onAttempt }),
       parse: parseScheduleResponse,
     },
     {
       name: "Ler plano (PDF sintético)",
-      call: (p: AiProvider) => requestSyllabus(p, { file: pdf }),
+      call: (p: AiProvider, onAttempt: OnAttempt) => requestSyllabus(p, { file: pdf, onAttempt }),
       parse: parseSyllabusResponse,
     },
   ];
@@ -116,11 +128,14 @@ export async function runAiCheck(provider: AiProvider, print: (line: string) => 
         return provider.generate(request);
       },
     };
-    const schema = await checkOne(() => call(measured), parse);
+    const { result: schema, attempts: schemaAttempts } = await checkOne((onAttempt) => call(measured, onAttempt), parse);
     print(`${name}, tamanho do esquema: ${size} caracteres`);
-    print(`${name}, com esquema: ${describe(schema)}`);
-    const control = await checkOne(() => call(withoutSchema(provider)), parse);
-    print(`${name}, sem esquema: ${describe(control)}`);
+    print(`${name}, com esquema: ${describe(schema)}${models(schemaAttempts)}`);
+    const { result: control, attempts: controlAttempts } = await checkOne(
+      (onAttempt) => call(withoutSchema(provider), onAttempt),
+      parse,
+    );
+    print(`${name}, sem esquema: ${describe(control)}${models(controlAttempts)}`);
     print(`${name}, conclusão: ${conclusion(schema, control)}`);
     allOk &&= schema.ok;
   }

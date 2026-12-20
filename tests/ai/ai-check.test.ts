@@ -49,6 +49,22 @@ describe("npm run ai:check (no network: fake providers)", () => {
     expect(control.file).toEqual(withSchema.file);
   });
 
+  it("says which model answered each call, after the result", async () => {
+    const answered = (model: string) => [{ model, outcome: "answered" as const }];
+    const provider = new FakeAiProvider([
+      { ...schedule, attempts: [{ model: "gemini-3.8-flash", outcome: "overloaded", httpStatus: 503 }, ...answered("gemini-helium")] },
+      { ...schedule, attempts: answered("gemini-3.8-flash") },
+      { ...syllabus, attempts: answered("gemini-3.8-flash") },
+      { type: "error", kind: "permanent", attempts: [{ model: "gemini-3.8-flash", outcome: "failed", httpStatus: 400 }] },
+    ]);
+    const { output } = await run(provider);
+    expect(output).toContain(
+      "Ler horário (imagem sintética), com esquema: OK (resposta no formato esperado) [modelo gemini-3.8-flash sobrecarregado (HTTP 503); modelo gemini-helium respondeu]",
+    );
+    expect(output).toContain("Ler horário (imagem sintética), sem esquema: OK (resposta no formato esperado) [modelo gemini-3.8-flash respondeu]");
+    expect(output).toContain("Ler plano (PDF sintético), sem esquema: falhou: permanent [modelo gemini-3.8-flash falhou (HTTP 400)]");
+  });
+
   it("prints only the kind of a bad answer, never its text", async () => {
     const bad = [textReply(SECRET_ANSWER), textReply(`{"x":"${SECRET_ANSWER}"}`)];
     const { ok, output } = await run(new FakeAiProvider([...bad, ...bad]));

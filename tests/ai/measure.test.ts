@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeAiProvider, textReply } from "@/ai/fake-provider";
+import { type FakeReply, FakeAiProvider, textReply } from "@/ai/fake-provider";
 import { runMeasure } from "@/ai/measure";
 import { MEASURE_CASES } from "@/ai/measure-cases";
 
@@ -53,7 +53,7 @@ const PERFECT = {
   ),
 };
 
-async function run(replies: ReturnType<typeof textReply>[], options: { only?: string } = {}) {
+async function run(replies: FakeReply[], options: { only?: string } = {}) {
   const provider = new FakeAiProvider(replies);
   const lines: string[] = [];
   let clock = 0;
@@ -177,6 +177,46 @@ describe("npm run ai:measure (fake providers only)", () => {
     expect(output).toContain("Não rodaram (nada foi medido neles): sem-datas, carga-horaria, horario-semanal.");
     expect(output).not.toContain("FALHOU");
     expect(output).not.toContain("arquivos que falharam");
+  });
+
+  it("says which model answered each file, and which were tried before it", async () => {
+    const { output } = await run(
+      [
+        {
+          ...PERFECT["sem-datas"],
+          attempts: [
+            { model: "gemini-3.8-flash", outcome: "overloaded", httpStatus: 503 },
+            { model: "gemini-helium", outcome: "answered" },
+          ],
+        },
+      ],
+      { only: "sem-datas" },
+    );
+    const lines = output.split("\n");
+    const title = lines.findIndex((line) => line.includes("[sem-datas]"));
+    expect(lines.slice(title + 1, title + 4)).toEqual([
+      "  modelo gemini-3.8-flash sobrecarregado (HTTP 503)",
+      "  modelo gemini-helium respondeu",
+      "  tempo: 1,5 s",
+    ]);
+  });
+
+  it("also lists the models tried before stopping at the daily limit", async () => {
+    const provider = new FakeAiProvider([
+      {
+        type: "daily_limit",
+        retryAfterMs: 3_600_000,
+        attempts: [
+          { model: "gemini-3.8-flash", outcome: "skipped_daily_limit" },
+          { model: "gemini-helium", outcome: "daily_limit", httpStatus: 429 },
+        ],
+      },
+    ]);
+    const lines: string[] = [];
+    await runMeasure(provider, (line) => lines.push(line), { only: "sem-datas" });
+    const output = lines.join("\n");
+    expect(output).toContain("  modelo gemini-3.8-flash pulado (limite diário)\n  modelo gemini-helium bateu o limite diário");
+    expect(output).toContain("Parado: O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 1 h).");
   });
 
   it("runs only the case asked for, and lists the cases for an unknown name", async () => {
