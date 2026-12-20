@@ -85,6 +85,13 @@ Sem chave ou sem internet, dá para experimentar a tela de revisão com um prove
    - **Confirmar**: o app abre o Calendário com as aulas.
 5. Para tirar o provedor de demonstração, apague o valor de `AI_PROVIDER` e reinicie. Leituras que falharam podem ser tiradas da lista com **Dispensar**.
 
+## Testar a troca de horário no meio do semestre
+
+1. Numa disciplina com um horário cadastrado, clique nas setas ("Trocar a partir de…") da linha dele.
+2. Escolha uma data no meio do semestre e mude o dia ou as horas. A caixa "O que vai acontecer" mostra quantas aulas ficam e quantas são novas.
+3. **Trocar horário**: a lista passa a ter dois horários, o antigo até a véspera e o novo a partir da data. No Calendário, as semanas antes da data continuam iguais.
+4. Com a data no primeiro dia do horário, ou sem mudar nada, o botão fica travado e a caixa diz o motivo.
+
 ## Documentação
 
 A especificação completa (histórias de usuário, telas, modelo de dados, diagramas UML e etapas) está em [AGENTS.md](AGENTS.md).
