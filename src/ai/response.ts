@@ -26,12 +26,35 @@ export function parseAiResponse<T>(schema: z.ZodType<T>, text: string): ParsedRe
   return { ok: true, data: result.data };
 }
 
+type JsonSchemaNode = Record<string, unknown>;
+
+// Zod writes "X or null" as anyOf: [X, {type: "null"}]. Gemini documents only
+// the type array for it: {"type": ["string", "null"]} (structured output page,
+// read on 2026-12-20; `nullable` is not mentioned there), so X takes the place
+// of the anyOf with "null" among its types. An enum must list null too, or
+// JSON Schema would refuse it.
+function nullAsTypeArray(node: JsonSchemaNode) {
+  const options = node.anyOf;
+  if (!Array.isArray(options) || options.length !== 2) return;
+  const value = (options as JsonSchemaNode[]).find((option) => option.type !== "null");
+  const hasNull = (options as JsonSchemaNode[]).some((option) => option.type === "null");
+  if (!hasNull || typeof value?.type !== "string") return;
+  delete node.anyOf;
+  Object.assign(node, value, { type: [value.type, "null"] });
+  if (Array.isArray(value.enum)) node.enum = [...value.enum, null];
+}
+
 // The JSON Schema sent to the provider. "output" so that fields with a
 // default (null) still show up as required: the model is asked to always
 // write them, while our parse forgives a missing one. Restrictions such as
-// maxLength may be ignored by the API, which is why Zod checks again.
+// maxLength may be ignored by the API, which is why Zod checks again (always
+// with the original Zod schema, which this function does not change).
 export function responseJsonSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { io: "output", target: "draft-07" }) as Record<string, unknown>;
+  const json = z.toJSONSchema(schema, {
+    io: "output",
+    target: "draft-07",
+    override: ({ jsonSchema }) => nullAsTypeArray(jsonSchema as JsonSchemaNode),
+  }) as Record<string, unknown>;
   delete json.$schema;
   return json;
 }
