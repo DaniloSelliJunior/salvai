@@ -27,11 +27,15 @@ export type AiErrorKind = "rate_limit" | "network" | "server" | "permanent";
 
 export class AiError extends Error {
   readonly kind: AiErrorKind;
+  // The HTTP status of the provider's answer, when there was one (only for
+  // diagnostics such as `npm run ai:check`; never the provider's text).
+  readonly httpStatus?: number;
 
-  constructor(kind: AiErrorKind, message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  constructor(kind: AiErrorKind, message: string, options?: { cause?: unknown; httpStatus?: number }) {
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "AiError";
     this.kind = kind;
+    this.httpStatus = options?.httpStatus;
   }
 
   get retryable(): boolean {
@@ -52,8 +56,8 @@ export class AiNotConfiguredError extends AiError {
 // permission). Permanent, with its own fixed message on screen ("A chave da
 // IA não foi aceita pelo Google."), never the provider's own text.
 export class AiKeyRejectedError extends AiError {
-  constructor() {
-    super("permanent", "A chave da IA não foi aceita.");
+  constructor(httpStatus?: number) {
+    super("permanent", "A chave da IA não foi aceita.", { httpStatus });
     this.name = "AiKeyRejectedError";
   }
 }

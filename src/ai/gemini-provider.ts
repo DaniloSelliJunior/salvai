@@ -56,12 +56,12 @@ function toAiError(error: unknown): AiError {
       return new AiError("network", "Sem resposta do provedor de IA.");
     return new AiError("permanent", "Erro inesperado ao chamar o provedor de IA.");
   }
-  if (status === 401 || status === 403) return new AiKeyRejectedError();
-  if (status === 429) return new AiError("rate_limit", "Limite de uso do provedor de IA.");
-  if (status === 408) return new AiError("network", "O provedor de IA não respondeu a tempo.");
-  if (status >= 500) return new AiError("server", "Erro no servidor do provedor de IA.");
+  if (status === 401 || status === 403) return new AiKeyRejectedError(status);
+  if (status === 429) return new AiError("rate_limit", "Limite de uso do provedor de IA.", { httpStatus: status });
+  if (status === 408) return new AiError("network", "O provedor de IA não respondeu a tempo.", { httpStatus: status });
+  if (status >= 500) return new AiError("server", "Erro no servidor do provedor de IA.", { httpStatus: status });
   // 400 (pedido ou schema inválido), 402, 404 (modelo inexistente), 409...
-  return new AiError("permanent", `O provedor de IA recusou o pedido (${status}).`);
+  return new AiError("permanent", `O provedor de IA recusou o pedido (${status}).`, { httpStatus: status });
 }
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
