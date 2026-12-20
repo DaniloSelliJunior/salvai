@@ -10,6 +10,7 @@ import { CourseBadge } from "@/components/courses/course-badge";
 import { RenameDialog } from "@/components/forms/rename-dialog";
 import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
+import { ConfirmedNotice } from "@/components/readings/confirmed-notice";
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { getDb } from "@/db";
 import { listCourseAssessments, listCourseSlots } from "@/db/calendar";
@@ -18,7 +19,7 @@ import { findUserTerm } from "@/db/materials";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 
-export default async function CoursePage({ params }: PageProps<"/terms/[termId]/courses/[courseId]">) {
+export default async function CoursePage({ params, searchParams }: PageProps<"/terms/[termId]/courses/[courseId]">) {
   const { termId, courseId } = await params;
   const user = await getCurrentUser();
   const db = await getDb();
@@ -55,6 +56,7 @@ export default async function CoursePage({ params }: PageProps<"/terms/[termId]/
         }
       />
       <PageBody>
+        <ConfirmedNotice query={await searchParams} />
         {/* Sections stacked, no tabs yet (AGENTS.md, section 16): the tabs of
             section 7.4 come back with the grades screen (stage 3). */}
         <section id="horario" className="grid scroll-mt-6 gap-4">

@@ -6,6 +6,7 @@ import {
   correctAssessment,
   correctSlot,
   initialCourseLinks,
+  readingDraft,
   reviewSchedule,
   reviewSyllabus,
   scheduleConfirmation,
@@ -229,5 +230,19 @@ describe("reviewSchedule", () => {
         { courseId: CALC, newCourse: null, weekday: 2, startTime: "08:00", endTime: "10:00", location: "Lab 3" },
       ],
     });
+  });
+});
+
+describe("readingDraft", () => {
+  it("opens a draft of this version and of the same flow, and nothing else", () => {
+    const draft = buildSyllabusDraft(
+      { courseName: null, professor: null, assessments: [], gradingRule: null, absenceLimit: null },
+      { term, courses, materialCourseId: null },
+    );
+    expect(readingDraft("syllabus", draft)).toBe(draft);
+    expect(readingDraft("schedule", draft)).toBeNull();
+    expect(readingDraft("syllabus", { ...draft, schemaVersion: 99 })).toBeNull();
+    expect(readingDraft("syllabus", null)).toBeNull();
+    expect(readingDraft("syllabus", "texto")).toBeNull();
   });
 });

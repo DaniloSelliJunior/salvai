@@ -23,10 +23,10 @@ describe("latestReadings", () => {
       .set({ status: "failed", errorKind: "permanent", error: "A leitura por IA ainda não está configurada.", createdAt: new Date(1000) })
       .where(eq(aiJobs.id, old.id))
       .run();
-    createAiJob(ctx.db, read.id, "syllabus");
+    const latest = createAiJob(ctx.db, read.id, "syllabus");
 
     const readings = latestReadings(ctx.db, [read.id, plain.id]);
-    expect(readings.get(read.id)).toEqual({ status: "pending", flow: "syllabus", error: null });
+    expect(readings.get(read.id)).toEqual({ jobId: latest.id, status: "pending", flow: "syllabus", error: null });
     expect(readings.has(plain.id)).toBe(false);
 
     expect(withReadings(ctx.db, [plain, read]).map((m) => m.reading?.status ?? null)).toEqual([null, "pending"]);

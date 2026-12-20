@@ -17,9 +17,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function material(reading: MaterialReading | null, courseId: string | null = null): MaterialWithReading {
+function material(reading: Omit<MaterialReading, "jobId"> | null, courseId: string | null = null): MaterialWithReading {
+  const id = crypto.randomUUID();
   return {
-    id: crypto.randomUUID(),
+    id,
     termId: "t1",
     courseId,
     originalName: "horario.png",
@@ -27,7 +28,7 @@ function material(reading: MaterialReading | null, courseId: string | null = nul
     sizeBytes: 2048,
     sha256: "x",
     uploadedAt: new Date(Date.UTC(2027, 1, 3, 15)),
-    reading,
+    reading: reading && { jobId: `job-${id}`, ...reading },
   };
 }
 
@@ -60,6 +61,15 @@ describe("MaterialList", () => {
     // A file of the term goes to the list of courses; a course file, to the
     // assessments of its course.
     expect(links).toEqual(["/terms/t1#disciplinas", "/terms/t1/courses/c1#avaliacoes"]);
+  });
+
+  it("links a reading awaiting review to its review screen", () => {
+    const awaiting = material({ status: "awaiting_review", flow: "syllabus", error: null }, "c1");
+    list(awaiting);
+    expect(screen.getByText("A IA leu o plano de ensino. Confira antes de salvar.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("href")).toBe(
+      `/terms/t1/readings/job-${awaiting.id}`,
+    );
   });
 
   it("refreshes the page while a reading is in the queue or running", () => {

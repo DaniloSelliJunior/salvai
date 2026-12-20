@@ -39,6 +39,9 @@ export function manualEntryHref(termId: string, material: Pick<Material, "course
   return `/terms/${termId}/courses/${material.courseId}#${flow === "schedule" ? "horario" : "avaliacoes"}`;
 }
 
+// The review screen of a reading (stage 2, step 10).
+export const reviewHref = (termId: string, jobId: string) => `/terms/${termId}/readings/${jobId}`;
+
 // Materials of a course (or of the term), newest first. Each row opens the
 // file in a new tab through GET /api/materials/[id]/file, and shows the state
 // of its latest AI reading, refreshed while it is in the queue or running.
@@ -99,6 +102,17 @@ export function MaterialList({
                 <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
                 <span className="sr-only">(abre em nova aba)</span>
               </a>
+              {reading?.status === "awaiting_review" && (
+                <div className="grid justify-items-start gap-2 px-5 pb-4 sm:flex sm:items-center sm:gap-4 sm:pl-[80px]">
+                  <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                    A IA leu o {readingFlowLabel[reading.flow]}. Confira antes de salvar.
+                  </p>
+                  <Link href={reviewHref(termId, reading.jobId)} className={cn(buttonVariants({ variant: "outline" }))}>
+                    <FileSearch />
+                    Revisar
+                  </Link>
+                </div>
+              )}
               {reading?.status === "failed" && (
                 <div className="grid justify-items-start gap-2 px-5 pb-4 sm:flex sm:items-center sm:gap-4 sm:pl-[80px]">
                   <p className="min-w-0 flex-1 text-sm text-muted-foreground">

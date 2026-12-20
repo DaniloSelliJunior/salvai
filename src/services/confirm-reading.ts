@@ -5,10 +5,9 @@ import { insertAssessmentIn, insertSlotIn } from "../db/calendar";
 import { syncTermLessonsIn } from "../db/lessons";
 import type { Db } from "../db/open";
 import { assessments, courses, scheduleSlots } from "../db/schema";
-import { DRAFT_SCHEMA_VERSION } from "../domain/draft-flag";
 import { nameFields, nameKey } from "../domain/name-key";
-import { CREATE_COURSE, slotCourseKey } from "../domain/reading-review";
-import { type ScheduleDraft, conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
+import { CREATE_COURSE, readingDraft, slotCourseKey } from "../domain/reading-review";
+import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
 import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema } from "../domain/schemas";
 
 // Confirms the review of an AI reading (AGENTS.md, stage 2, step 10). The
@@ -167,8 +166,8 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
 
   // The proposed new courses (names, professors) come from the draft saved
   // by the processor, never from the browser.
-  const draft = job.draft as ScheduleDraft | null;
-  if (!draft || draft.schemaVersion !== DRAFT_SCHEMA_VERSION || draft.flow !== "schedule")
+  const draft = readingDraft("schedule", job.draft);
+  if (!draft)
     throw new Refused(invalid({}, "Esta leitura não pode mais ser revisada. Descarte e leia de novo."));
   const proposed = new Map(draft.newCourses.map((course) => [course.nameKey, course]));
 

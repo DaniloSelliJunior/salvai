@@ -1,5 +1,5 @@
 import { isRealDate } from "./calendar-date";
-import { type DraftFlag, type DraftFlagCode, percentText } from "./draft-flag";
+import { DRAFT_SCHEMA_VERSION, type DraftFlag, type DraftFlagCode, percentText } from "./draft-flag";
 import type { TermPeriod } from "./generate-lessons";
 import { nameKey } from "./name-key";
 import {
@@ -19,6 +19,19 @@ import { parseWeightText } from "./transcribed-values";
 // recomputed after every change (with the same functions as the draft, step
 // 6), what blocks "Confirmar" and what is sent to the server. The server
 // checks everything again (src/services/confirm-reading.ts).
+
+// The draft saved by the processor, if it is of this version of the code and
+// of the flow of the reading; otherwise null (the screen says it cannot be
+// reviewed, and the student discards and reads again).
+export function readingDraft(flow: "syllabus", draft: unknown): SyllabusDraft | null;
+export function readingDraft(flow: "schedule", draft: unknown): ScheduleDraft | null;
+export function readingDraft(flow: "syllabus" | "schedule", draft: unknown): SyllabusDraft | ScheduleDraft | null;
+export function readingDraft(flow: "syllabus" | "schedule", draft: unknown): SyllabusDraft | ScheduleDraft | null {
+  if (typeof draft !== "object" || draft === null) return null;
+  const { schemaVersion, flow: draftFlow } = draft as { schemaVersion?: unknown; flow?: unknown };
+  if (schemaVersion !== DRAFT_SCHEMA_VERSION || draftFlow !== flow) return null;
+  return draft as SyllabusDraft | ScheduleDraft;
+}
 
 // A [!] the student may accept as it is ("Está certo assim"): a missing or
 // unreadable optional value, saved empty. Every other mark blocks until the

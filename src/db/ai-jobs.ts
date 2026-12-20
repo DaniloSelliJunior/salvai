@@ -175,7 +175,7 @@ export function nextAiJobDueAt(db: Db): number | null {
   return row?.due ?? null;
 }
 
-export type MaterialReading = { status: AiJobStatus; flow: AiJobFlow; error: string | null };
+export type MaterialReading = { jobId: string; status: AiJobStatus; flow: AiJobFlow; error: string | null };
 
 // The latest reading of each material, for the status badge of the list.
 // A material may have older readings (failed or discarded, then asked
@@ -184,7 +184,7 @@ export function latestReadings(db: Db, materialIds: string[]): Map<string, Mater
   const latest = new Map<string, MaterialReading>();
   if (materialIds.length === 0) return latest;
   const rows = db
-    .select({ materialId: aiJobs.materialId, status: aiJobs.status, flow: aiJobs.flow, error: aiJobs.error })
+    .select({ materialId: aiJobs.materialId, jobId: aiJobs.id, status: aiJobs.status, flow: aiJobs.flow, error: aiJobs.error })
     .from(aiJobs)
     .where(inArray(aiJobs.materialId, materialIds))
     .orderBy(asc(aiJobs.createdAt), asc(aiJobs.id))

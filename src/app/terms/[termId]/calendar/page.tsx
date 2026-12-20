@@ -7,6 +7,7 @@ import { type CourseInfo, WeekCard } from "@/components/calendar/week-list";
 import { WeekTable } from "@/components/calendar/week-table";
 import { EmptyState } from "@/components/layout/empty-state";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { ConfirmedNotice } from "@/components/readings/confirmed-notice";
 import { getDb } from "@/db";
 import { listTermAgenda, listTermHolidays, listTermSlots } from "@/db/calendar";
 import { findUserTerm } from "@/db/materials";
@@ -30,7 +31,8 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
   // Today from the computer clock, as a plain date (no Date with a time zone).
   const today = localIsoDate();
   const period = { startDate: term.startDate, endDate: term.endDate };
-  const { view, date } = readCalendarQuery(await searchParams, period, today);
+  const query = await searchParams;
+  const { view, date } = readCalendarQuery(query, period, today);
 
   const entries = listTermAgenda(db, term.id);
   const slots = listTermSlots(db, term.id);
@@ -66,6 +68,7 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
     <>
       <PageHeader title="Calendário" description={`Semestre ${term.name} · ${formatPeriod(term.startDate, term.endDate)}`} />
       <PageBody>
+        <ConfirmedNotice query={query} />
         <HolidayBox termId={term.id} holidays={holidays} national={national} term={period} />
 
         <section aria-label="Calendário do semestre" className="grid gap-4">
