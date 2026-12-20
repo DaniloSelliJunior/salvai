@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeReply, FakeAiProvider, textReply } from "@/ai/fake-provider";
 import { scheduleReplies, syllabusReplies } from "@/ai/fake-replies";
-import type { AiProvider } from "@/ai/provider";
+import { AiKeyRejectedError, type AiProvider } from "@/ai/provider";
 import { AI_JOBS_LOCK, acquireAiJobsLock, createAiJob } from "@/db/ai-jobs";
 import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
 import type { Db } from "@/db/open";
@@ -212,6 +212,19 @@ describe("AI processor", () => {
         attempts: 0,
         errorKind: "permanent",
         error: "A leitura por IA ainda não está configurada.",
+      });
+    });
+
+    it("says the key was not accepted, with its own fixed message", async () => {
+      const { term } = setup();
+      const created = await addJob("syllabus", term.id);
+      const rejecting: AiProvider = { generate: () => Promise.reject(new AiKeyRejectedError()) };
+      await processor(rejecting).step();
+      expect(job(created.id)).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        errorKind: "permanent",
+        error: "A chave da IA não foi aceita pelo Google.",
       });
     });
 

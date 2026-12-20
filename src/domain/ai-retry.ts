@@ -61,6 +61,9 @@ export const INTERRUPTED_MESSAGE = "A leitura foi interrompida no meio (o app re
 // The reading needs a provider that is not configured yet (stage 2, step 11).
 export const NOT_CONFIGURED_MESSAGE = "A leitura por IA ainda não está configurada.";
 
+// The provider refused the API key (step 11). Fixed: never the provider's text.
+export const KEY_REJECTED_MESSAGE = "A chave da IA não foi aceita pelo Google.";
+
 // The short message saved in ai_jobs.error and shown next to "cadastrar à
 // mão". Fixed per kind: it never carries the file content, the raw answer or
 // whatever text the provider put in its error.

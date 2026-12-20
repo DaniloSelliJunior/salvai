@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { AiError, type AiFile, AiNotConfiguredError, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
+import { AiError, type AiFile, AiKeyRejectedError, AiNotConfiguredError, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
 import { parseScheduleResponse, requestSchedule } from "@/ai/schedule";
 import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/db/ai-jobs";
 import type { Db } from "@/db/open";
 import { courses, scheduleSlots, terms } from "@/db/schema";
-import { type AiFailureKind, NOT_CONFIGURED_MESSAGE, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
+import { type AiFailureKind, KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
 import { AI_MAX_FILE_BYTES, TOO_LARGE_FOR_AI_MESSAGE } from "@/domain/ai-reading";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
@@ -130,6 +130,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
           : await requestSyllabus(deps.provider, { file, timeoutMs });
     } catch (error) {
       if (error instanceof AiNotConfiguredError) return failure(job, "permanent", NOT_CONFIGURED_MESSAGE);
+      if (error instanceof AiKeyRejectedError) return failure(job, "permanent", KEY_REJECTED_MESSAGE);
       if (error instanceof AiError) return failure(job, error.kind);
       throw error;
     }

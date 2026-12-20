@@ -48,6 +48,16 @@ export class AiNotConfiguredError extends AiError {
   }
 }
 
+// The provider refused our key (401, 403: invalid, expired, revoked, no
+// permission). Permanent, with its own fixed message on screen ("A chave da
+// IA não foi aceita pelo Google."), never the provider's own text.
+export class AiKeyRejectedError extends AiError {
+  constructor() {
+    super("permanent", "A chave da IA não foi aceita.");
+    this.name = "AiKeyRejectedError";
+  }
+}
+
 export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 
 // Calls the provider with a time limit. When it runs out, the request is
