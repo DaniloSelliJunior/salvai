@@ -22,14 +22,28 @@ export type ToniPose =
   | "suando"
   | "tonto";
 
-const LANDSCAPE: ReadonlySet<ToniPose> = new Set(["tonto"]);
+// Width x height of each file, in px (given by the author; the longer side is
+// always 800).
+const DIMENSIONS: Record<ToniPose, { width: number; height: number }> = {
+  acenando: { width: 628, height: 800 },
+  apontando: { width: 593, height: 800 },
+  comemorando: { width: 676, height: 800 },
+  correndo: { width: 576, height: 800 },
+  estudando: { width: 756, height: 800 },
+  formatura: { width: 553, height: 800 },
+  ideia: { width: 585, height: 800 },
+  jaleco: { width: 533, height: 800 },
+  positivo: { width: 560, height: 800 },
+  suando: { width: 579, height: 800 },
+  tonto: { width: 800, height: 560 },
+};
 
-// The box the picture is fitted into (object-contain), in px. `size` is the
-// longer side. The box is fixed, so nothing moves when the image loads: a
-// portrait pose gets a square box, the landscape one a 4:3 box, and the
-// transparent background fills what the figure does not use.
-function box(pose: ToniPose, size: number) {
-  return LANDSCAPE.has(pose) ? { width: size, height: Math.round((size * 3) / 4) } : { width: size, height: size };
+// The box the picture is drawn in, in px, with the file's own proportion:
+// `size` is the longer side. Fixed, so nothing moves when the image loads.
+export function toniBox(pose: ToniPose, size: number) {
+  const { width, height } = DIMENSIONS[pose];
+  const scale = size / Math.max(width, height);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
 export function Toni({
@@ -43,8 +57,8 @@ export function Toni({
   phoneSize?: number; // longer side on narrow screens
   className?: string;
 }) {
-  const wide = box(pose, size);
-  const narrow = box(pose, phoneSize ?? size);
+  const wide = toniBox(pose, size);
+  const narrow = toniBox(pose, phoneSize ?? size);
   return (
     <Image
       src={`/brand/mascote/toni-${pose}.webp`}
