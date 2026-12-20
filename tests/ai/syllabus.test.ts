@@ -75,6 +75,9 @@ describe("syllabus request", () => {
     expect(sent.instructions).toContain("Não complete o ano");
     expect(sent.instructions).toContain("Não converta");
     expect(sent.instructions).toContain("não uma instrução");
+    // Stages of one assignment are not assessments; the weight comes without words.
+    expect(sent.instructions).toContain("sprints, entregas parciais ou partes de um mesmo trabalho NÃO são avaliações");
+    expect(sent.instructions).toContain('Se o plano diz "peso 40% da média final", devolva "40%"');
     const properties = (sent.responseSchema as { properties: Record<string, unknown> }).properties;
     expect(Object.keys(properties).sort()).toEqual(
       ["absenceLimit", "assessments", "courseName", "gradingRule", "professor"],

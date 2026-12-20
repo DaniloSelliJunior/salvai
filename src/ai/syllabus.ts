@@ -56,10 +56,11 @@ export function syllabusInstructions(): string {
 
 - courseName e professor: nome da disciplina e do professor, como aparecem no plano.
 - assessments: cada prova ou trabalho avaliado, um item:
+  - Etapas, sprints, entregas parciais ou partes de um mesmo trabalho NÃO são avaliações separadas: liste só o trabalho (por exemplo, "Projeto integrador"). Os pesos das etapas ficam apenas no texto de gradingRule.
   - name: nome como está no plano ("P1", "Trabalho final").
   - kind: "exam" para prova, "assignment" para trabalho, lista ou projeto; null se não der para saber.
   - dateText: a data exatamente como está escrita ("02/10", "02/10/2026", "semana 5"). Não complete o ano nem converta.
-  - weightText: o peso exatamente como está escrito ("30%", "0,3", "peso 3"). Não converta.
+  - weightText: só o valor do peso, sem palavras, como está escrito: "30%", "0,3", "40%". Se o plano diz "peso 40% da média final", devolva "40%". Não converta, não calcule e não deduza; se o peso não está escrito, null.
   - page: página do PDF.
 - gradingRule: o trecho que explica como a média é calculada, copiado (no máximo ${LITERAL_TEXT_MAX} caracteres), com a página.
 - absenceLimit: o trecho sobre frequência mínima ou limite de faltas, copiado (no máximo ${LITERAL_TEXT_MAX} caracteres), com a página.
