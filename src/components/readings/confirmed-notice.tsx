@@ -1,9 +1,11 @@
 import { CircleCheck } from "lucide-react";
+import { Toni } from "@/components/brand/toni";
 import { pluralize } from "@/lib/format";
 
 // The short notice after "Confirmar" on the review screen (stage 2, step 10):
 // the action redirects with ?confirmed=schedule|syllabus&count=N. Anything
-// else in the URL shows nothing.
+// else in the URL shows nothing. Toni "positivo" next to it: the screen
+// showing the notice keeps its other empty states without Toni (one per screen).
 export function confirmedMessage(query: Record<string, string | string[] | undefined>): string | null {
   const count = Number(query.count);
   if (!Number.isInteger(count) || count < 1 || count > 1000) return null;
@@ -18,12 +20,12 @@ export function ConfirmedNotice({ query }: { query: Record<string, string | stri
   const message = confirmedMessage(query);
   if (!message) return null;
   return (
-    <p
-      role="status"
-      className="flex items-center gap-2 rounded-[18px] border-2 border-ok/30 bg-ok-soft px-4 py-3 text-[15px] font-semibold text-ok"
-    >
-      <CircleCheck className="size-5 shrink-0" aria-hidden />
-      {message}
-    </p>
+    <div className="flex items-center gap-4 rounded-[18px] border-2 border-ok/30 bg-ok-soft px-4 py-3">
+      <p role="status" className="flex flex-1 items-center gap-2 text-[15px] font-semibold text-ok">
+        <CircleCheck className="size-5 shrink-0" aria-hidden />
+        {message}
+      </p>
+      <Toni pose="positivo" size={96} phoneSize={64} />
+    </div>
   );
 }

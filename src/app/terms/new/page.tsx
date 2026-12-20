@@ -4,9 +4,15 @@ import { TermForm } from "@/components/terms/term-form";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { Toni } from "@/components/brand/toni";
 import { CalendarPlus } from "lucide-react";
+import { getDb } from "@/db";
+import { listUserTerms } from "@/db/terms";
+import { getCurrentUser } from "@/db/users";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export default function NewTermPage() {
+export default async function NewTermPage() {
+  // Toni waves on the very first screen (no term yet); afterwards, the usual pose.
+  const user = await getCurrentUser();
+  const first = listUserTerms(await getDb(), user.id).length === 0;
   return (
     <AppShell>
       <PageHeader title="Novo semestre" description="Comece pelo nome e pelas datas. Disciplinas e arquivos vêm depois." />
@@ -28,7 +34,7 @@ export default function NewTermPage() {
               <TermForm action={createTermAction} />
             </CardContent>
           </Card>
-          <Toni size={200} className="hidden md:block" />
+          <Toni pose={first ? "acenando" : "positivo"} size={200} className="hidden md:block" />
         </div>
       </PageBody>
     </AppShell>

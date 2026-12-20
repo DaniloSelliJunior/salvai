@@ -3,6 +3,7 @@ import { ArrowLeft, Clock, LoaderCircle, PencilLine, RotateCcw, TriangleAlert, X
 import { dismissReadingAction, retryReadingAction } from "@/actions/readings";
 import { manualEntryHref } from "@/components/materials/material-list";
 import { ReadingAutoRefresh } from "@/components/materials/reading-auto-refresh";
+import { Toni } from "@/components/brand/toni";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { type ReadingFlow, type ReadingWait, aboutText } from "@/domain/ai-reading";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,18 @@ import { cn } from "@/lib/utils";
 // The reading screen while there is nothing to review (stage 2, step 11):
 // reading, waiting for a new attempt, or failed. Same card with a step as the
 // rest of the app; on a phone the buttons stack. The file name is text.
+// Toni (decorative, the text says it all): "jaleco" reading, "suando" waiting
+// for the limit, "tonto" failed; on a phone above the text, smaller.
+
+// The card's top: icon and texts, with Toni at the right (on top on a phone).
+function CardTop({ children, toni }: { children: React.ReactNode; toni: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="order-last flex min-w-0 flex-1 items-start gap-4 sm:order-none">{children}</div>
+      <div className="self-center">{toni}</div>
+    </div>
+  );
+}
 
 type Back = { href: string; label: string };
 
@@ -36,7 +49,7 @@ export function ReadingWaitCard({ fileName, wait, back }: { fileName: string; wa
       className="grid gap-4 rounded-[20px] border-2 border-b-[5px] border-link-edge bg-link-soft px-5 py-6 sm:px-6"
     >
       <ReadingAutoRefresh active />
-      <div className="flex items-start gap-4">
+      <CardTop toni={<Toni pose={waiting ? "suando" : "jaleco"} size={150} phoneSize={110} />}>
         <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-surface text-link">
           {waiting ? (
             <Clock className="size-6" aria-hidden />
@@ -55,7 +68,7 @@ export function ReadingWaitCard({ fileName, wait, back }: { fileName: string; wa
               : "Costuma levar menos de 1 minuto."}
           </p>
         </div>
-      </div>
+      </CardTop>
       <p className="text-[15px]">
         Você pode sair: a leitura continua em segundo plano e a etiqueta “Para revisar” aparece na lista de arquivos.
       </p>
@@ -84,7 +97,7 @@ export function ReadingFailedCard({
 }) {
   return (
     <section className="grid gap-4 rounded-[20px] border-2 border-b-[5px] border-border px-5 py-6 sm:px-6">
-      <div className="flex items-start gap-4">
+      <CardTop toni={<Toni pose="tonto" size={230} phoneSize={180} />}>
         <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-risk-soft text-risk">
           <TriangleAlert className="size-6" aria-hidden />
         </span>
@@ -93,7 +106,7 @@ export function ReadingFailedCard({
           <p className="font-semibold break-words">{fileName}</p>
           <p className="text-[15px] text-risk">{message}</p>
         </div>
-      </div>
+      </CardTop>
       <p className="text-[15px]">Nada foi salvo. O arquivo continua guardado e você pode cadastrar à mão.</p>
       <div className={actionsClass}>
         <Link href={manualEntryHref(termId, { courseId }, flow)} className={cn(buttonVariants({ variant: "outline" }), fullOnPhone)}>

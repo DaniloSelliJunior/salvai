@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { isUuid } from "@/actions/form-state";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { Toni } from "@/components/brand/toni";
 import { ReadingFailedCard, ReadingWaitCard } from "@/components/readings/reading-status-card";
 import { ScheduleReview } from "@/components/readings/schedule-review";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
@@ -101,12 +102,15 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
       <>
         <PageHeader title="Revisar leitura" description={description} />
         <PageBody>
-          <div className="grid justify-items-start gap-4 rounded-[20px] border-2 border-dashed border-border-strong px-6 py-6">
-            <p className="text-[15px]">{message}</p>
-            <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
-              <ArrowLeft />
-              Voltar para os arquivos
-            </Link>
+          <div className="flex flex-col gap-4 rounded-[20px] border-2 border-dashed border-border-strong px-6 py-6 sm:flex-row sm:items-center">
+            {job.status === "completed" && <Toni pose="positivo" size={120} phoneSize={100} className="self-center" />}
+            <div className="grid justify-items-start gap-4">
+              <p className="text-[15px]">{message}</p>
+              <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
+                <ArrowLeft />
+                Voltar para os arquivos
+              </Link>
+            </div>
           </div>
         </PageBody>
       </>
@@ -115,7 +119,11 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
 
   return (
     <>
-      <PageHeader title="Revisar leitura" description={description} />
+      <PageHeader
+        title="Revisar leitura"
+        description={description}
+        before={<Toni pose="ideia" size={130} phoneSize={72} />}
+      />
       <PageBody>
         {draft.flow === "syllabus" ? (
           <SyllabusReview

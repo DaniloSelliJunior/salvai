@@ -86,6 +86,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
             materials={termWide}
             empty="Nenhum arquivo do semestre ainda"
             emptyHint='O print do horário entra aqui. Use "Enviar arquivo" e escolha "Arquivo do semestre".'
+            compactEmpty={courses.length === 0}
           />
         </section>
       </PageBody>

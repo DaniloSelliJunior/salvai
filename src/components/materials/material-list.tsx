@@ -53,13 +53,15 @@ export function MaterialList({
   materials,
   empty,
   emptyHint = 'Use o botão "Enviar arquivo" no topo da página.',
+  compactEmpty = false,
 }: {
   termId: string;
   materials: MaterialWithReading[];
   empty: string;
   emptyHint?: string;
+  compactEmpty?: boolean; // the screen already shows a Toni (one per screen)
 }) {
-  if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} />;
+  if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} pose="estudando" compact={compactEmpty} />;
   const active = materials.some((m) => m.reading && isReadingActive(m.reading.status));
 
   return (
