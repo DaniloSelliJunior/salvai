@@ -37,6 +37,13 @@ import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ReadingChoice, type ReadingChoiceValue } from "./reading-choice";
 
+// Where to go after a 201: the reading screen when the upload created a
+// reading (stage 2, step 11), nowhere otherwise.
+export function afterUploadHref(termId: string, data: unknown): string | null {
+  const jobId = (data as { aiJob?: { id?: unknown } | null } | null)?.aiJob?.id;
+  return typeof jobId === "string" ? `/terms/${termId}/readings/${jobId}` : null;
+}
+
 // Select needs a string; this one means "no course, a file of the term".
 const TERM_WIDE = "term";
 
@@ -127,7 +134,11 @@ export function UploadDialog({
         setDuplicate(undefined);
         setAskPrivacy(false);
         setOpen(false);
-        router.refresh();
+        // With a reading, straight to its screen (waiting, then the review);
+        // "Só guardar" stays where it is.
+        const next = afterUploadHref(termId, await response.json().catch(() => null));
+        if (next) router.push(next);
+        else router.refresh();
         return;
       }
       const data = await response.json().catch(() => null);

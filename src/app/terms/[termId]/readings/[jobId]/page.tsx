@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { isUuid } from "@/actions/form-state";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { ReadingFailedCard, ReadingWaitCard } from "@/components/readings/reading-status-card";
 import { ScheduleReview } from "@/components/readings/schedule-review";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
 import type { ReviewFile } from "@/components/readings/review-parts";
@@ -12,17 +13,19 @@ import { findUserReading } from "@/db/ai-jobs";
 import { listCourseAssessments, listTermSlots } from "@/db/calendar";
 import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
-import type { ReadingStatus } from "@/domain/ai-reading";
+import { readingScreen, readingWait } from "@/domain/ai-reading";
+import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
 import { nameKey } from "@/domain/name-key";
 import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems } from "@/domain/reading-review";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-// Why a reading that is not "Para revisar" cannot be reviewed, in plain words.
-const NOT_REVIEWABLE: Record<Exclude<ReadingStatus, "awaiting_review">, string> = {
-  pending: "Esta leitura ainda está na fila. Quando a IA terminar, ela aparece aqui para revisar.",
-  running: "A IA ainda está lendo este arquivo. Quando terminar, ele aparece aqui para revisar.",
-  failed: "A leitura deste arquivo falhou. Você pode cadastrar à mão.",
+// The time of this request: the page is rendered on the server for each
+// request (it reads the database), so the countdown is as of now.
+const requestTime = () => Date.now();
+
+// A reading that is over, in plain words (the others have their own card).
+const CLOSED: Record<"completed" | "discarded", string> = {
   completed: "Esta leitura já foi confirmada.",
   discarded: "Esta leitura foi descartada. O arquivo continua na lista.",
 };
@@ -54,11 +57,46 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
     </>
   );
 
+  // In the queue or reading: the waiting card, refreshed until the review
+  // (or a failure) takes its place, without the student clicking anything.
+  const screen = readingScreen(job.status, draft !== null);
+  if (screen === "wait") {
+    const back = material.courseId
+      ? { href: backHref, label: "Voltar para a disciplina" }
+      : { href: backHref, label: "Voltar para o semestre" };
+    return (
+      <>
+        <PageHeader title="Revisar leitura" description={description} />
+        <PageBody>
+          <ReadingWaitCard fileName={material.originalName} wait={readingWait(job, requestTime(), MAX_ATTEMPTS)} back={back} />
+        </PageBody>
+      </>
+    );
+  }
+
+  if (screen === "failed") {
+    return (
+      <>
+        <PageHeader title="Revisar leitura" description={description} />
+        <PageBody>
+          <ReadingFailedCard
+            jobId={job.id}
+            termId={term.id}
+            courseId={material.courseId}
+            flow={job.flow}
+            fileName={material.originalName}
+            message={job.error ?? failureMessage(job.errorKind ?? "permanent")}
+          />
+        </PageBody>
+      </>
+    );
+  }
+
   if (!draft) {
     const message =
-      job.status === "awaiting_review"
-        ? "Não foi possível abrir esta leitura. Descarte-a na lista de arquivos e peça a leitura de novo."
-        : NOT_REVIEWABLE[job.status];
+      job.status === "completed" || job.status === "discarded"
+        ? CLOSED[job.status]
+        : "Não foi possível abrir esta leitura. Descarte-a na lista de arquivos e peça a leitura de novo.";
     return (
       <>
         <PageHeader title="Revisar leitura" description={description} />

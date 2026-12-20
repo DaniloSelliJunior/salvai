@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UploadDialog, afterUploadHref } from "@/components/materials/upload-dialog";
+
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
+
+const TERM = "t1";
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  push.mockClear();
+  refresh.mockClear();
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const created = (aiJob: { id: string } | null) =>
+  new Response(JSON.stringify({ material: { id: "m1" }, aiJob }), { status: 201 });
+
+async function upload(choice: "Só guardar" | "Ler plano") {
+  render(<UploadDialog termId={TERM} courses={[{ id: "c1", name: "Cálculo I" }] as never} defaultCourseId="c1" />);
+  fireEvent.click(screen.getByRole("button", { name: /Enviar arquivo/ }));
+  const file = new File(["%PDF-1.4"], "plano.pdf", { type: "application/pdf" });
+  fireEvent.change(await screen.findByLabelText("Arquivo"), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("radio", { name: choice }));
+  const submit = screen.getByRole("button", { name: choice === "Ler plano" ? "Enviar e ler plano" : "Enviar" });
+  fireEvent.click(submit);
+}
+
+describe("after the upload", () => {
+  it("goes to the reading screen when a reading was asked", async () => {
+    fetchMock.mockResolvedValue(created({ id: "job-1" }));
+    await upload("Ler plano");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/terms/t1/readings/job-1"));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("stays on the page for 'Só guardar'", async () => {
+    fetchMock.mockResolvedValue(created(null));
+    await upload("Só guardar");
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("reads the job id only from a well-formed answer", () => {
+    expect(afterUploadHref("t1", { aiJob: { id: "j" } })).toBe("/terms/t1/readings/j");
+    expect(afterUploadHref("t1", { aiJob: null })).toBeNull();
+    expect(afterUploadHref("t1", null)).toBeNull();
+    expect(afterUploadHref("t1", { aiJob: { id: 3 } })).toBeNull();
+  });
+});

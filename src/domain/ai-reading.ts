@@ -48,3 +48,47 @@ export const readingFlowLabel: Record<ReadingFlow, string> = {
   schedule: "horário",
   syllabus: "plano de ensino",
 };
+
+// What the reading screen shows while there is nothing to review yet
+// (stage 2, step 11): reading now (in the queue or running), or waiting for a
+// new attempt after a rate limit, network or server failure.
+export type ReadingWait =
+  | { kind: "reading" }
+  | { kind: "waiting"; inMs: number; attempt: number; maxAttempts: number; rateLimit: boolean };
+
+export function readingWait(
+  job: { status: ReadingStatus; attempts: number; nextAttemptAt: Date | null; errorKind: string | null },
+  now: number,
+  maxAttempts: number,
+): ReadingWait {
+  const at = job.nextAttemptAt?.getTime() ?? null;
+  if (job.status === "pending" && job.attempts > 0 && at !== null && at > now)
+    return {
+      kind: "waiting",
+      inMs: at - now,
+      // The failures so far, plus the one about to be tried.
+      attempt: Math.min(job.attempts + 1, maxAttempts),
+      maxAttempts,
+      rateLimit: job.errorKind === "rate_limit",
+    };
+  return { kind: "reading" };
+}
+
+// "cerca de 2 minutos": whole minutes, rounded up; under one, "menos de 1 minuto".
+export function aboutText(ms: number): string {
+  if (ms < 60_000) return "menos de 1 minuto";
+  const minutes = Math.ceil(ms / 60_000);
+  return minutes === 1 ? "1 minuto" : `${minutes} minutos`;
+}
+
+// Which screen the reading route shows (stage 2, step 11): the waiting card
+// while in the queue or reading, the failure card, the review itself as soon
+// as there is a draft of this version, or a short message.
+export type ReadingScreen = "wait" | "failed" | "review" | "closed" | "unreadable";
+
+export function readingScreen(status: ReadingStatus, hasDraft: boolean): ReadingScreen {
+  if (status === "pending" || status === "running") return "wait";
+  if (status === "failed") return "failed";
+  if (status === "awaiting_review") return hasDraft ? "review" : "unreadable";
+  return "closed";
+}

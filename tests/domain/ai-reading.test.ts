@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_MAX_FILE_BYTES, isReadingActive, readingBadge } from "@/domain/ai-reading";
+import { AI_MAX_FILE_BYTES, aboutText, isReadingActive, readingBadge, readingWait } from "@/domain/ai-reading";
 
 describe("readingBadge", () => {
   it("names each state of a reading as the list shows it", () => {
@@ -27,4 +27,40 @@ describe("isReadingActive", () => {
 
 it("reads files up to 14 MB", () => {
   expect(AI_MAX_FILE_BYTES).toBe(14 * 1024 * 1024);
+});
+
+describe("readingWait", () => {
+  const NOW = 1_000_000;
+  const job = (fields: Partial<Parameters<typeof readingWait>[0]>) => ({
+    status: "pending" as const,
+    attempts: 0,
+    nextAttemptAt: null,
+    errorKind: null,
+    ...fields,
+  });
+
+  it("is reading while in the queue or running", () => {
+    expect(readingWait(job({}), NOW, 5)).toEqual({ kind: "reading" });
+    expect(readingWait(job({ status: "running", attempts: 2 }), NOW, 5)).toEqual({ kind: "reading" });
+    // The wait is over: the processor takes it next.
+    expect(readingWait(job({ attempts: 1, nextAttemptAt: new Date(NOW - 1) }), NOW, 5)).toEqual({ kind: "reading" });
+  });
+
+  it("is waiting after a failure, with the next attempt and when", () => {
+    expect(
+      readingWait(job({ attempts: 2, nextAttemptAt: new Date(NOW + 90_000), errorKind: "rate_limit" }), NOW, 5),
+    ).toEqual({ kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true });
+    expect(readingWait(job({ attempts: 1, nextAttemptAt: new Date(NOW + 1), errorKind: "server" }), NOW, 5)).toMatchObject({
+      rateLimit: false,
+      attempt: 2,
+    });
+  });
+});
+
+describe("aboutText", () => {
+  it("rounds up to whole minutes", () => {
+    expect(aboutText(30_000)).toBe("menos de 1 minuto");
+    expect(aboutText(60_000)).toBe("1 minuto");
+    expect(aboutText(61_000)).toBe("2 minutos");
+  });
 });
