@@ -91,6 +91,43 @@ describe("reviewSyllabus", () => {
     expect(result.canConfirm).toBe(false);
   });
 
+  it("blocks an unrecognized date, an invalid weight and a missing kind", () => {
+    const items = syllabus([
+      { dateText: "semana 5" },
+      { name: "P2", weightText: "150%" },
+      { name: "P3", kind: null },
+    ]);
+    const result = review(items.map((item) => ({ ...item, accepted: true })));
+    expect(result.items.map((item) => [item.flags.map((flag) => flag.code), item.acceptable, item.pending])).toEqual([
+      [["date_unrecognized"], false, true],
+      [["weight_invalid"], false, true],
+      [["kind_missing"], false, true],
+    ]);
+    expect(result.canConfirm).toBe(false);
+  });
+
+  it("turns a date cleared in the form into 'sem data', which may be accepted", () => {
+    const [item] = syllabus([{ dateText: "02/10/2025" }]);
+    const corrected = correctAssessment(item, { name: "P1", kind: "exam", date: "", weight: "30" });
+    const result = review([corrected]);
+    expect(result.items[0].flags.map((flag) => flag.code)).toEqual(["date_missing"]);
+    expect(result.items[0].acceptable).toBe(true);
+    expect(result.canConfirm).toBe(true);
+    // Saved without a date, so without an event.
+    expect(syllabusConfirmation(result, CALC).items[0]).toMatchObject({ date: "" });
+  });
+
+  it("compares names like the manual entry: no difference of case, accents or spaces", () => {
+    const items = syllabus([{ name: "Prova Única" }, { name: "  prova  unica", weightText: "70%" }]);
+    expect(review(items).items.map((item) => item.flags.map((flag) => flag.code))).toEqual([
+      ["duplicate_name"],
+      ["duplicate_name"],
+    ]);
+    const taken = review(syllabus([{ name: "PROVA ÚNICA" }]), ["prova unica"]).items[0];
+    expect(taken.flags.map((flag) => flag.code)).toEqual(["name_taken"]);
+    expect(taken.acceptable).toBe(false);
+  });
+
   it("blocks a name the course already has, and two equal names in the reading", () => {
     const items = syllabus([{}, { name: "p1 ", weightText: "70%" }, { name: "P2", weightText: "70%" }]);
     const result = review(items, ["p2"]);

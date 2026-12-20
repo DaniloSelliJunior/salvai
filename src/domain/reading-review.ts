@@ -33,16 +33,16 @@ export function readingDraft(flow: "syllabus" | "schedule", draft: unknown): Syl
   return draft as SyllabusDraft | ScheduleDraft;
 }
 
-// A [!] the student may accept as it is ("Está certo assim"): a missing or
-// unreadable optional value, saved empty. Every other mark blocks until the
-// item is corrected, left out or discarded.
+// A [!] the student may accept as it is ("Está certo assim"), decided with
+// the author: only "sem data", "sem peso" and "peso não reconhecido", saved
+// empty (an assessment without a date has no event). Every other mark blocks
+// until the item is corrected, left out or discarded: a date outside the
+// term or not recognized (clearing it in the form turns it into "sem data"),
+// an invalid weight, a kind not given, a repeated or taken name.
 const ACCEPTABLE: ReadonlySet<DraftFlagCode> = new Set<DraftFlagCode>([
   "date_missing",
-  "date_unrecognized",
   "weight_missing",
   "weight_unrecognized",
-  "weight_invalid",
-  "kind_missing",
 ]);
 
 export type ReviewFlag = DraftFlag & { acceptable: boolean };

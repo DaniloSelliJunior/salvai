@@ -95,6 +95,26 @@ describe("confirmReading: syllabus", () => {
     expect(jobStatus(jobId)).toBe("awaiting_review");
   });
 
+  it("compares names without case, accents or extra spaces, like the manual entry", () => {
+    const { s, calc, term, jobId } = syllabusJob();
+    db.insert(assessments)
+      .values({ termId: term.id, courseId: calc.id, name: "Prova Única", nameKey: "prova unica", kind: "exam" })
+      .run();
+    const result = confirmReading(db, s.userId, jobId, {
+      courseId: calc.id,
+      items: [{ ...p1, name: "PROVA  UNICA" }, { ...t1, name: "Trabalho Final" }, { ...t1, name: "trabalho final" }],
+    });
+    expect(result).toMatchObject({
+      reason: "invalid",
+      items: {
+        0: 'A disciplina já tem uma avaliação chamada "PROVA  UNICA".',
+        2: 'Há outra avaliação chamada "trabalho final" nesta leitura.',
+      },
+    });
+    expect(count(assessments)).toBe(1);
+    expect(jobStatus(jobId)).toBe("awaiting_review");
+  });
+
   it("refuses a name the course already has, and a repeated one", () => {
     const { s, calc, term, jobId } = syllabusJob();
     db.insert(assessments)
