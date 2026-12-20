@@ -265,3 +265,18 @@ export function discardReading(db: Db, userId: string, jobId: string) {
     { behavior: "immediate" },
   );
 }
+
+// "Dispensar" a failed reading (stage 2, step 10): it becomes "discarded",
+// so the list stops showing "Falhou". Nothing is saved; the file stays.
+// Only a failed reading of the user's own term.
+export function dismissFailedReading(db: Db, userId: string, jobId: string) {
+  const found = findUserReading(db, userId, jobId);
+  if (!found) return { ok: false as const, reason: "not_found" as const };
+  return db.transaction(
+    (tx) =>
+      closeReadingIn(tx, found.job.id, "failed", "discarded")
+        ? { ok: true as const, material: found.material }
+        : { ok: false as const, reason: "not_failed" as const },
+    { behavior: "immediate" },
+  );
+}

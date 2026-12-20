@@ -9,10 +9,12 @@ import {
   LoaderCircle,
   PencilLine,
   TriangleAlert,
+  X,
 } from "lucide-react";
+import { dismissReadingAction } from "@/actions/readings";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { MaterialReading } from "@/db/ai-jobs";
 import type { Material } from "@/db/materials";
 import { type ReadingStatus, isReadingActive, readingBadge, readingFlowLabel } from "@/domain/ai-reading";
@@ -118,13 +120,22 @@ export function MaterialList({
                   <p className="min-w-0 flex-1 text-sm text-muted-foreground">
                     Leitura do {readingFlowLabel[reading.flow]}: {reading.error ?? "a leitura falhou."}
                   </p>
-                  <Link
-                    href={manualEntryHref(termId, material, reading.flow)}
-                    className={cn(buttonVariants({ variant: "outline" }))}
-                  >
-                    <PencilLine />
-                    Cadastrar à mão
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={manualEntryHref(termId, material, reading.flow)}
+                      className={cn(buttonVariants({ variant: "outline" }))}
+                    >
+                      <PencilLine />
+                      Cadastrar à mão
+                    </Link>
+                    {/* Hides the failure from the list; the file stays. */}
+                    <form action={dismissReadingAction.bind(null, reading.jobId)}>
+                      <Button type="submit" variant="ghost" className="text-muted-foreground">
+                        <X aria-hidden />
+                        Dispensar
+                      </Button>
+                    </form>
+                  </div>
                 </div>
               )}
             </li>

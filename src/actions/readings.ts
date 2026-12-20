@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { isUuid } from "@/actions/form-state";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/db/users";
-import { type ConfirmFailure, confirmReading, discardReading } from "@/services/confirm-reading";
+import { type ConfirmFailure, confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
 
 const GONE: ConfirmFailure = { ok: false, reason: "not_found" };
 
@@ -38,4 +38,14 @@ export async function discardReadingAction(jobId: string): Promise<ConfirmFailur
   revalidatePath("/", "layout");
   const { termId, courseId } = result.material;
   redirect(courseId ? `/terms/${termId}/courses/${courseId}` : `/terms/${termId}`);
+}
+
+// "Dispensar" on a failed reading in the list of materials (a form action).
+// The page is refreshed either way: a reading that is no longer "Falhou"
+// (another tab) just shows its real state.
+export async function dismissReadingAction(jobId: string): Promise<void> {
+  if (!isUuid(jobId)) return;
+  const user = await getCurrentUser();
+  dismissFailedReading(await getDb(), user.id, jobId);
+  revalidatePath("/", "layout");
 }

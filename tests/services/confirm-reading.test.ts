@@ -5,7 +5,7 @@ import type { Db } from "@/db/open";
 import { aiJobs, assessments, courses, events, lessons, scheduleSlots } from "@/db/schema";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
-import { confirmReading, discardReading } from "@/services/confirm-reading";
+import { confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
 
@@ -284,5 +284,29 @@ describe("discardReading", () => {
       reason: "not_awaiting",
     });
     expect(discardReading(db, s.userId, jobId)).toEqual({ ok: false, reason: "not_awaiting" });
+  });
+});
+
+describe("dismissFailedReading", () => {
+  it("turns a failed reading into discarded, keeping the file and saving nothing", () => {
+    const { s, term, calc } = setup();
+    const material = s.material(term.id, calc.id);
+    const job = createAiJob(db, material.id, "schedule");
+    db.update(aiJobs)
+      .set({ status: "failed", errorKind: "permanent", error: "A leitura por IA ainda não está configurada." })
+      .where(eq(aiJobs.id, job.id))
+      .run();
+
+    expect(dismissFailedReading(db, s.userId, job.id)).toMatchObject({ ok: true, material: { id: material.id } });
+    expect(jobStatus(job.id)).toBe("discarded");
+    expect(count(scheduleSlots)).toBe(0);
+    expect(dismissFailedReading(db, s.userId, job.id)).toEqual({ ok: false, reason: "not_failed" });
+  });
+
+  it("does not touch a reading that did not fail, nor someone else's", () => {
+    const { s, jobId } = syllabusJob();
+    expect(dismissFailedReading(db, s.userId, jobId)).toEqual({ ok: false, reason: "not_failed" });
+    expect(jobStatus(jobId)).toBe("awaiting_review");
+    expect(dismissFailedReading(db, crypto.randomUUID(), jobId)).toEqual({ ok: false, reason: "not_found" });
   });
 });
