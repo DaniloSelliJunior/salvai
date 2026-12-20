@@ -962,9 +962,22 @@ Decidir com o autor antes da etapa indicada.
 | --- | --- |
 | A substitutiva troca a menor nota mesmo quando a nota dela é pior? | 3 |
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
-| Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? | 3 |
+| Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? A ideia do autor é presença por aula (abaixo, "Ideias registradas"). | 3 |
+| Na presença por aula, uma aula que ocupa dois horários conta como uma falta ou como duas? (Depende da resposta acima, e de como o plano conta o limite: em aulas, horas ou porcentagem.) | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |
+
+### Ideias registradas
+
+Ideias do autor para etapas futuras, **sem nada implementado**. Detalhar com ele no começo da etapa.
+
+| Ideia | Etapa |
+| --- | --- |
+| **Presença por aula**, sobre as aulas já geradas: "fui", "faltei" ou "não teve aula". O limite de faltas vem do texto do plano, já lido no passo 6 da etapa 2 (`absenceLimit`, no rascunho), e a tela mostra quantas faltas ainda dá para ter | 3 |
+| **Notas por avaliação e média**, como já previsto (US06 e US07) | 3 |
+| **Tela "Hoje":** marcar rápido a presença das aulas do dia e listar as "aulas sem marcar" | com a tela "Hoje" (seção 16), depois da presença da etapa 3 |
+| **Tópicos do plano de ensino** (a estrutura da matéria) e **mapa mental**, como já previsto | 4 e 5 |
+| **Lembretes e notificações no celular** ("teve aula hoje?"): só depois dos lembretes (etapa 8) ou da hospedagem (etapa 10). Hoje o app só roda em `127.0.0.1`, e o celular não o alcança | 8 ou 10 |
 
 ## 16. Identidade visual e layout
 
@@ -1030,7 +1043,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
 - **Calendário:** no topo, a caixa "Feriados e dias sem aula" (fundo `no-class`, borda `no-class-edge`, quadrado do ícone `no-class-icon` com ícone `on-solid`, etiquetas brancas). Abaixo, o controle segmentado Semana/Mês (fundo `muted`; ativo `surface` com borda `graphite` e degrau), anterior/próximo/Hoje e o período. **Semana:** `<table>` com cabeçalhos dos dias em cartão `muted` (hoje com borda `link` e degrau; feriado em `no-class-cell` tracejado `no-class-dash`); aula em bloco claro da cor da disciplina (`courseTone()`: fundo a 10%, borda a 35%, degrau na cor, texto no tom `-edge`), selo `xs` de 20 px; aula riscada em `no-class-cell` tracejado com texto `no-class-text`; prova em cartão branco com borda da cor da disciplina (`courseOutline()`) e bandeira. **Mês:** dias em cartões brancos (feriado em `no-class-cell` tracejado; hoje com borda `link` e degrau), esmaecidos fora do mês (30%) ou do semestre (50%). Legenda no rodapé, acima de uma borda. Detalhes na seção 7.5.
-- **Tela "Hoje" (etapa futura):** com cartões com degrau, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado.
+- **Tela "Hoje" (etapa futura):** com cartões com degrau, com o cartão da próxima prova, a trilha de lições e uma coluna à direita. Não existe ainda, porque depende de calendário, avaliações e tópicos; até lá, o item do menu fica desativado. Ideia registrada: marcar ali a presença das aulas do dia (seção 15).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
