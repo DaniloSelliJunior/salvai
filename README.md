@@ -56,11 +56,12 @@ Se algo falhar: "faltam migrações" pede `npm run db:migrate`; formato recusado
 Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falhou" e leva ao cadastro manual. Para ligar o Gemini (camada gratuita):
 
 1. Crie uma chave no Google AI Studio e escreva no `.env` (ou no `.env.local`): `GEMINI_API_KEY=<sua chave>`. A chave fica só nesse arquivo, que está fora do Git; o app nunca a mostra.
-2. Rode `npm run ai:check`. Ele faz **quatro chamadas reais** (duas por fluxo), com um PDF e uma imagem inventados na hora, e mostra três linhas por fluxo:
+2. Rode `npm run ai:check`. Ele faz **quatro chamadas reais** (duas por fluxo), com um PDF e uma imagem inventados na hora, e mostra quatro linhas por fluxo:
+   - **tamanho do esquema:** quantos caracteres tem o formato enviado, só para comparar.
    - **com esquema:** o pedido igual ao do app. Precisa dar OK nos dois fluxos para a leitura funcionar.
    - **sem esquema:** o mesmo pedido sem o formato obrigatório da resposta. Serve só de comparação.
    - **conclusão:** se o problema é o esquema, outra parte do pedido, ou se não deu para saber (chave, limite, rede).
-3. Escreva `AI_PROVIDER=gemini` no `.env` e reinicie o `npm run dev`. O terminal diz "Leitura por IA: Gemini, modelo …". `GEMINI_MODEL` troca o modelo (vazio: `gemini-3.8-flash`).
+3. Escreva `AI_PROVIDER=gemini` no `.env` e reinicie o `npm run dev`. O terminal diz "Leitura por IA: Gemini, modelo …". `GEMINI_MODEL` troca o modelo (vazio: `gemini-3.8-flash`); vale para o `ai:check` também, e ajuda quando um modelo está sobrecarregado (HTTP 503).
 4. Envie um arquivo seu com **Ler horário** ou **Ler plano**. O app abre a tela da leitura: "Lendo o arquivo…" e, quando a IA responde, a revisão no mesmo lugar. Você pode sair: a etiqueta "Para revisar" aparece na lista de arquivos.
 
 O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite gratuito estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
