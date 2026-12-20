@@ -6,18 +6,12 @@
 // refusal (cut, without the key; the files are synthetic): never the key,
 // the files or the raw answer of the AI.
 
-import { existsSync, readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
 import { runAiCheck } from "../src/ai/ai-check";
 import { sdkGeminiClient } from "../src/ai/gemini-client";
 import { DEFAULT_GEMINI_MODEL, GeminiAiProvider } from "../src/ai/gemini-provider";
+import { loadEnvFiles } from "./load-env";
 
-for (const file of [".env.local", ".env"]) {
-  if (!existsSync(file)) continue;
-  for (const [name, value] of Object.entries(parseEnv(readFileSync(file, "utf8")))) {
-    if (process.env[name] === undefined) process.env[name] = value;
-  }
-}
+loadEnvFiles();
 
 async function main() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();

@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "ai:check": "tsx scripts/ai-check.ts",
+    "ai:measure": "tsx scripts/ai-measure.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
