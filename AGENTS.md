@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 13 feitos (seção 13). Para fechar a etapa, falta o autor rodar `npm run ai:measure` e o roteiro do README com um semestre real.
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 14 feitos (seção 13). Para fechar a etapa, falta o autor rodar `npm run ai:measure` de novo (depois das correções do passo 14) e o roteiro do README com um semestre real.
 
 ## 1. Como trabalhar neste repositório
 
@@ -131,10 +131,11 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Escolhido: Gemini, camada gratuita, pelo SDK oficial `@google/genai`.** A chave é criada pelo autor no Google AI Studio e fica só no `.env` (`GEMINI_API_KEY`; o `.env.example` traz o nome sem valor). Nunca no navegador nem no repositório.
 - **Conferido em 10/12/2026 e de novo em 20/12/2026, no passo 11** (documentação em `aistudio.google.com/docs`; os endereços antigos `ai.google.dev/gemini-api/docs` redirecionam para lá). Conferir de novo antes de mexer no provedor:
   - SDK `@google/genai` 3.9.0 (no passo 11, instalado o 3.12.0; o que mudou está no item "Revisto em 20/12/2026", abaixo), exige Node 22 ou mais novo (o projeto já usa 22). O pacote antigo `@google/generative-ai` está descontinuado. O SDK recomenda a Interactions API (`ai.interactions.create()`) para código novo. A página da Interactions API diz que ela está **estável (GA) desde junho de 2026**; o `generateContent` passou a ser chamado de legado, mas continua suportado.
-  - Modelos estáveis com camada gratuita: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite`. O modelo fica numa variável (`GEMINI_MODEL`, padrão `gemini-3.8-flash`), para trocar sem mexer no código. Os limites gratuitos (pedidos por minuto e por dia) não estão na documentação: aparecem no painel do AI Studio do projeto. A cota diária zera à meia-noite do horário do Pacífico (madrugada no Brasil).
+  - Modelos estáveis com camada gratuita: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite`. O modelo fica numa variável (`GEMINI_MODEL`, padrão `gemini-3.8-flash`), para trocar sem mexer no código. Os limites gratuitos (pedidos por minuto e por dia) não estão na documentação: aparecem no painel do AI Studio do projeto. A cota diária zera à meia-noite do horário do Pacífico (madrugada no Brasil). **Medido pelo autor em 20/12/2026:** 20 pedidos por dia no `gemini-3.8-flash` (o 429 dizia "limit: 20 requests per day").
+  - **Conta da cota diária:** cada leitura gasta 1 chamada, mais 1 se a resposta vier fora do formato (e cada nova tentativa depois de um erro de rede ou servidor pode gastar mais uma); o `ai:check` gasta 4 e o `ai:measure` 4. Com 20 por dia, **evitar rodar o `ai:measure` (ou o `ai:check`) e leituras reais no mesmo dia.**
   - PDF: até 1.000 páginas e 50 MB. Imagens: JPEG, PNG e WebP aceitos. Pedido com arquivo embutido (base64): no máximo 20 MB no total, e o base64 aumenta o arquivo em um terço; acima disso, só pela Files API (gratuita, guarda o arquivo por 48 horas, esperar o estado `ACTIVE` antes de usar). **A etapa 2 não usa a Files API:** a leitura com IA aceita arquivos de até 14 MB, embutidos no pedido (14 MB viram uns 18,7 MB em base64, sobrando espaço para as instruções e o esquema). Acima disso, a tela diz "grande demais para leitura automática; cadastre à mão". A Files API entra quando fizer falta.
   - Saída estruturada: JSON Schema (um subconjunto), gerado do Zod por `z.toJSONSchema`. Vai só o formato, sem limites: limites demais fazem a API recusar o pedido com 400 (confirmado em 20/12/2026, passo 11 da seção 13). O Zod confere os limites na resposta.
-  - Erros: 429 (limite), 500 e 503 pedem nova tentativa com espera crescente e um pouco de aleatoriedade; 400, 402 e 403 não devem ser repetidos. A documentação não promete um tempo de espera na resposta do 429.
+  - Erros: 429 (limite), 500 e 503 pedem nova tentativa com espera crescente e um pouco de aleatoriedade; 400, 402 e 403 não devem ser repetidos. A documentação não promete um tempo de espera na resposta do 429. Na prática, a mensagem traz "Please retry in 11h4m11s" e, no limite diário, "per day" (passo 14).
   - **Novas tentativas só pela nossa fila.** O SDK repete pedidos sozinho, de dois jeitos diferentes, conferidos no código da versão 3.9.0 (`dist/node/index.mjs`):
     - `generateContent` usa o `p-retry` só quando há `httpOptions.retryOptions`; sem essa opção, faz uma chamada só. `attempts: 1` também desliga (ele passa `retries: attempts - 1` ao `p-retry`).
     - A Interactions API **não usa o `p-retry`**: tem um laço próprio que, por padrão, repete até 4 vezes os códigos 408, 409, 429 e 5XX e erros de conexão. Desliga com `maxRetries: 0` nas opções de cada pedido (o SDK traduz para `attempt-count-backoff` com zero repetições, e o laço devolve o erro na primeira falha).
@@ -498,7 +499,7 @@ O que a regra de média precisa expressar, com o que o exemplo acima ainda não 
 
 - **Substitutiva só para quem perdeu uma prova, com documento.** Ela entra no lugar da prova perdida, não da menor nota (no exemplo acima, `replacesLowestOf` troca a menor: são dois modos diferentes).
 - **Aprovação:** média final ≥ 6 **e** frequência ≥ 75%.
-- **Avaliação complementar:** média entre 5 e 6, com frequência ≥ 75%. Nota ≥ 6 na complementar leva a média final a **6** (não faz média com ela, como a `formula` do exemplo).
+- **Avaliação complementar:** média entre 5 e 6, com frequência ≥ 75%. Nota ≥ 6 na complementar leva a média final a **6** (não faz média com ela, como a `formula` do exemplo). **Nota abaixo de 6 na complementar: a média final continua a de antes** (não diminui; decidido com o autor).
 - **Descarte:** a menor nota das APs sai.
 - **Pesos aninhados:** as notas das sprints pesam dentro do projeto, e só a nota do projeto pesa na média final. Um grupo precisa aceitar pesos próprios dos itens, não só a média simples.
 
@@ -510,6 +511,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Marcas por aula:** "fui", "faltei" (todas as horas da aula), "faltei parte" (horas digitadas) e "não teve aula" (o professor faltou).
 - **Chegar atrasado não conta falta.**
 - **"Não teve aula", feriado e aula cancelada não diminuem a carga horária nem o limite.**
+- **Unidade: hora de relógio.** Cada aula conta como 60 min por hora, mesmo que a faculdade use aula de 50 min. A hora de cada aula é a duração do horário cadastrado (08:00–12:00 = 4 h), arredondada para a hora inteira mais próxima (meia hora arredonda para cima: 3 h 30 min = 4 h; 3 h 20 min = 3 h), e pode ser editada aula a aula. **Sem campo de minutos por hora-aula** (decidido com o autor).
 - **Conta:** horas que podem faltar = (1 − presença mínima) × carga horária; faltas permitidas = piso(horas que podem faltar ÷ horas de cada aula). A tela mostra as horas que restam e o equivalente em aulas.
 - **Exemplo:** 60 h e presença mínima de 75% → 15 h podem faltar; com aulas de 4 h, 3 faltas.
 - Hoje, a leitura do plano (etapa 2) guarda só o texto do limite de faltas (`absenceLimit`), sem a carga horária: a etapa 3 precisa pedir a carga horária também.
@@ -661,6 +663,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 - A IA só lê quando o estudante pede ("Ler horário", "Ler plano"). Nada de classificar todo envio antes da etapa 4.
 - Toda saída estruturada é validada com Zod. Falhou: tentar mais uma vez e depois abrir o cadastro manual.
 - Erro 429, de rede ou do servidor do provedor (500, 503) conta nas 5 tentativas, com espera crescente até no máximo 15 minutos. Erro definitivo (400, 402, 403, chave inválida) vai direto para "falhou".
+- **Exceção: limite diário.** Um 429 que diz "per day", ou que pede para esperar mais de 1 hora, vai direto para "falhou", com a mensagem "O limite diário da IA acabou. Tente de novo mais tarde (em cerca de N h)." Esperas de minutos não adiantam. "Tentar de novo" continua lá.
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
 - Resolver lista: duas resoluções independentes; divergência marca o item como duvidoso.
@@ -783,7 +786,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Normalização** (regra pura, `src/domain/schedule-draft.ts` e `src/domain/syllabus-draft.ts`): transforma a resposta no rascunho que a revisão mostra. O rascunho guarda `schemaVersion` (`DRAFT_SCHEMA_VERSION`, em `src/domain/draft-flag.ts`), a resposta da IA e os itens com as marcas `[!]` (código e mensagem), todas postas pelo código. Conversões em `src/domain/transcribed-values.ts`:
      - **Hora:** `HH:MM`, `H:MM`, `8h`, `8h30` viram `HH:MM`; o resto ganha `[!]` "hora não reconhecida", assim como fim igual ou antes do início.
      - **Data:** `dd/mm/aaaa` e ISO direto; `dd/mm` ganha o ano que põe a data dentro do semestre (inclusive semestre que atravessa o ano); se nenhum ano serve, usa o ano do início do semestre e marca `[!]` fora do semestre. Uma data só dentro do texto ("qua, 02/10" serve); ano com dois dígitos, duas datas diferentes ("02/10 a 06/10") ou texto sem data ("semana 5") ficam sem data, com `[!]` "data não reconhecida". Data fora do semestre continua no rascunho, com `[!]`.
-     - **Peso:** só o inequívoco: porcentagem ("30%", "30 %", "12,5%") ou fração abaixo de 1 ("0,3", "0.3"). 0% ou mais de 100% fica sem peso com `[!]` "peso inválido"; "peso 3", "3,0 pontos" e "30" sozinho ficam sem peso com `[!]` "peso não reconhecido". O texto original fica à vista para o aluno preencher.
+     - **Peso:** só o inequívoco: porcentagem ("30%", "30 %", "12,5%") ou fração abaixo de 1 ("0,3", "0.3"), com ou sem "peso" antes ("peso 30%", "Peso: 0,3") e, depois da porcentagem, "da média final" ou "da nota final" (passo 14). "10% da nota do projeto" não é aceito: é peso dentro de um trabalho. 0% ou mais de 100% fica sem peso com `[!]` "peso inválido"; "peso 3", "3,0 pontos" e "30" sozinho ficam sem peso com `[!]` "peso não reconhecido". O texto original fica à vista para o aluno preencher.
      - **Outras marcas do plano:** sem data, sem peso, tipo não informado (fica "prova"), nome repetido por `name_key`, pesos lidos que não somam 100% (marca da lista, dizendo quantas estão sem peso). Disciplina: arquivo enviado à disciplina fica nela, com `[!]` se o plano parecer de outra; arquivo do semestre é ligado por `name_key`, com `[!]` se nenhuma bater.
      - **Marcas do horário:** campo vazio (dia, início, fim), hora inválida e conflito (`slotsConflict()`, a regra do cadastro manual) com outro item lido ou com um horário já cadastrado, dizendo qual. Disciplina sem correspondência vira **disciplina nova proposta** (uma por `name_key`, com o professor lido), sem `[!]`. Campos extras da resposta (até um `courseId`) são ignorados: a ligação vem só do `name_key`.
    - **Provedor falso** (`src/ai/fake-provider.ts`): respostas programadas (texto, erro de cada tipo, travamento que respeita ou ignora o cancelamento) e guarda os pedidos para o teste conferir. Respostas prontas, boas e ruins, em `src/ai/fake-replies.ts` (dados sintéticos).
@@ -859,6 +862,15 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Arquivos sintéticos sem biblioteca** (`src/ai/synthetic-files.ts`): `textPdf()` escreve um PDF de várias páginas com Helvetica e `WinAnsiEncoding` (acentos do português; caractere fora do Latin-1 é recusado) e `GrayCanvas` desenha um PNG em tons de cinza com uma fonte de pixels 5×7 própria (maiúsculas sem acento, algarismos e `: - . /`). O `ai:check` passou a usar os mesmos geradores. Os testes conferem a tabela de referências do PDF, o PNG e que cada data e peso do gabarito está escrito no arquivo.
    - **Leitura do `.env`** dos dois comandos em `scripts/load-env.ts`.
    - **Roteiro manual** da etapa 2 inteira no README ("Roteiro: a etapa 2 inteira").
+14. **Correções da medição real** (feito em 20/12/2026). O autor rodou o `ai:measure` com o `gemini-3.8-flash`: data, tipo, página e texto copiado vieram certos. Três problemas, corrigidos sem mudar telas nem o esquema enviado:
+   - **Sprints viraram avaliações soltas.** As instruções do plano (`syllabusInstructions()`) agora dizem que etapas, sprints, entregas parciais e partes de um mesmo trabalho não são avaliações: lista-se só o trabalho, e os pesos das etapas ficam no texto da regra de média.
+   - **Peso certo marcado como "não reconhecido".** A IA devolvia "peso 30%" ou "peso 40% da média final". As instruções pedem só o valor ("30%", "0,3"; nunca calcular), e `parseWeightText()` também aceita "peso"/"peso:" antes e "da média (final)"/"da nota (final)" depois da porcentagem. Continua recusando "peso 3", "3,0 pontos", "30" solto e "10% da nota do projeto". Testes para os aceitos e os recusados.
+   - **Limite diário.** O 429 dizia "limit: 20 requests per day ... retry in 11h4m11s", e a fila gastava as 5 tentativas com esperas de minutos. Agora:
+     - **Só o provedor lê o texto do Google** (`isDailyQuota()` e `quotaRetryAfterMs()`, em `src/ai/gemini-provider.ts`): "per day" (também no nome da cota, "PerDay") ou espera maior que 1 hora (`DAILY_LIMIT_MIN_WAIT_MS`), lida de "retry in XhYmZs" ou de `"retryDelay": "Ns"`. Vira `AiDailyLimitError` (`permanent`), que leva só o número `retryAfterMs`; o resto do app nunca lê o texto do Google.
+     - **Processador:** falha na hora, sem contar tentativa, com a mensagem fixa de `dailyLimitMessage()` (`src/domain/ai-retry.ts`): "O limite diário da IA acabou. Tente de novo mais tarde (em cerca de N h).", com as horas arredondadas para cima (11 h 4 min vira 12 h), ou sem o número quando o Google não disse a espera. Tipo guardado: `permanent` (sem migração). "Tentar de novo" continua.
+     - **`ai:measure`:** ao bater no limite diário, para, diz que a cota do dia acabou e lista os casos que não rodaram, sem marcá-los como falhos. O `ai:check` chama o erro de "limite diário" e conclui "não conferido".
+     - O "N h" é calculado na hora da falha: horas depois, a tela continua mostrando o mesmo número.
+   - Testes com o provedor falso (`FakeAiProvider` ganhou a resposta `daily_limit`) e com o cliente falso do SDK; nenhuma chamada real.
 
 **`instrumentation.ts`, conferido em 10/12/2026** (documentação do Next 16.5 em `node_modules/next/dist/docs` e teste num clone do projeto):
 
@@ -993,7 +1005,10 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | O novo horário termina quando o antigo terminaria | Trocar só muda o que vem depois da data; não estende em silêncio um horário que tinha fim |
 | Pré-visualização da troca feita no navegador pela mesma função pura, e tudo conferido de novo no servidor | Resposta na hora sem conta duplicada; o servidor nunca confia no que a tela mostrou |
 | Toni em poses por tela, um só por tela, com `alt` vazio e sem animação | A pose reforça o estado (lendo, esperando, falhou) sem repetir o texto; dois Tonis disputariam a atenção |
-| Caixa fixa com `object-contain` para o Toni, em vez das medidas exatas de cada arquivo | Nada se mexe ao carregar e a caixa não depende de ler os arquivos; o fundo transparente esconde a sobra da caixa |
+| Caixa do Toni com a proporção real de cada pose (medidas passadas pelo autor), `size` = lado maior | Nada se mexe ao carregar, e o texto ao lado fica perto da figura |
+| Limite diário da IA (429 "per day" ou espera de mais de 1 h) vai direto para "falhou", com as horas de espera na mensagem | Esperas de minutos só gastariam as 5 tentativas; o estudante sabe quando tentar de novo |
+| Só o provedor lê o texto do erro do Google; o app recebe um tipo de erro e um número | Trocar de provedor não mexe na fila nem nas telas, e nenhum texto do provedor é guardado |
+| Presença em hora de relógio, com a duração da aula arredondada para a hora inteira e editável; sem minutos por hora-aula | Simples de entender e de conferir; quem tem aula de 50 min corrige a aula à mão |
 | `src/app/error.tsx` com o `tonto`, sem mostrar o erro | Em produção o Next só manda um código; o motivo fica no terminal, e a página diz isso |
 | `AI_PROVIDER=fake` liga um provedor de demonstração, só para teste manual local | Dá para usar e mostrar a tela de revisão antes do provedor real, sem chave nem internet; os testes automáticos seguem com o provedor programado |
 
@@ -1004,8 +1019,6 @@ Decidir com o autor antes da etapa indicada.
 | Pergunta | Etapa |
 | --- | --- |
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
-| Presença por hora: hora-aula ou hora-relógio? Muitos planos escrevem a carga em horas-aula (de 50 min), e a aula gerada pelo horário tem hora-relógio (08:00–11:20 são 3 h 20 min, ou 4 horas-aula). A unidade da carga, do limite e das horas de falta precisa ser a mesma. | 3 |
-| Na avaliação complementar, nota abaixo de 6: a média final fica a de antes, ou o estudante reprova? | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |
 
@@ -1073,7 +1086,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
 - Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e as poses do Toni em `public/brand/mascote/` (abaixo). Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, logo para fundo claro, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
 - **Toni, poses** (`public/brand/mascote/toni-<pose>.webp`, protótipo aprovado pelo autor em 20/12/2026): WebP com fundo transparente, 800 px no lado maior, em retrato, menos `tonto`, em paisagem. Sem fundo branco e sem sombra. O antigo `toni-positivo.png` (quadrado, 640 px) saiu. Ao trocar um arquivo em desenvolvimento, apague `.next/dev/cache/images`, senão o Next continua servindo a versão antiga.
-- **Componente único** `Toni` (`src/components/brand/toni.tsx`): `pose` (padrão `positivo`), `size` (lado maior, a partir de `sm`) e `phoneSize` (no celular, menor). Usa `next/image` numa caixa de tamanho fixo com `object-contain`: quadrada nas poses em retrato e 4:3 no `tonto`, então nada se mexe quando a imagem carrega. Decorativo: `alt=""`, porque a tela já diz tudo em texto. Nenhuma animação (vale também com `prefers-reduced-motion`).
+- **Componente único** `Toni` (`src/components/brand/toni.tsx`): `pose` (padrão `positivo`), `size` (lado maior, a partir de `sm`) e `phoneSize` (no celular, menor). Usa `next/image` numa caixa de tamanho fixo com a proporção real de cada pose (`toniBox()`; largura × altura dos arquivos: acenando 628×800, apontando 593×800, comemorando 676×800, correndo 576×800, estudando 756×800, formatura 553×800, ideia 585×800, jaleco 533×800, positivo 560×800, suando 579×800, tonto 800×560), então nada se mexe quando a imagem carrega. Decorativo: `alt=""`, porque a tela já diz tudo em texto. Nenhuma animação (vale também com `prefers-reduced-motion`).
 - **Uma pose por tela, e nunca mais de um Toni na mesma tela.** Quando a tela já tem um Toni, os outros estados vazios dela ficam compactos, sem ele (`EmptyState compact`, `MaterialList compactEmpty`).
 
 | Tela | Pose | Tamanho (computador / celular) |

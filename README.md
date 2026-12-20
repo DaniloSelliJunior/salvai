@@ -64,7 +64,7 @@ Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falh
 3. Escreva `AI_PROVIDER=gemini` no `.env` e reinicie o `npm run dev`. O terminal diz "Leitura por IA: Gemini, modelo …". `GEMINI_MODEL` troca o modelo (vazio: `gemini-3.8-flash`); vale para o `ai:check` também, e ajuda quando um modelo está sobrecarregado (HTTP 503).
 4. Envie um arquivo seu com **Ler horário** ou **Ler plano**. O app abre a tela da leitura: "Lendo o arquivo…" e, quando a IA responde, a revisão no mesmo lugar. Você pode sair: a etiqueta "Para revisar" aparece na lista de arquivos.
 
-O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite gratuito estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
+O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite por minuto estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se acabar a cota do dia, a leitura falha na hora com "O limite diário da IA acabou" e quantas horas esperar; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
 
 ## Medir a leitura (`npm run ai:measure`)
 
@@ -74,6 +74,7 @@ Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (ne
 2. Para cada arquivo aparecem o tempo e uma linha por conferência: **certo** ou **ERRADO**, com o que a IA leu e o que era esperado. No fim, os totais.
 3. Olhe primeiro **item solto** (uma sprint lida como avaliação separada) e **sem data no plano** (uma data inventada).
 4. Um arquivo que deu 429 ou 503 aparece como "FALHOU": rode de novo só ele, com `npm run ai:measure -- --only <nome>` (os nomes aparecem entre colchetes).
+   - Se a cota do dia acabou (no plano grátis, 20 pedidos por dia no `gemini-3.8-flash`), a medição para e diz em quantas horas tentar. Cada leitura do app gasta pelo menos 1 pedido, e a medição gasta 4: não rode a medição no mesmo dia em que for ler arquivos de verdade.
 5. Para abrir os arquivos que a IA leu: `npm run ai:measure -- --save-files /tmp/salvai-casos`.
 
 ## Testar a revisão da leitura sem IA (`AI_PROVIDER=fake`)
