@@ -1,5 +1,6 @@
 import { Clock } from "lucide-react";
-import { deleteSlotAction, updateSlotAction } from "@/actions/calendar";
+import { deleteSlotAction, replaceSlotAction, updateSlotAction } from "@/actions/calendar";
+import { SlotChangeDialog } from "@/components/calendar/slot-change-dialog";
 import { SlotDialog } from "@/components/calendar/slot-dialog";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -12,7 +13,17 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 type Period = { startDate: string; endDate: string };
 
-export function SlotList({ courseId, slots, term }: { courseId: string; slots: SlotWithLessons[]; term: Period }) {
+export function SlotList({
+  courseId,
+  slots,
+  term,
+  holidays,
+}: {
+  courseId: string;
+  slots: SlotWithLessons[];
+  term: Period;
+  holidays: string[]; // dates, for the lesson counts in the change preview
+}) {
   if (slots.length === 0) {
     return (
       <EmptyState
@@ -33,14 +44,21 @@ export function SlotList({ courseId, slots, term }: { courseId: string; slots: S
             .filter(Boolean)
             .join(" · ")}
           action={
-            <RowActions>
+            <RowActions ownLine>
               <SlotDialog action={updateSlotAction.bind(null, courseId, slot.id)} term={term} slot={slot} />
+              <SlotChangeDialog
+                action={replaceSlotAction.bind(null, courseId, slot.id)}
+                term={term}
+                slot={slot}
+                others={slots.filter((other) => other.id !== slot.id)}
+                holidays={holidays}
+              />
               <DeleteButton
-              action={deleteSlotAction.bind(null, courseId, slot.id)}
-              what="horário"
-              description={`Sai o horário de ${weekdayName(slot.weekday)}, ${slot.startTime}–${slot.endTime} (${describeValidity(slot)})${
-                slot.lessonCount > 0 ? `, junto com ${pluralize(slot.lessonCount, "aula gerada", "aulas geradas")} a partir dele` : ""
-              }.`}
+                action={deleteSlotAction.bind(null, courseId, slot.id)}
+                what="horário"
+                description={`Sai o horário de ${weekdayName(slot.weekday)}, ${slot.startTime}–${slot.endTime} (${describeValidity(slot)})${
+                  slot.lessonCount > 0 ? `, junto com ${pluralize(slot.lessonCount, "aula gerada", "aulas geradas")} a partir dele` : ""
+                }.`}
               />
             </RowActions>
           }

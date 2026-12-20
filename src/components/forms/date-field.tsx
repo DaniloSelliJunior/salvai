@@ -29,6 +29,7 @@ export function DateField({
   min,
   max,
   picker = true,
+  onValueChange,
 }: {
   name: string;
   label: string;
@@ -39,6 +40,8 @@ export function DateField({
   min?: string;
   max?: string;
   picker?: boolean;
+  // What the form would send now, for a dialog that shows a preview.
+  onValueChange?: (value: string) => void;
 }) {
   const [text, setText] = useState(() => isoToBrText(defaultValue));
   const [problem, setProblem] = useState<string>();
@@ -47,6 +50,12 @@ export function DateField({
   const value = dateFieldValue(text);
   const errorId = `${name}-error`;
   const hintId = `${name}-hint`;
+
+  function change(next: string) {
+    setText(next);
+    setProblem(undefined);
+    onValueChange?.(dateFieldValue(next));
+  }
 
   function openPicker() {
     const input = native.current;
@@ -72,10 +81,7 @@ export function DateField({
           maxLength={10}
           required={required}
           value={text}
-          onChange={(event) => {
-            setText(maskDateText(event.currentTarget.value));
-            setProblem(undefined);
-          }}
+          onChange={(event) => change(maskDateText(event.currentTarget.value))}
           onBlur={() => setProblem(dateTextProblem(text, min, max))}
           aria-invalid={shownError ? true : undefined}
           aria-describedby={shownError ? errorId : hint ? hintId : undefined}
@@ -102,9 +108,7 @@ export function DateField({
               max={max}
               className="pointer-events-none absolute right-0 bottom-0 size-px opacity-0"
               onChange={(event) => {
-                if (!event.currentTarget.value) return;
-                setText(isoToBrText(event.currentTarget.value));
-                setProblem(undefined);
+                if (event.currentTarget.value) change(isoToBrText(event.currentTarget.value));
               }}
             />
           </>

@@ -73,12 +73,14 @@ export function SelectField({
   items,
   defaultValue,
   error,
+  onValueChange,
 }: {
   name: string;
   label: string;
   items: { value: string; label: string }[];
   defaultValue?: string;
   error?: string;
+  onValueChange?: (value: string) => void;
 }) {
   const errorId = `${name}-error`;
   return (
@@ -86,7 +88,13 @@ export function SelectField({
       <Label htmlFor={name}>{label}</Label>
       {/* Uncontrolled, so a new default (what was typed, after the server
           refused the form) needs a new Select: the key remounts it. */}
-      <Select key={defaultValue} name={name} items={items} defaultValue={defaultValue}>
+      <Select
+        key={defaultValue}
+        name={name}
+        items={items}
+        defaultValue={defaultValue}
+        onValueChange={(value) => onValueChange?.(value ?? "")}
+      >
         <SelectTrigger
           id={name}
           className="w-full"

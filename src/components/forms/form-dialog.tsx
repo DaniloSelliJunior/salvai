@@ -16,11 +16,14 @@ import { FieldError, useFormAction, type Action } from "@/components/forms/field
 import type { FormState } from "@/actions/form-state";
 
 type State = FormState & { values: Record<string, string> };
+// `blocked` says why the form cannot be sent yet: the button stays focusable
+// (aria-disabled) with that sentence next to it.
+type Submit = { label: string; pending: string; disabled?: boolean; blocked?: string };
 
 // A dialog with a form that runs a Server Function. Closes when the server
 // accepts; reopening starts over. Two kinds of button open it:
 // - "add": neutral "Adicionar ..." with text (the yellow one is "Enviar arquivo");
-// - "edit": pencil icon in a list row, with `initial` filling the form.
+// - "edit": icon in a list row (a pencil by default), with `initial` filling the form.
 export function FormDialog({
   action,
   mode = "add",
@@ -30,16 +33,18 @@ export function FormDialog({
   title,
   description,
   submit,
+  onOpen,
   children,
 }: {
   action: Action;
   mode?: "add" | "edit";
   trigger: string;
-  triggerIcon?: React.ReactNode; // "add" only; a plus sign by default
+  triggerIcon?: React.ReactNode; // a plus sign for "add", a pencil for "edit" by default
   initial?: Record<string, string>;
   title: string;
   description: string;
-  submit: { label: string; pending: string; disabled?: boolean };
+  submit: Submit;
+  onOpen?: () => void; // each opening starts over: the caller resets its own state here
   children: (state: State) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -51,7 +56,9 @@ export function FormDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) setRound((r) => r + 1);
+        if (!next) return;
+        setRound((r) => r + 1);
+        onOpen?.();
       }}
     >
       {mode === "add" ? (
@@ -63,11 +70,12 @@ export function FormDialog({
         <DialogTrigger
           render={<Button variant="ghost" className="size-11 shrink-0 p-0 text-muted-foreground" title={trigger} />}
         >
-          <Pencil aria-hidden />
+          {triggerIcon ?? <Pencil aria-hidden />}
           <span className="sr-only">{trigger}</span>
         </DialogTrigger>
       )}
-      <DialogContent>
+      {/* Scrolls inside when the form is taller than a small phone. */}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogForm
           key={round}
           action={action}
@@ -98,7 +106,7 @@ function DialogForm({
   onDone: () => void;
   title: string;
   description: string;
-  submit: { label: string; pending: string; disabled?: boolean };
+  submit: Submit;
   children: (state: State) => React.ReactNode;
 }) {
   const [sent, formAction, pending] = useFormAction(action, onDone);
@@ -114,7 +122,22 @@ function DialogForm({
       {children(state)}
       <FieldError id="dialog-form-error" message={state.errors.form} />
       <DialogFooter>
-        <Button type="submit" disabled={pending || submit.disabled} className="w-full sm:w-auto">
+        {submit.blocked && (
+          <p id="dialog-form-blocked" className="self-center text-sm text-muted-foreground sm:mr-auto">
+            {submit.blocked}
+          </p>
+        )}
+        <Button
+          type="submit"
+          disabled={pending || submit.disabled}
+          aria-disabled={submit.blocked ? true : undefined}
+          aria-describedby={submit.blocked ? "dialog-form-blocked" : undefined}
+          // Enter in a field also clicks this button, so this stops both.
+          onClick={(event) => {
+            if (submit.blocked) event.preventDefault();
+          }}
+          className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50 sm:w-auto"
+        >
           {pending ? submit.pending : submit.label}
         </Button>
       </DialogFooter>

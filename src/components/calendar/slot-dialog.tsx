@@ -5,7 +5,7 @@ import { Field, SelectField } from "@/components/forms/field";
 import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
 
-const WEEKDAYS = [
+export const WEEKDAYS = [
   { value: "1", label: "Segunda" },
   { value: "2", label: "Terça" },
   { value: "3", label: "Quarta" },
@@ -82,8 +82,8 @@ export function SlotDialog({
           <fieldset className="grid gap-3">
             <legend className="text-sm font-medium">Validade (opcional)</legend>
             <p className="text-sm text-muted-foreground">
-              Vazia, vale o semestre inteiro. Se o horário mudou no meio do semestre, edite o antigo com
-              &quot;Válido até&quot; a véspera da troca e cadastre o novo com &quot;Válido de&quot; na data.
+              Vazia, vale o semestre inteiro. Se o horário mudou no meio do semestre, use
+              &quot;Trocar a partir de…&quot;, ao lado do lápis, na lista de horários.
             </p>
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <DateField

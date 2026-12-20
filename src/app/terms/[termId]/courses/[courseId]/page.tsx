@@ -13,7 +13,7 @@ import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-hea
 import { ConfirmedNotice } from "@/components/readings/confirmed-notice";
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { getDb } from "@/db";
-import { listCourseAssessments, listCourseSlots } from "@/db/calendar";
+import { listCourseAssessments, listCourseSlots, listTermHolidays } from "@/db/calendar";
 import { withReadings } from "@/db/ai-jobs";
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";
@@ -31,6 +31,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
   const position = courses.findIndex((c) => c.id === course.id);
   const materials = withReadings(db, listCourseMaterials(db, course.id));
   const slots = listCourseSlots(db, course.id);
+  const holidays = listTermHolidays(db, term.id).map((holiday) => holiday.date);
   const assessments = listCourseAssessments(db, course.id);
 
   return (
@@ -68,7 +69,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
           >
             Horário
           </SectionTitle>
-          <SlotList courseId={course.id} slots={slots} term={period} />
+          <SlotList courseId={course.id} slots={slots} term={period} holidays={holidays} />
         </section>
 
         <section id="avaliacoes" className="grid scroll-mt-6 gap-4">
