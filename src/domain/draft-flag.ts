@@ -16,6 +16,7 @@ export type DraftFlagCode =
   | "weight_invalid"
   | "kind_missing"
   | "duplicate_name"
+  | "name_taken" // review: the course already has an assessment with this name
   | "weights_sum"
   | "course_mismatch"
   | "course_unmatched"

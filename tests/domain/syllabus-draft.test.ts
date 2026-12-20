@@ -57,7 +57,7 @@ describe("buildSyllabusDraft", () => {
     expect(codes(p1.flags)).toEqual(["date_missing", "weight_missing", "kind_missing"]);
     expect(codes(p2.flags)).toEqual([]);
     expect(draft.listFlags).toEqual([
-      { code: "weights_sum", message: "Os pesos lidos somam 70%, não 100%. Uma avaliação está sem peso." },
+      { code: "weights_sum", message: "Os pesos somam 70%, não 100%. Uma avaliação está sem peso." },
     ]);
     expect(draft.gradingRule).toBeNull();
   });
@@ -122,7 +122,7 @@ describe("buildSyllabusDraft", () => {
   it("marks weights that do not add up to 100%", async () => {
     const reply = syllabusReplies.good.replace('"40 %"', '"30 %"');
     const draft = await draftFrom(reply);
-    expect(draft.listFlags).toEqual([{ code: "weights_sum", message: "Os pesos lidos somam 90%, não 100%." }]);
+    expect(draft.listFlags).toEqual([{ code: "weights_sum", message: "Os pesos somam 90%, não 100%." }]);
   });
 
   it("marks names that repeat by name_key", async () => {

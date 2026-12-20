@@ -57,62 +57,90 @@ export type SyllabusDraftContext = {
   materialCourseId: string | null; // the course the file was sent to, if any
 };
 
+// What was read of one assessment ("as written"), turned into data with its
+// [!]. Also used by the review screen (stage 2, step 10) after a correction,
+// so the rule lives in one place.
+export type AssessmentReading = {
+  name: string;
+  kind: AssessmentKind | null;
+  dateText: string | null;
+  weightText: string | null;
+  page: number | null;
+};
+
+export function readAssessment(read: AssessmentReading, term: TermPeriod): SyllabusDraftAssessment {
+  const period = `${brDate(term.startDate)} a ${brDate(term.endDate)}`;
+  const flags: DraftFlag[] = [];
+
+  let date: string | null = null;
+  if (read.dateText === null) {
+    flags.push({ code: "date_missing", message: "Sem data no plano." });
+  } else {
+    const reading = parseDateText(read.dateText, term);
+    if (reading.kind === "unrecognized") {
+      flags.push({ code: "date_unrecognized", message: `Data não reconhecida: "${read.dateText}". Preencha à mão.` });
+    } else {
+      date = reading.date;
+      if (reading.outsideTerm)
+        flags.push({
+          code: "date_outside_term",
+          message: `A data ${brDate(date)} está fora do semestre (${period}).`,
+        });
+    }
+  }
+
+  let weight: number | null = null;
+  if (read.weightText === null) {
+    flags.push({ code: "weight_missing", message: "Sem peso no plano." });
+  } else {
+    const reading = parseWeightText(read.weightText);
+    if (reading.kind === "weight") weight = reading.fraction;
+    else if (reading.kind === "invalid")
+      flags.push({
+        code: "weight_invalid",
+        message: `Peso inválido: "${read.weightText}" (precisa ser maior que 0% e no máximo 100%).`,
+      });
+    else
+      flags.push({
+        code: "weight_unrecognized",
+        message: `Peso não reconhecido: "${read.weightText}". Preencha à mão.`,
+      });
+  }
+
+  if (read.kind === null)
+    flags.push({ code: "kind_missing", message: "A IA não disse se é prova ou trabalho; ficou como prova." });
+
+  return {
+    name: read.name,
+    kind: read.kind ?? "exam",
+    date,
+    dateText: read.dateText,
+    weight,
+    weightText: read.weightText,
+    page: read.page,
+    flags,
+  };
+}
+
+// The sum of the weights, when it is not 100% (with how many have none).
+// Not blocking: a plan may give the weights elsewhere.
+export function weightsSumFlag(items: { weight: number | null }[]): DraftFlag | null {
+  const weights = items.flatMap((item) => (item.weight === null ? [] : [item.weight]));
+  if (weights.length === 0) return null;
+  const sum = weights.reduce((total, weight) => total + weight, 0);
+  if (Math.round(sum * 10_000) === 10_000) return null;
+  const missing = items.length - weights.length;
+  return {
+    code: "weights_sum",
+    message:
+      `Os pesos somam ${percentText(sum)}%, não 100%.` +
+      (missing > 0 ? ` ${missing === 1 ? "Uma avaliação está" : `${missing} avaliações estão`} sem peso.` : ""),
+  };
+}
+
 export function buildSyllabusDraft(response: SyllabusResponse, context: SyllabusDraftContext): SyllabusDraft {
   const { term } = context;
-  const period = `${brDate(term.startDate)} a ${brDate(term.endDate)}`;
-
-  const assessments = response.assessments.map((read): SyllabusDraftAssessment => {
-    const flags: DraftFlag[] = [];
-
-    let date: string | null = null;
-    if (read.dateText === null) {
-      flags.push({ code: "date_missing", message: "Sem data no plano." });
-    } else {
-      const reading = parseDateText(read.dateText, term);
-      if (reading.kind === "unrecognized") {
-        flags.push({ code: "date_unrecognized", message: `Data não reconhecida: "${read.dateText}". Preencha à mão.` });
-      } else {
-        date = reading.date;
-        if (reading.outsideTerm)
-          flags.push({
-            code: "date_outside_term",
-            message: `A data ${brDate(date)} está fora do semestre (${period}).`,
-          });
-      }
-    }
-
-    let weight: number | null = null;
-    if (read.weightText === null) {
-      flags.push({ code: "weight_missing", message: "Sem peso no plano." });
-    } else {
-      const reading = parseWeightText(read.weightText);
-      if (reading.kind === "weight") weight = reading.fraction;
-      else if (reading.kind === "invalid")
-        flags.push({
-          code: "weight_invalid",
-          message: `Peso inválido: "${read.weightText}" (precisa ser maior que 0% e no máximo 100%).`,
-        });
-      else
-        flags.push({
-          code: "weight_unrecognized",
-          message: `Peso não reconhecido: "${read.weightText}". Preencha à mão.`,
-        });
-    }
-
-    if (read.kind === null)
-      flags.push({ code: "kind_missing", message: "A IA não disse se é prova ou trabalho; ficou como prova." });
-
-    return {
-      name: read.name,
-      kind: read.kind ?? "exam",
-      date,
-      dateText: read.dateText,
-      weight,
-      weightText: read.weightText,
-      page: read.page,
-      flags,
-    };
-  });
+  const assessments = response.assessments.map((read) => readAssessment(read, term));
 
   // Same name_key twice in the plan: the database would refuse the second.
   const counts = new Map<string, number>();
@@ -122,20 +150,8 @@ export function buildSyllabusDraft(response: SyllabusResponse, context: Syllabus
       item.flags.push({ code: "duplicate_name", message: `Há outra avaliação chamada "${item.name}" neste plano.` });
   }
 
-  const listFlags: DraftFlag[] = [];
-  const weights = assessments.flatMap((item) => (item.weight === null ? [] : [item.weight]));
-  if (weights.length > 0) {
-    const sum = weights.reduce((total, weight) => total + weight, 0);
-    if (Math.round(sum * 10_000) !== 10_000) {
-      const missing = assessments.length - weights.length;
-      listFlags.push({
-        code: "weights_sum",
-        message:
-          `Os pesos lidos somam ${percentText(sum)}%, não 100%.` +
-          (missing > 0 ? ` ${missing === 1 ? "Uma avaliação está" : `${missing} avaliações estão`} sem peso.` : ""),
-      });
-    }
-  }
+  const sumFlag = weightsSumFlag(assessments);
+  const listFlags: DraftFlag[] = sumFlag ? [sumFlag] : [];
 
   const { courseId, courseFlags } = linkCourse(response.courseName, context);
   return {
