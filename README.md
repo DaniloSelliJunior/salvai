@@ -56,12 +56,15 @@ Se algo falhar: "faltam migrações" pede `npm run db:migrate`; formato recusado
 Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falhou" e leva ao cadastro manual. Para ligar o Gemini (camada gratuita):
 
 1. Crie uma chave no Google AI Studio e escreva no `.env` (ou no `.env.local`): `GEMINI_API_KEY=<sua chave>`. A chave fica só nesse arquivo, que está fora do Git; o app nunca a mostra.
-2. Rode `npm run ai:check`. Ele faz **quatro chamadas reais** (duas por fluxo), com um PDF e uma imagem inventados na hora, e mostra quatro linhas por fluxo:
+2. Rode `npm run ai:check`. Ele faz **quatro pedidos reais** (duas por fluxo; com uma lista de modelos, cada troca é mais uma chamada), com um PDF e uma imagem inventados na hora, e mostra quatro linhas por fluxo:
    - **tamanho do esquema:** quantos caracteres tem o formato enviado, só para comparar.
    - **com esquema:** o pedido igual ao do app. Precisa dar OK nos dois fluxos para a leitura funcionar.
    - **sem esquema:** o mesmo pedido sem o formato obrigatório da resposta. Serve só de comparação.
    - **conclusão:** se o problema é o esquema, outra parte do pedido, ou se não deu para saber (chave, limite, rede).
-3. Escreva `AI_PROVIDER=gemini` no `.env` e reinicie o `npm run dev`. O terminal diz "Leitura por IA: Gemini, modelo …". `GEMINI_MODEL` troca o modelo (vazio: `gemini-3.8-flash`); vale para o `ai:check` também, e ajuda quando um modelo está sobrecarregado (HTTP 503).
+   - No fim de cada linha de chamada, entre colchetes, qual modelo respondeu (e quais foram tentados antes).
+3. Escreva `AI_PROVIDER=gemini` no `.env` e reinicie o `npm run dev`. O terminal diz "Leitura por IA: Gemini, modelo …". `GEMINI_MODEL` troca o modelo (vazio: `gemini-3.8-flash`) e vale para o `ai:check` e o `ai:measure` também.
+   - **Lista de modelos:** `GEMINI_MODEL=gemini-3.8-flash,gemini-helium` (na ordem de preferência). Se um modelo bateu o limite diário ou está sobrecarregado (HTTP 503), a mesma leitura tenta o próximo da lista. Um modelo sem cota fica de fora até a hora que o Google disse (ou por 1 hora, se não disse); reiniciar o app esquece isso. Outros erros (chave recusada, esquema recusado com 400, rede) não trocam de modelo: aparecem como sempre.
+   - O terminal diz, a cada leitura, qual modelo respondeu (e quais foram pulados). O nome do modelo não é guardado no banco.
 4. Envie um arquivo seu com **Ler horário** ou **Ler plano**. O app abre a tela da leitura: "Lendo o arquivo…" e, quando a IA responde, a revisão no mesmo lugar. Você pode sair: a etiqueta "Para revisar" aparece na lista de arquivos.
 
 O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite por minuto estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se acabar a cota do dia, a leitura falha na hora com "O limite diário da IA acabou" e quantas horas esperar; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
@@ -70,10 +73,10 @@ O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deix
 
 Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (nenhum dado real): um plano com um projeto de 4 sprints que pesam dentro dele, um plano sem datas, um plano com carga horária e frequência no texto e a imagem de um horário semanal.
 
-1. Com a chave no `.env` e `AI_PROVIDER=gemini` (ou `AI_PROVIDER=gemini npm run ai:measure`), rode `npm run ai:measure`. São **quatro chamadas reais**, uma por arquivo.
-2. Para cada arquivo aparecem o tempo e uma linha por conferência: **certo** ou **ERRADO**, com o que a IA leu e o que era esperado. No fim, os totais.
+1. Com a chave no `.env` e `AI_PROVIDER=gemini` (ou `AI_PROVIDER=gemini npm run ai:measure`), rode `npm run ai:measure`. São **quatro pedidos reais**, um por arquivo (com uma lista de modelos, cada troca é mais uma chamada).
+2. Para cada arquivo aparecem o modelo que respondeu (e os tentados antes), o tempo e uma linha por conferência: **certo** ou **ERRADO**, com o que a IA leu e o que era esperado. No fim, os totais.
 3. Olhe primeiro **item solto** (uma sprint lida como avaliação separada) e **sem data no plano** (uma data inventada).
-4. Um arquivo que deu 429 ou 503 aparece como "FALHOU": rode de novo só ele, com `npm run ai:measure -- --only <nome>` (os nomes aparecem entre colchetes).
+4. Um arquivo que deu 429 ou 503 (em todos os modelos da lista) aparece como "FALHOU": rode de novo só ele, com `npm run ai:measure -- --only <nome>` (os nomes aparecem entre colchetes).
    - Se a cota do dia acabou (no plano grátis, 20 pedidos por dia no `gemini-3.8-flash`), a medição para e diz em quantas horas tentar. Cada leitura do app gasta pelo menos 1 pedido, e a medição gasta 4: não rode a medição no mesmo dia em que for ler arquivos de verdade.
 5. Para abrir os arquivos que a IA leu: `npm run ai:measure -- --save-files /tmp/salvai-casos`.
 
