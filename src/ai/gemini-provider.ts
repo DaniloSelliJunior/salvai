@@ -29,7 +29,7 @@ export type GeminiCreateParams = {
     | { type: "document"; data: string; mime_type: string }
     | { type: "image"; data: string; mime_type: string }
   >;
-  response_format: { type: "text"; mime_type: "application/json"; schema: Record<string, unknown> };
+  response_format: { type: "text"; mime_type: "application/json"; schema?: Record<string, unknown> };
   store: false;
   automatic_continuation: false;
 };
@@ -106,7 +106,11 @@ export class GeminiAiProvider implements AiProvider {
           model: this.model,
           system_instruction: request.instructions,
           input: [{ type: "text", text: "Transcreva este arquivo seguindo as instruções." }, fileBlock],
-          response_format: { type: "text", mime_type: "application/json", schema: request.responseSchema },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            ...(request.responseSchema && { schema: request.responseSchema }),
+          },
           // Nothing kept on Google's side for later (free tier keeps a stored
           // interaction for a day); we never continue an interaction.
           store: false,

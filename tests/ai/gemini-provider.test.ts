@@ -68,6 +68,12 @@ describe("GeminiAiProvider", () => {
     expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.8-flash");
   });
 
+  it("leaves the schema out of response_format when the request has none (ai:check control call)", async () => {
+    const { client, calls } = fakeClient(ok("{}"));
+    await new GeminiAiProvider(client).generate({ instructions: "", file: pdf, signal: new AbortController().signal });
+    expect(calls[0].params.response_format).toEqual({ type: "text", mime_type: "application/json" });
+  });
+
   it("returns only the text, and nothing for a blocked, cut or empty answer", async () => {
     const generate = (answer: { status?: string; output_text?: string }) =>
       new GeminiAiProvider(fakeClient(() => Promise.resolve(answer)).client).generate({

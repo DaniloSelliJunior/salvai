@@ -11,7 +11,9 @@ export type AiFile = {
 export type AiRequest = {
   instructions: string; // ours, fixed per flow
   file: AiFile;
-  responseSchema: Record<string, unknown>; // JSON Schema generated from Zod
+  // JSON Schema generated from Zod. Every flow sends it; only the control call
+  // of `npm run ai:check` leaves it out.
+  responseSchema?: Record<string, unknown>;
   signal: AbortSignal; // aborted when the time limit runs out
 };
 

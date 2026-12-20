@@ -1,4 +1,4 @@
-// npm run ai:check: a REAL call to Gemini for each flow (AGENTS.md, stage 2,
+// npm run ai:check: two REAL calls to Gemini for each flow (AGENTS.md, stage 2,
 // step 11), run by hand by the author. It reads GEMINI_API_KEY and
 // GEMINI_MODEL from the environment, from .env.local or from .env, in the
 // same order as Next (the environment wins, then .env.local, then .env).
@@ -27,7 +27,7 @@ async function main() {
     return;
   }
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  console.log(`Conferindo o Gemini com o modelo ${model} (duas chamadas, arquivos sintéticos)…`);
+  console.log(`Conferindo o Gemini com o modelo ${model} (quatro chamadas, arquivos sintéticos)…`);
   const ok = await runAiCheck(new GeminiAiProvider(sdkGeminiClient(apiKey), model), (line) => console.log(line));
   process.exitCode = ok ? 0 : 1;
 }

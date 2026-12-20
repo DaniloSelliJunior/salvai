@@ -109,7 +109,7 @@ export class DemoAiProvider implements AiProvider {
         reject(new AiError("network", "Leitura de demonstração cancelada."));
       });
     });
-    const properties = (request.responseSchema.properties ?? {}) as Record<string, unknown>;
+    const properties = (request.responseSchema?.properties ?? {}) as Record<string, unknown>;
     if ("slots" in properties)
       return demoScheduleReply(knownCourseNames(request.instructions), request.file.mimeType === "application/pdf");
     return demoSyllabusReply(this.today());

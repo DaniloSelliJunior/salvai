@@ -21,39 +21,71 @@ describe("npm run ai:check (no network: fake providers)", () => {
     expect(png.length).toBeLessThan(200);
   });
 
-  it("says OK for each flow and that the schema was accepted", async () => {
-    const provider = new FakeAiProvider([
-      textReply('{"slots":[]}'),
-      textReply(
-        JSON.stringify({ courseName: SECRET_ANSWER, professor: null, assessments: [], gradingRule: null, absenceLimit: null }),
-      ),
-    ]);
+  const schedule = textReply('{"slots":[]}');
+  const syllabus = textReply(
+    JSON.stringify({ courseName: SECRET_ANSWER, professor: null, assessments: [], gradingRule: null, absenceLimit: null }),
+  );
+
+  it("calls each flow with and without the schema: one line per call and the conclusion", async () => {
+    const provider = new FakeAiProvider([schedule, schedule, syllabus, syllabus]);
     const { ok, output } = await run(provider);
     expect(ok).toBe(true);
-    expect(output).toContain("Ler horário (imagem sintética): OK");
-    expect(output).toContain("Ler plano (PDF sintético): OK");
-    expect(output).toContain("anyOf + null: aceito");
-    expect(output).not.toContain(SECRET_ANSWER);
+    expect(output.split("\n")).toEqual([
+      "Ler horário (imagem sintética), com esquema: OK (resposta no formato esperado)",
+      "Ler horário (imagem sintética), sem esquema: OK (resposta no formato esperado)",
+      "Ler horário (imagem sintética), conclusão: o esquema foi aceito e a resposta veio no formato.",
+      "Ler plano (PDF sintético), com esquema: OK (resposta no formato esperado)",
+      "Ler plano (PDF sintético), sem esquema: OK (resposta no formato esperado)",
+      "Ler plano (PDF sintético), conclusão: o esquema foi aceito e a resposta veio no formato.",
+    ]);
+    const [withSchema, control] = provider.requests;
+    expect(withSchema.responseSchema).toBeDefined();
+    expect(control.responseSchema).toBeUndefined();
+    expect(control.instructions).toContain(JSON.stringify(withSchema.responseSchema));
+    expect(control.file).toEqual(withSchema.file);
   });
 
   it("prints only the kind of a bad answer, never its text", async () => {
-    const { ok, output } = await run(new FakeAiProvider([textReply(SECRET_ANSWER), textReply(`{"x":"${SECRET_ANSWER}"}`)]));
+    const bad = [textReply(SECRET_ANSWER), textReply(`{"x":"${SECRET_ANSWER}"}`)];
+    const { ok, output } = await run(new FakeAiProvider([...bad, ...bad]));
     expect(ok).toBe(false);
     expect(output).toContain("falhou: invalid_json");
     expect(output).toContain("falhou: invalid_shape");
+    expect(output).toContain("o esquema foi aceito, mas a resposta veio fora do formato");
     expect(output).not.toContain(SECRET_ANSWER);
   });
 
-  it("tells a rejected key and a probable schema refusal apart", async () => {
-    const rejected = await run({ generate: () => Promise.reject(new AiKeyRejectedError(401)) });
+  const fails = (error: AiError): AiProvider => ({ generate: () => Promise.reject(error) });
+  const refusal = new AiError("permanent", "recusado", { httpStatus: 400 });
+
+  it("blames the schema only when the same request passes without it", async () => {
+    const onlySchema = await run({
+      generate: (request) => (request.responseSchema ? Promise.reject(refusal) : Promise.resolve('{"slots":[]}')),
+    });
+    expect(onlySchema.ok).toBe(false);
+    expect(onlySchema.output).toContain("com esquema: falhou: permanent (HTTP 400)");
+    expect(onlySchema.output).toContain("conclusão: o esquema foi recusado");
+
+    const both = await run(fails(refusal));
+    expect(both.output).toContain("recusado mesmo sem o esquema");
+    expect(both.output).not.toContain("o esquema foi recusado");
+  });
+
+  it("concludes nothing about the schema from a rejected key, a passing failure or another status", async () => {
+    const rejected = await run(fails(new AiKeyRejectedError(401)));
     expect(rejected.output).toContain("a chave não foi aceita pelo Google (HTTP 401)");
     expect(rejected.output).toContain("não conferido (a chave não foi aceita)");
+    const limited = await run(fails(new AiError("rate_limit", "limite", { httpStatus: 429 })));
+    expect(limited.output).toContain("não conferido (limite, rede ou servidor)");
+    const missing = await run(fails(new AiError("permanent", "recusado", { httpStatus: 404 })));
+    expect(missing.output).toContain("não conferido (o pedido falhou por outro motivo");
 
-    const refused = await run({
-      generate: () => Promise.reject(new AiError("permanent", "recusado", { httpStatus: 400 })),
+    // Refused with the schema, but the control hit the limit: still unknown.
+    const mixed = await run({
+      generate: (request) =>
+        Promise.reject(request.responseSchema ? refusal : new AiError("rate_limit", "limite", { httpStatus: 429 })),
     });
-    expect(refused.output).toContain("falhou: permanent (HTTP 400)");
-    expect(refused.output).toContain("provavelmente recusado");
+    expect(mixed.output).toContain("não conferido (limite, rede ou servidor)");
   });
 
   it("prints the provider's explanation of a refusal (detail), which the app never shows", async () => {

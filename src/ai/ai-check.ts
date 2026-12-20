@@ -3,8 +3,8 @@ import { AiError, AiKeyRejectedError, type AiProvider } from "./provider";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 
-// `npm run ai:check` (AGENTS.md, stage 2, step 11): one real call per flow,
-// with tiny synthetic files made in memory, to check the key, the model and
+// `npm run ai:check` (AGENTS.md, stage 2, step 11): two real calls per
+// flow (with our JSON Schema, and a control without it), with tiny synthetic files made in memory, to check the key, the model and
 // that Gemini accepts our JSON Schema. It prints "OK" or the kind of the
 // error with the provider's explanation (AiError.detail, cut and without
 // anything that looks like a key; fine here because the files are
@@ -101,25 +101,60 @@ const describe = (result: CheckResult) => {
   return result.detail ? `${what}. Google: ${result.detail}` : what;
 };
 
-// Runs both checks and prints the summary. Returns true when both are OK.
-export async function runAiCheck(provider: AiProvider, print: (line: string) => void): Promise<boolean> {
-  const schedule = await checkOne(
-    () => requestSchedule(provider, { file: { bytes: samplePng(), mimeType: "image/png" }, courseNames: ["Disciplina Exemplo"] }),
-    parseScheduleResponse,
-  );
-  print(`Ler horário (imagem sintética): ${describe(schedule)}`);
-  const syllabus = await checkOne(
-    () => requestSyllabus(provider, { file: { bytes: samplePdf(), mimeType: "application/pdf" } }),
-    parseSyllabusResponse,
-  );
-  print(`Ler plano (PDF sintético): ${describe(syllabus)}`);
+// The control call: the same request without the schema, which goes as text
+// in the instructions instead. If only the call with the schema is refused,
+// the schema is the cause; if both are, it is something else in the request.
+const withoutSchema = (provider: AiProvider): AiProvider => ({
+  generate: ({ responseSchema, instructions, ...rest }) =>
+    provider.generate({
+      ...rest,
+      instructions: `${instructions}\n\nResponda só com um JSON que siga este JSON Schema:\n${JSON.stringify(responseSchema)}`,
+    }),
+});
 
-  const results = [schedule, syllabus];
-  if (results.some((result) => result.ok)) print("Esquema com anyOf + null: aceito pelo Gemini.");
-  else if (results.some((result) => !result.ok && result.keyRejected))
-    print("Esquema com anyOf + null: não conferido (a chave não foi aceita).");
-  else if (results.every((result) => !result.ok && result.httpStatus === 400))
-    print("Esquema com anyOf + null: provavelmente recusado (HTTP 400 nos dois fluxos). Veja o passo 11 no AGENTS.md: trocar por nullable.");
-  else print("Esquema com anyOf + null: não conferido (o pedido falhou antes; rode de novo mais tarde).");
-  return results.every((result) => result.ok);
+const TRANSIENT = ["rate_limit", "network", "server"];
+const OUT_OF_FORMAT = ["invalid_json", "invalid_shape"];
+// The provider answered, even if the answer did not pass our Zod check.
+const accepted = (result: CheckResult) => result.ok || OUT_OF_FORMAT.includes(result.kind);
+
+function conclusion(schema: CheckResult, control: CheckResult): string {
+  if (schema.ok) return "o esquema foi aceito e a resposta veio no formato.";
+  if (accepted(schema)) return "o esquema foi aceito, mas a resposta veio fora do formato.";
+  if (schema.keyRejected || (!control.ok && control.keyRejected)) return "não conferido (a chave não foi aceita).";
+  if (TRANSIENT.includes(schema.kind) || (!control.ok && TRANSIENT.includes(control.kind)))
+    return "não conferido (limite, rede ou servidor); rode de novo mais tarde.";
+  if (schema.httpStatus !== 400) return "não conferido (o pedido falhou por outro motivo; veja o erro acima).";
+  if (accepted(control)) return "o esquema foi recusado (o mesmo pedido sem ele foi aceito).";
+  return "o pedido é recusado mesmo sem o esquema: há outra causa (modelo, input, store, response_format).";
+}
+
+// Two calls per flow, with and without the schema, and three lines: one per
+// call and the conclusion. Returns true when both calls with the schema (what
+// the app sends) are OK.
+export async function runAiCheck(provider: AiProvider, print: (line: string) => void): Promise<boolean> {
+  const image = { bytes: samplePng(), mimeType: "image/png" };
+  const pdf = { bytes: samplePdf(), mimeType: "application/pdf" };
+  const flows = [
+    {
+      name: "Ler horário (imagem sintética)",
+      call: (p: AiProvider) => requestSchedule(p, { file: image, courseNames: ["Disciplina Exemplo"] }),
+      parse: parseScheduleResponse,
+    },
+    {
+      name: "Ler plano (PDF sintético)",
+      call: (p: AiProvider) => requestSyllabus(p, { file: pdf }),
+      parse: parseSyllabusResponse,
+    },
+  ];
+
+  let allOk = true;
+  for (const { name, call, parse } of flows) {
+    const schema = await checkOne(() => call(provider), parse);
+    print(`${name}, com esquema: ${describe(schema)}`);
+    const control = await checkOne(() => call(withoutSchema(provider)), parse);
+    print(`${name}, sem esquema: ${describe(control)}`);
+    print(`${name}, conclusão: ${conclusion(schema, control)}`);
+    allOk &&= schema.ok;
+  }
+  return allOk;
 }
