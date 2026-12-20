@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 em andamento. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapa 1 de 10 pronta; etapa 2 pronta no código, falta conferir com um semestre real. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
 
 ## O que a primeira versão vai fazer
 
@@ -66,6 +66,16 @@ Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falh
 
 O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite gratuito estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
 
+## Medir a leitura (`npm run ai:measure`)
+
+Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (nenhum dado real): um plano com um projeto de 4 sprints que pesam dentro dele, um plano sem datas, um plano com carga horária e frequência no texto e a imagem de um horário semanal.
+
+1. Com a chave no `.env` e `AI_PROVIDER=gemini` (ou `AI_PROVIDER=gemini npm run ai:measure`), rode `npm run ai:measure`. São **quatro chamadas reais**, uma por arquivo.
+2. Para cada arquivo aparecem o tempo e uma linha por conferência: **certo** ou **ERRADO**, com o que a IA leu e o que era esperado. No fim, os totais.
+3. Olhe primeiro **item solto** (uma sprint lida como avaliação separada) e **sem data no plano** (uma data inventada).
+4. Um arquivo que deu 429 ou 503 aparece como "FALHOU": rode de novo só ele, com `npm run ai:measure -- --only <nome>` (os nomes aparecem entre colchetes).
+5. Para abrir os arquivos que a IA leu: `npm run ai:measure -- --save-files /tmp/salvai-casos`.
+
 ## Testar a revisão da leitura sem IA (`AI_PROVIDER=fake`)
 
 Sem chave ou sem internet, dá para experimentar a tela de revisão com um provedor de demonstração. **É só para teste manual no seu computador:** ele não manda nada para a internet e responde sempre a mesma leitura inventada, qualquer que seja o arquivo.
@@ -91,6 +101,20 @@ Sem chave ou sem internet, dá para experimentar a tela de revisão com um prove
 2. Escolha uma data no meio do semestre e mude o dia ou as horas. A caixa "O que vai acontecer" mostra quantas aulas ficam e quantas são novas.
 3. **Trocar horário**: a lista passa a ter dois horários, o antigo até a véspera e o novo a partir da data. No Calendário, as semanas antes da data continuam iguais.
 4. Com a data no primeiro dia do horário, ou sem mudar nada, o botão fica travado e a caixa diz o motivo.
+
+## Roteiro: a etapa 2 inteira
+
+Confere o critério de pronto da etapa 2: um semestre real é montado só corrigindo detalhes. Use os seus arquivos, com a IA ligada (seção acima).
+
+1. **Semestre e disciplinas:** crie o semestre com as datas reais. No Calendário, **Feriados nacionais**: confira a lista e confirme.
+2. **Horário:** na página do semestre, **Enviar arquivo** com o print do horário (recorte a matrícula) e **Ler horário**. Na revisão, confira cada aula com o print ao lado, corrija o que tiver `[!]`, decida as disciplinas novas e **Confirmar**. O Calendário abre com as aulas.
+3. **Planos de ensino:** em cada disciplina, envie o plano e **Ler plano**. Confira datas e pesos com o PDF ao lado (o **p. N** leva à página), corrija ou aceite os `[!]` e **Confirmar**. As avaliações aparecem na disciplina e as provas no Calendário.
+4. **Calendário:** passe pelas semanas e pelo mês. Feriados riscam as aulas do dia; provas e trabalhos aparecem com a bandeira.
+5. **Sem IA:** acrescente à mão um horário, uma avaliação e um feriado que faltaram. Tudo funciona igual.
+6. **Falha:** com `AI_PROVIDER` vazio, peça uma leitura. Ela termina em "Falhou" com **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
+7. **Troca de horário:** se algum horário mudou no meio do semestre, use as setas da linha (seção acima).
+
+Anote o que precisou corrigir em cada leitura: é a medida real da etapa.
 
 ## Documentação
 

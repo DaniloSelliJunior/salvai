@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 12 feitos (seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 13 feitos (seção 13). Para fechar a etapa, falta o autor rodar `npm run ai:measure` e o roteiro do README com um semestre real.
 
 ## 1. Como trabalhar neste repositório
 
@@ -193,6 +193,7 @@ src/
   search/         (etapa 6) interface de busca (FTS5)
 public/brand/     só os arquivos da marca que alguma tela usa
 tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
+scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
 data/             banco e arquivos enviados (fora do Git)
 ```
 
@@ -255,6 +256,7 @@ Requisitos: Node 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` s
 | `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
 | `npm run lint` | Confere o código com o ESLint |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota; os testes automáticos nunca o rodam |
+| `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
 | `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
 
 - Se o app disser que faltam migrações, rode `npm run db:migrate`.
@@ -667,7 +669,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 ### Como medir
 
-Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
+Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
 
 ## 12. Memória e RAG
 
@@ -846,7 +848,17 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Ação** (`replaceSlotAction`, `src/actions/calendar.ts`): `parseSlotChange()` usa o `slotSchema(term)` do cadastro manual e exige a data. Nada da pré-visualização é enviado nem confiado. Testes de ações em `tests/actions/`.
    - **Tela** (`SlotChangeDialog`, `src/components/calendar/slot-change-dialog.tsx`): botão neutro de setas entre o lápis e a lixeira; diálogo com a data (seletor limitado ao semestre), dia da semana, local, início e fim, já com os valores atuais menos a data. A caixa "O que vai acontecer" chama `previewSlotChange()` no navegador, a mesma função, sem conta duplicada: "Até 10/01: segunda, 08:00–10:00 · 21 aulas, não mudam." e "De 11/01 em diante: segunda, 10:00–12:00 · 5 aulas novas (as antigas depois dessa data saem)." Horário que já tinha fim mostra "De X até Y". Dado que falta ou nada mudado aparece neutro; problema de verdade, em terracota. Nos dois casos, "Trocar horário" fica com `aria-disabled` e a frase ao lado.
    - **No celular:** os três botões da linha do horário descem para uma linha própria (`RowActions ownLine`), e todo `FormDialog` mais alto que a tela rola por dentro.
-13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" no README.
+13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" no README. (Feito em 20/12/2026; a medição com o Gemini é rodada pelo autor, porque gasta a cota.)
+   - **`npm run ai:measure`** (`scripts/ai-measure.ts`, regra em `src/ai/measure.ts`): escolhe o provedor como o app (`chooseAiProvider()`, pelo `AI_PROVIDER`; sem provedor, avisa e sai com erro) e lê cada arquivo **pelo mesmo caminho do app**: as nossas instruções e o esquema (`requestSyllabus()`, `requestSchedule()`), a conferência do Zod e a normalização do rascunho (`buildSyllabusDraft()`, `buildScheduleDraft()`). Compara o rascunho com o gabarito e imprime, por arquivo, o tempo da chamada, uma linha por conferência ("certo" ou "ERRADO") e as linhas "só informação"; no fim, os totais por tipo de conferência e o tempo total. Uma chamada por arquivo, sem novas tentativas: um 429 ou um 503 aparece como arquivo que falhou (rode de novo depois, ou com `--only`). Como os arquivos são sintéticos, pode mostrar o que a IA leu e a explicação do Google num erro; nunca a chave.
+   - **Arquivos** (`src/ai/measure-cases.ts`), gerados pelo código a cada execução, sem nenhum dado real (nomes "Exemplo" e "Fulano"), no semestre fixo de 03/08/2026 a 18/12/2026:
+     - **Pesos aninhados** (`pesos-aninhados`): P1 e P2 de 30% e um projeto de 40% com 4 sprints, cada uma com data e peso **dentro do projeto**. Certo: três avaliações; cada sprint lida como avaliação é "item solto". O projeto pode ficar sem data ou com a da última entrega.
+     - **Sem datas** (`sem-datas`): P1, P2 e lista com peso e "data a definir", com o período do semestre escrito no cabeçalho. Qualquer data no rascunho é "data inventada".
+     - **Carga horária** (`carga-horaria`): "60 horas", "75%" e "15 horas" no texto da página 1, as provas na página 2. Confere o limite de faltas copiado e as páginas; a carga horária junto do texto copiado é "só informação", porque o esquema de hoje não a pede (seção 9, "Presença").
+     - **Horário semanal** (`horario-semanal`, PNG): grade de segunda a sexta em letras maiúsculas sem acento, como num print do sistema da faculdade, com duas disciplinas que o semestre já tem ("Cálculo I" e "Algoritmos e Programação", ligadas por `name_key`), uma nova ("Física Experimental") e uma aula que termina às 17:20.
+   - **O que é conferido:** no plano, cada avaliação do gabarito (lida, data, peso, tipo e página), itens soltos, itens a mais e os trechos copiados (regra de média e limite de faltas, com a página); no horário, cada aula (lida pela disciplina, dia e início; fim, local e ligação com a disciplina existente ou nova) e aulas a mais. A disciplina é comparada por `nameKey()`, como no app.
+   - **Arquivos sintéticos sem biblioteca** (`src/ai/synthetic-files.ts`): `textPdf()` escreve um PDF de várias páginas com Helvetica e `WinAnsiEncoding` (acentos do português; caractere fora do Latin-1 é recusado) e `GrayCanvas` desenha um PNG em tons de cinza com uma fonte de pixels 5×7 própria (maiúsculas sem acento, algarismos e `: - . /`). O `ai:check` passou a usar os mesmos geradores. Os testes conferem a tabela de referências do PDF, o PNG e que cada data e peso do gabarito está escrito no arquivo.
+   - **Leitura do `.env`** dos dois comandos em `scripts/load-env.ts`.
+   - **Roteiro manual** da etapa 2 inteira no README ("Roteiro: a etapa 2 inteira").
 
 **`instrumentation.ts`, conferido em 10/12/2026** (documentação do Next 16.5 em `node_modules/next/dist/docs` e teste num clone do projeto):
 
@@ -926,6 +938,9 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | `store: false` em todo pedido ao Gemini | Na camada gratuita o Google guardaria a conversa por 1 dia; o app não usa a conversa guardada, e o arquivo do estudante fica menos tempo lá |
 | Chave recusada (401, 403) com a mensagem fixa "A chave da IA não foi aceita pelo Google."; nenhuma mensagem do provedor é guardada ou mostrada no app (só o `ai:check`, com arquivos sintéticos, mostra o `detail`) | Diz ao estudante o que fazer sem arriscar copiar a chave ou o conteúdo do arquivo |
 | `npm run ai:check` com arquivos sintéticos montados na memória, rodado só à mão | Confere chave, modelo e esquema de verdade sem enviar dados reais e sem testes automáticos gastarem cota |
+| `ai:measure` com arquivos sintéticos gerados pelo código, e o gabarito no mesmo arquivo | Nenhum dado real no repositório nem enviado ao Google; mudar um arquivo obriga a olhar o gabarito ao lado. Custo: os arquivos são mais limpos que um plano escaneado de verdade, então a medição é um piso, não a qualidade real |
+| `ai:measure` lê pelo mesmo caminho do app (instruções, esquema, Zod, normalização) | Mede o que o estudante veria na revisão, não uma chamada diferente |
+| Fonte de pixels própria para a imagem do horário, em vez de desenhar texto com o `sharp` | O `sharp` só chega como dependência do Next e precisaria das fontes do sistema; a fonte própria dá a mesma imagem em qualquer computador |
 | `ai:check` com chamada de controle sem o esquema | Um 400 sozinho não diz se a culpa é do esquema ou do resto do pedido. Custo: quatro chamadas da cota em vez de duas |
 | Campo que pode ser vazio enviado como lista de tipos (`["string", "null"]`), não `nullable` nem `anyOf` | É a única forma que a documentação do Gemini descreve |
 | Esquema enviado ao Gemini só com o formato; os limites ficam no Zod, depois da resposta | Com os limites o Google recusa o esquema ("too many states"); conferir depois dá a mesma garantia. Custo: uma resposta que passe do limite só é recusada depois de gastar a chamada |
