@@ -191,7 +191,7 @@ src/
   config.ts       leitura das variáveis de ambiente
   ai/             (etapa 2) interface do provedor, implementações e um arquivo por fluxo
   search/         (etapa 6) interface de busca (FTS5)
-public/brand/     só os arquivos da marca que alguma tela usa
+public/brand/     só os arquivos da marca que alguma tela usa (exceção: poses do Toni reservadas, seção 16)
 tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
 scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
 data/             banco e arquivos enviados (fora do Git)
@@ -992,6 +992,9 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | Trocar no primeiro dia de vigência (ou antes) é recusado e aponta "Editar" | Não sobraria nenhum dia do horário antigo: é uma correção, não uma troca |
 | O novo horário termina quando o antigo terminaria | Trocar só muda o que vem depois da data; não estende em silêncio um horário que tinha fim |
 | Pré-visualização da troca feita no navegador pela mesma função pura, e tudo conferido de novo no servidor | Resposta na hora sem conta duplicada; o servidor nunca confia no que a tela mostrou |
+| Toni em poses por tela, um só por tela, com `alt` vazio e sem animação | A pose reforça o estado (lendo, esperando, falhou) sem repetir o texto; dois Tonis disputariam a atenção |
+| Caixa fixa com `object-contain` para o Toni, em vez das medidas exatas de cada arquivo | Nada se mexe ao carregar e a caixa não depende de ler os arquivos; o fundo transparente esconde a sobra da caixa |
+| `src/app/error.tsx` com o `tonto`, sem mostrar o erro | Em produção o Next só manda um código; o motivo fica no terminal, e a página diz isso |
 | `AI_PROVIDER=fake` liga um provedor de demonstração, só para teste manual local | Dá para usar e mostrar a tela de revisão antes do provedor real, sem chave nem internet; os testes automáticos seguem com o provedor programado |
 
 ## 15. Em aberto
@@ -1068,8 +1071,26 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Marca
 
 - Logo: "salvaí" em caixa baixa, com o acento do "i" amarelo. Nada de selo em caixa alta, faixa "Toni avisa" no topo ou folha no acento.
-- Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e `public/brand/mascote/toni-positivo.png` na ilustração do Toni. Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, logo para fundo claro, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
-- A ilustração do Toni (`mascote/toni-positivo.png`) tem fundo transparente, quadrada, 640 px. Ao trocar o arquivo em desenvolvimento, apague `.next/dev/cache/images`, senão o Next continua servindo a versão antiga.
+- Em uso: `public/brand/logo/salvai-horizontal-escuro.svg` no topo do menu grafite (Toni com contorno marrom-escuro mais grosso e cores um pouco mais saturadas, para não parecer apagado em 47 px de altura; "salvaí" em `#F1F5F9` com o acento amarelo) e as poses do Toni em `public/brand/mascote/` (abaixo). Ícones do navegador em `src/app/` (`icon.svg`, `favicon.ico`, `apple-icon.png`), copiados do guia. Os demais arquivos do pacote da marca (logos em PNG grande, logo para fundo claro, símbolo, tamanhos de favicon) foram removidos porque nenhuma tela os usa; estão no histórico do Git e no repositório `visual-identity-guide`.
+- **Toni, poses** (`public/brand/mascote/toni-<pose>.webp`, protótipo aprovado pelo autor em 20/12/2026): WebP com fundo transparente, 800 px no lado maior, em retrato, menos `tonto`, em paisagem. Sem fundo branco e sem sombra. O antigo `toni-positivo.png` (quadrado, 640 px) saiu. Ao trocar um arquivo em desenvolvimento, apague `.next/dev/cache/images`, senão o Next continua servindo a versão antiga.
+- **Componente único** `Toni` (`src/components/brand/toni.tsx`): `pose` (padrão `positivo`), `size` (lado maior, a partir de `sm`) e `phoneSize` (no celular, menor). Usa `next/image` numa caixa de tamanho fixo com `object-contain`: quadrada nas poses em retrato e 4:3 no `tonto`, então nada se mexe quando a imagem carrega. Decorativo: `alt=""`, porque a tela já diz tudo em texto. Nenhuma animação (vale também com `prefers-reduced-motion`).
+- **Uma pose por tela, e nunca mais de um Toni na mesma tela.** Quando a tela já tem um Toni, os outros estados vazios dela ficam compactos, sem ele (`EmptyState compact`, `MaterialList compactEmpty`).
+
+| Tela | Pose | Tamanho (computador / celular) |
+| --- | --- | --- |
+| Novo semestre, quando ainda não há nenhum ("Início") | `acenando` (com semestres já cadastrados, `positivo`) | 200 px, só a partir de `md`, como antes |
+| Estado vazio de página com ação (ex.: semestre sem disciplinas) | `apontando` | 140 / 110 |
+| Materiais vazios (disciplina; arquivos do semestre) | `estudando` | 140 / 110 |
+| Leitura: "Lendo o arquivo…" | `jaleco` | 150 / 110 |
+| Leitura: esperando nova tentativa (limite da IA, e também rede ou servidor) | `suando` | 150 / 110 |
+| Leitura: "Falhou" e página de erro do app (`src/app/error.tsx`) | `tonto` | 230 / 180 de largura |
+| Revisão da leitura, ao lado do título (`PageHeader before`) | `ideia` | 130 / 72 |
+| Leitura confirmada: aviso verde depois do Confirmar (`ConfirmedNotice`) e leitura já concluída | `positivo` | 96 / 64 no aviso; 120 / 100 na leitura concluída |
+| Semestre totalmente configurado | `comemorando` | **pendente** (abaixo) |
+| Etapa 3 | `correndo` e `formatura` | reservadas, ainda sem uso |
+
+- **Pendente:** `comemorando` aparece uma vez só, quando o semestre fica totalmente configurado. Isso exige guardar que já foi mostrado (estado novo, no banco ou no navegador) e definir o que é "totalmente configurado" (disciplinas, horários, planos lidos?). A pose está pronta no componente; decidir com o autor antes de usar.
+- **Pendente:** a página 404 é a padrão do Next, em inglês ("This page could not be found"). Uma `not-found.tsx` em português, com ou sem Toni, fica para quando o autor decidir a pose.
 
 ### Layout
 
@@ -1078,7 +1099,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). Sem abas por enquanto: as abas da seção 7.4 voltam com a tela de notas (etapa 3).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta mostra o estado da última leitura da IA (passo 9 da etapa 2); no celular, ela mostra só o ícone, e o texto fica para o leitor de tela. Leitura que falhou ganha, embaixo da linha, a mensagem e o botão "Cadastrar à mão".
-- **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`), para a tela não mostrar três Tonis.
+- **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`), na pose do assunto (`apontando` ou `estudando`, tabela acima). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`), e também onde a tela já mostra outro Toni.
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
 - **Calendário:** no topo, a caixa "Feriados e dias sem aula" (fundo `no-class`, borda `no-class-edge`, quadrado do ícone `no-class-icon` com ícone `on-solid`, etiquetas brancas). Abaixo, o controle segmentado Semana/Mês (fundo `muted`; ativo `surface` com borda `graphite` e degrau), anterior/próximo/Hoje e o período. **Semana:** `<table>` com cabeçalhos dos dias em cartão `muted` (hoje com borda `link` e degrau; feriado em `no-class-cell` tracejado `no-class-dash`); aula em bloco claro da cor da disciplina (`courseTone()`: fundo a 10%, borda a 35%, degrau na cor, texto no tom `-edge`), selo `xs` de 20 px; aula riscada em `no-class-cell` tracejado com texto `no-class-text`; prova em cartão branco com borda da cor da disciplina (`courseOutline()`) e bandeira. **Mês:** dias em cartões brancos (feriado em `no-class-cell` tracejado; hoje com borda `link` e degrau), esmaecidos fora do mês (30%) ou do semestre (50%). Legenda no rodapé, acima de uma borda. Detalhes na seção 7.5.
