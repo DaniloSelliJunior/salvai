@@ -7,7 +7,7 @@ import type { MaterialReading } from "@/db/ai-jobs";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/actions/readings", () => ({ dismissReadingAction: vi.fn() }));
+vi.mock("@/actions/readings", () => ({ dismissReadingAction: vi.fn(), retryReadingAction: vi.fn() }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -62,7 +62,8 @@ describe("MaterialList", () => {
     // A file of the term goes to the list of courses; a course file, to the
     // assessments of its course.
     expect(links).toEqual(["/terms/t1#disciplinas", "/terms/t1/courses/c1#avaliacoes"]);
-    // "Dispensar" hides the failure; "Tentar de novo" comes with step 11.
+    // "Tentar de novo" puts it back in the queue; "Dispensar" hides it.
+    expect(screen.getAllByRole("button", { name: "Tentar de novo" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Dispensar" })).toHaveLength(2);
   });
 

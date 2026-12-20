@@ -10,6 +10,7 @@ import { isUuid } from "@/actions/form-state";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/db/users";
 import { type ConfirmFailure, confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
+import { retryFailedReading } from "@/services/retry-reading";
 
 const GONE: ConfirmFailure = { ok: false, reason: "not_found" };
 
@@ -47,5 +48,15 @@ export async function dismissReadingAction(jobId: string): Promise<void> {
   if (!isUuid(jobId)) return;
   const user = await getCurrentUser();
   dismissFailedReading(await getDb(), user.id, jobId);
+  revalidatePath("/", "layout");
+}
+
+// "Tentar de novo" on a failed reading (a form action): back to the queue,
+// and the processor is woken. Refreshed either way, so a reading that is no
+// longer "Falhou" just shows its real state.
+export async function retryReadingAction(jobId: string): Promise<void> {
+  if (!isUuid(jobId)) return;
+  const user = await getCurrentUser();
+  retryFailedReading(await getDb(), user.id, jobId);
   revalidatePath("/", "layout");
 }

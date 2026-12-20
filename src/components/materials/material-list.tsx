@@ -8,10 +8,11 @@ import {
   FileText,
   LoaderCircle,
   PencilLine,
+  RotateCcw,
   TriangleAlert,
   X,
 } from "lucide-react";
-import { dismissReadingAction } from "@/actions/readings";
+import { dismissReadingAction, retryReadingAction } from "@/actions/readings";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -128,6 +129,12 @@ export function MaterialList({
                       <PencilLine />
                       Cadastrar à mão
                     </Link>
+                    <form action={retryReadingAction.bind(null, reading.jobId)}>
+                      <Button type="submit" variant="outline">
+                        <RotateCcw aria-hidden />
+                        Tentar de novo
+                      </Button>
+                    </form>
                     {/* Hides the failure from the list; the file stays. */}
                     <form action={dismissReadingAction.bind(null, reading.jobId)}>
                       <Button type="submit" variant="ghost" className="text-muted-foreground">
