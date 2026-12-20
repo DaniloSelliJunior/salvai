@@ -1,6 +1,7 @@
 import { and, asc, count, eq, ne, sql } from "drizzle-orm";
 import { nameFields } from "../domain/name-key";
 import type { AssessmentInput, AssessmentKind, HolidayInput, SlotInput } from "../domain/schemas";
+import { planSlotChange, type SlotChange, type SlotChangeRefusal } from "../domain/replace-slot";
 import { findSlotConflict } from "../domain/slot-conflict";
 import type { AgendaEntry } from "../domain/week-agenda";
 import { syncTermLessonsIn, type Tx } from "./lessons";
@@ -110,6 +111,43 @@ export function updateScheduleSlot(db: Db, course: CourseRef, slotId: string, in
       const slot = tx.update(scheduleSlots).set(input).where(eq(scheduleSlots.id, slotId)).returning().get();
       syncTermLessonsIn(tx, course.termId);
       return { ok: true, value: slot };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+export type ReplaceSlotResult =
+  | { ok: true; value: { previous: ScheduleSlot; next: ScheduleSlot } }
+  | { ok: false; reason: "not_found" }
+  | SlotChangeRefusal;
+
+// Changes the class from a date on (domain/replace-slot.ts): shortens the old
+// slot to the day before and creates the new one, then recalculates the
+// lessons. Those until the day before belong to the old slot and keep their
+// ids; its later ones go and the new slot's come in. The new slot has no
+// source file: the old file does not show it. All in one transaction: any
+// failure leaves the old slot as it was.
+export function replaceSlotFrom(db: Db, course: CourseRef, slotId: string, change: SlotChange): ReplaceSlotResult {
+  return db.transaction(
+    (tx): ReplaceSlotResult => {
+      const term = tx.select().from(terms).where(eq(terms.id, course.termId)).get();
+      const slots = tx.select().from(scheduleSlots).where(eq(scheduleSlots.courseId, course.id)).all();
+      const slot = slots.find((candidate) => candidate.id === slotId);
+      if (!term || !slot) return { ok: false, reason: "not_found" };
+
+      const others = slots.filter((candidate) => candidate.id !== slotId);
+      const plan = planSlotChange(slot, change, others, term);
+      if (!plan.ok) return plan;
+
+      const previous = tx
+        .update(scheduleSlots)
+        .set({ validUntil: plan.oldValidUntil })
+        .where(eq(scheduleSlots.id, slotId))
+        .returning()
+        .get();
+      const next = insertSlotIn(tx, course, plan.next);
+      syncTermLessonsIn(tx, course.termId);
+      return { ok: true, value: { previous, next } };
     },
     { behavior: "immediate" },
   );

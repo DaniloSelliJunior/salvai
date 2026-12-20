@@ -12,6 +12,7 @@ import {
   listCourseSlots,
   listTermAgenda,
   listTermHolidays,
+  replaceSlotFrom,
   updateAssessment,
   updateHoliday,
   updateScheduleSlot,
@@ -109,6 +110,88 @@ describe("createScheduleSlot", () => {
     const otherCourse = s.course(otherTerm.id, "Cálculo");
     createScheduleSlot(db, otherCourse, monday());
     expect(createScheduleSlot(db, course, monday()).ok).toBe(true);
+  });
+});
+
+describe("replaceSlotFrom", () => {
+  const afternoon = { validFrom: "2026-10-05", weekday: 1, startTime: "14:00", endTime: "16:00", location: "Lab 3" };
+  const allSlots = () => db.select().from(scheduleSlots).orderBy(scheduleSlots.id).all();
+  const allLessons = () => db.select().from(lessons).orderBy(lessons.id).all();
+
+  function withSlot(values: Partial<SlotInput> = {}) {
+    const { term, course } = setup();
+    const created = createScheduleSlot(db, course, monday(values));
+    if (!created.ok) throw new Error("expected ok");
+    return { term, course, old: created.value };
+  }
+
+  it("keeps the past lessons with the same ids and swaps the ones from the date on", () => {
+    const { course, old } = withSlot();
+    const before = allLessons();
+    const past = before.filter((lesson) => lesson.date < "2026-10-05");
+
+    const result = replaceSlotFrom(db, course, old.id, afternoon);
+    if (!result.ok) throw new Error("expected ok");
+    const { previous, next } = result.value;
+    expect(previous).toMatchObject({ id: old.id, startTime: "08:00", validFrom: null, validUntil: "2026-10-04" });
+    expect(next).toMatchObject({ ...afternoon, validUntil: null, courseId: course.id, termId: course.termId });
+
+    const after = allLessons();
+    expect(after.filter((lesson) => lesson.slotId === old.id)).toEqual(past);
+    expect(past).toHaveLength(8);
+    expect(lessonDates(next.id)).toHaveLength(10);
+    expect(lessonDates(next.id)[0]).toBe("2026-10-05");
+    const kept = new Set(before.map((lesson) => lesson.id));
+    expect(after.filter((lesson) => lesson.slotId === next.id && kept.has(lesson.id))).toEqual([]);
+    expect(after.filter((lesson) => lesson.date === "2026-10-05")).toHaveLength(1);
+  });
+
+  it("gives the new slot the end of validity, but not the source file", () => {
+    const { term, course, old } = withSlot({ validUntil: "2026-10-31" });
+    const material = s.material(term.id);
+    db.update(scheduleSlots).set({ sourceMaterialId: material.id }).where(eq(scheduleSlots.id, old.id)).run();
+    const result = replaceSlotFrom(db, course, old.id, afternoon);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.value.previous.sourceMaterialId).toBe(material.id);
+    expect(result.value.next).toMatchObject({ sourceMaterialId: null, validUntil: "2026-10-31" });
+    expect(lessonDates(result.value.next.id)).toEqual(["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"]);
+  });
+
+  it("skips the holidays in the new lessons too", () => {
+    const { term, course, old } = withSlot();
+    createHoliday(db, term.id, { title: "Aparecida", date: "2026-10-12" });
+    const result = replaceSlotFrom(db, course, old.id, afternoon);
+    if (!result.ok) throw new Error("expected ok");
+    expect(lessonDates(result.value.next.id)).not.toContain("2026-10-12");
+  });
+
+  it("changes nothing on a conflict or another refusal", () => {
+    const { course, old } = withSlot();
+    createScheduleSlot(db, course, monday({ startTime: "15:00", endTime: "17:00" }));
+    const before = { slots: allSlots(), lessons: allLessons() };
+    expect(replaceSlotFrom(db, course, old.id, afternoon)).toMatchObject({ ok: false, reason: "conflict" });
+    expect(replaceSlotFrom(db, course, old.id, { ...afternoon, validFrom: "2026-08-05" })).toMatchObject({
+      ok: false,
+      reason: "first_day",
+    });
+    expect({ slots: allSlots(), lessons: allLessons() }).toEqual(before);
+  });
+
+  it("undoes the shortened slot when the write fails halfway", () => {
+    const { course, old } = withSlot();
+    const before = { slots: allSlots(), lessons: allLessons() };
+    // Fails at the very end: the old slot is already shortened, the new one
+    // created and the old lessons removed.
+    db.run("CREATE TRIGGER no_lessons BEFORE INSERT ON lessons BEGIN SELECT RAISE(ABORT, 'simulated'); END");
+    expect(() => replaceSlotFrom(db, course, old.id, afternoon)).toThrow();
+    expect({ slots: allSlots(), lessons: allLessons() }).toEqual(before);
+  });
+
+  it("does not touch a slot of another course", () => {
+    const { term, old } = withSlot();
+    const physics = s.course(term.id, "Física");
+    expect(replaceSlotFrom(db, physics, old.id, afternoon)).toEqual({ ok: false, reason: "not_found" });
+    expect(allSlots()).toHaveLength(1);
   });
 });
 

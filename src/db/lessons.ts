@@ -14,7 +14,8 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 // holidays, using generateLessons(). It compares by (slot, date): lessons that
 // still exist keep their id, missing ones are added and the rest removed. That
 // keeps future links (materials, from stage 4) on lessons that did not change.
-// Step 12 of stage 2 adds the "only from a date on" rule for schedule changes.
+// A schedule change from a date is two slots (replaceSlotFrom), so the same
+// comparison leaves the past lessons alone.
 //
 // One synchronous transaction: better-sqlite3 refuses async functions here.
 export function syncTermLessons(db: Db, termId: string): SyncResult {
