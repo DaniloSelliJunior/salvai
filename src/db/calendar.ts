@@ -65,6 +65,17 @@ function slotConflict(tx: Tx, course: CourseRef, input: SlotInput, exceptId?: st
   return findSlotConflict({ courseId: course.id, ...input }, others, term);
 }
 
+// Inserts a slot inside an open transaction, without the conflict check or
+// the lessons: the caller does both (createScheduleSlot below, and the AI
+// review confirmation, which checks every slot first and syncs once).
+export function insertSlotIn(tx: Tx, course: CourseRef, input: SlotInput, sourceMaterialId: string | null = null) {
+  return tx
+    .insert(scheduleSlots)
+    .values({ termId: course.termId, courseId: course.id, ...input, sourceMaterialId })
+    .returning()
+    .get();
+}
+
 // Refuses a slot that conflicts with another of the same course and names
 // the one it conflicts with.
 export function createScheduleSlot(db: Db, course: CourseRef, input: SlotInput): SlotResult {
@@ -73,11 +84,7 @@ export function createScheduleSlot(db: Db, course: CourseRef, input: SlotInput):
       const conflict = slotConflict(tx, course, input);
       if (conflict) return { ok: false, reason: "conflict", conflict };
 
-      const slot = tx
-        .insert(scheduleSlots)
-        .values({ termId: course.termId, courseId: course.id, ...input })
-        .returning()
-        .get();
+      const slot = insertSlotIn(tx, course, input);
       syncTermLessonsIn(tx, course.termId);
       return { ok: true, value: slot };
     },
@@ -267,36 +274,46 @@ function catchDuplicate(write: () => AssessmentResult): AssessmentResult {
   }
 }
 
+// The file and page an assessment was read from (AI review); empty when
+// typed by hand.
+export type AssessmentSource = { materialId: string; page: number | null };
+
 // With a date, the assessment gets its exam or assignment event (same name
 // and kind) on the calendar; without one, it has no event until a date is
-// known, but keeps its kind.
+// known, but keeps its kind. Inside an open transaction: used by
+// createAssessment() and by the AI review confirmation.
+export function insertAssessmentIn(tx: Tx, course: CourseRef, input: AssessmentInput, source?: AssessmentSource) {
+  const origin = {
+    sourceMaterialId: source?.materialId ?? null,
+    sourcePage: source?.page ?? null,
+  };
+  const event = input.date
+    ? tx
+        .insert(events)
+        .values({ termId: course.termId, courseId: course.id, kind: input.kind, title: input.name, date: input.date, ...origin })
+        .returning()
+        .get()
+    : undefined;
+  return tx
+    .insert(assessments)
+    .values({
+      termId: course.termId,
+      courseId: course.id,
+      ...nameFields(input.name),
+      kind: input.kind,
+      weight: input.weight,
+      eventId: event?.id ?? null,
+      ...origin,
+    })
+    .returning()
+    .get();
+}
+
 export function createAssessment(db: Db, course: CourseRef, input: AssessmentInput): AssessmentResult {
   return catchDuplicate(() =>
-    db.transaction(
-      (tx) => {
-        const event = input.date
-          ? tx
-              .insert(events)
-              .values({ termId: course.termId, courseId: course.id, kind: input.kind, title: input.name, date: input.date })
-              .returning()
-              .get()
-          : undefined;
-        const assessment = tx
-          .insert(assessments)
-          .values({
-            termId: course.termId,
-            courseId: course.id,
-            ...nameFields(input.name),
-            kind: input.kind,
-            weight: input.weight,
-            eventId: event?.id ?? null,
-          })
-          .returning()
-          .get();
-        return { ok: true as const, value: assessment };
-      },
-      { behavior: "immediate" },
-    ),
+    db.transaction((tx) => ({ ok: true as const, value: insertAssessmentIn(tx, course, input) }), {
+      behavior: "immediate",
+    }),
   );
 }
 

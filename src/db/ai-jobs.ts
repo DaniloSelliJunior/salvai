@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { INTERRUPTED_MESSAGE, type RetryDecision, decideAfterFailure } from "@/domain/ai-retry";
 import type { Db } from "./open";
-import { type AiJobErrorKind, type AiJobFlow, type AiJobStatus, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks } from "./schema";
+import { type AiJobErrorKind, type AiJobFlow, type AiJobStatus, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks, terms } from "./schema";
 import type { Tx } from "./lessons";
 
 // AI readings (ai_jobs) and the lock that lets a single processor take them
@@ -197,4 +197,38 @@ export function latestReadings(db: Db, materialIds: string[]): Map<string, Mater
 export function withReadings<T extends { id: string }>(db: Db, list: T[]): (T & { reading: MaterialReading | null })[] {
   const readings = latestReadings(db, list.map((m) => m.id));
   return list.map((m) => ({ ...m, reading: readings.get(m.id) ?? null }));
+}
+
+export type UserReading = {
+  job: typeof aiJobs.$inferSelect;
+  material: typeof materials.$inferSelect;
+  term: typeof terms.$inferSelect;
+};
+
+// A reading, its material and term, only if the term belongs to the user
+// (the review screen and its actions). Unknown or someone else's: undefined.
+export function findUserReading(db: Db, userId: string, jobId: string): UserReading | undefined {
+  return db
+    .select({ job: aiJobs, material: materials, term: terms })
+    .from(aiJobs)
+    .innerJoin(materials, eq(materials.id, aiJobs.materialId))
+    .innerJoin(terms, eq(terms.id, materials.termId))
+    .where(and(eq(aiJobs.id, jobId), eq(terms.userId, userId)))
+    .get();
+}
+
+// Moves a reading from `from` to `to`, only if it is still in `from`
+// (another tab may have confirmed or discarded it). Inside an open
+// transaction, so the confirmation closes the reading with what it saves.
+export function closeReadingIn(tx: Tx, jobId: string, from: AiJobStatus, to: AiJobStatus, now = new Date()): boolean {
+  const result = tx
+    .update(aiJobs)
+    .set({ status: to, updatedAt: now })
+    .where(and(eq(aiJobs.id, jobId), eq(aiJobs.status, from)))
+    .run();
+  return result.changes === 1;
+}
+
+export function closeReading(db: Db, jobId: string, from: AiJobStatus, to: AiJobStatus): boolean {
+  return db.transaction((tx) => closeReadingIn(tx, jobId, from, to), { behavior: "immediate" });
 }
