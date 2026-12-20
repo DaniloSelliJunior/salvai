@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeReply, FakeAiProvider, textReply } from "@/ai/fake-provider";
 import { scheduleReplies, syllabusReplies } from "@/ai/fake-replies";
-import { AiKeyRejectedError, type AiProvider } from "@/ai/provider";
+import { AiError, AiKeyRejectedError, type AiProvider } from "@/ai/provider";
 import { AI_JOBS_LOCK, acquireAiJobsLock, createAiJob } from "@/db/ai-jobs";
 import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
 import type { Db } from "@/db/open";
@@ -497,5 +497,33 @@ describe("AI processor", () => {
     expect(saved.error).toBe("O provedor de IA teve um erro no servidor.");
     expect(logs.join("\n")).not.toContain(SECRET);
     expect(logs.join("\n")).not.toContain("slots");
+  });
+
+  it("never logs or saves the provider's detail, which only ai:check reads", async () => {
+    const { term } = setup();
+    const refused = await addJob("syllabus", term.id);
+    clock.now += 1000; // oldest first: the refusal, then the rejected key
+    const rejected = await addJob("schedule", term.id);
+    const detail = `Request contains an invalid argument: ${SECRET}`;
+    const provider: AiProvider = {
+      generate: vi
+        .fn()
+        .mockRejectedValueOnce(new AiError("permanent", "O provedor de IA recusou o pedido (400).", { httpStatus: 400, detail }))
+        .mockRejectedValueOnce(new AiKeyRejectedError(403, detail)),
+    };
+    const p = processor(provider);
+    await p.step();
+    await p.step();
+
+    for (const id of [refused.id, rejected.id]) {
+      const saved = job(id);
+      expect(saved.status).toBe("failed");
+      expect(JSON.stringify(saved)).not.toContain(SECRET);
+      expect(JSON.stringify(saved)).not.toContain("invalid argument");
+    }
+    expect(job(refused.id).error).toBe("O provedor de IA recusou o pedido.");
+    expect(job(rejected.id).error).toBe("A chave da IA não foi aceita pelo Google.");
+    expect(logs.join("\n")).not.toContain(SECRET);
+    expect(logs.join("\n")).not.toContain("invalid argument");
   });
 });

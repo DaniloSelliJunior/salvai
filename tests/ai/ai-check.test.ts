@@ -55,4 +55,12 @@ describe("npm run ai:check (no network: fake providers)", () => {
     expect(refused.output).toContain("falhou: permanent (HTTP 400)");
     expect(refused.output).toContain("provavelmente recusado");
   });
+
+  it("prints the provider's explanation of a refusal (detail), which the app never shows", async () => {
+    const detail = '{"error":{"code":"invalid_request","message":"Unknown name \\"nullable\\""}}';
+    const { output } = await run({
+      generate: () => Promise.reject(new AiError("permanent", "recusado", { httpStatus: 400, detail })),
+    });
+    expect(output).toContain(`falhou: permanent (HTTP 400). Google: ${detail}`);
+  });
 });

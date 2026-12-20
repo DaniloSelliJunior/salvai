@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_GEMINI_MODEL,
+  DETAIL_MAX_LENGTH,
+  errorDetail,
   type GeminiClient,
   type GeminiCreateParams,
   type GeminiRequestOptions,
@@ -156,5 +158,29 @@ describe("GeminiAiProvider", () => {
       expect(error.message).not.toContain("API key not valid");
       expect(error.cause).toBeUndefined();
     }
+  });
+
+  it("keeps the provider's explanation only in detail (for ai:check), cut and without the key", async () => {
+    const body = JSON.stringify({
+      error: { code: "invalid_request", message: "Invalid JSON payload. key=AIzaSyFAKEFAKEFAKE123 " + "x".repeat(400) },
+    });
+    const sdkError = Object.assign(httpError(400), { body });
+    const { client } = fakeClient(() => Promise.reject(sdkError));
+    const error = (await new GeminiAiProvider(client)
+      .generate({ instructions: "", file: pdf, responseSchema: {}, signal: new AbortController().signal })
+      .catch((e: unknown) => e)) as AiError;
+    expect(error.message).toBe("O provedor de IA recusou o pedido (400).");
+    expect(error.detail).toContain("invalid_request");
+    expect(error.detail).toContain("Invalid JSON payload");
+    expect(error.detail).not.toContain("AIza");
+    expect(error.detail).not.toContain("FAKE");
+    expect(error.detail!.length).toBeLessThanOrEqual(DETAIL_MAX_LENGTH);
+  });
+
+  it("falls back to the SDK message for the detail, also without the key", () => {
+    expect(errorDetail(httpError(401))).toBe("401 API key not valid. Please pass a valid API key. [chave removida]");
+    expect(errorDetail({ message: 'bad "api_key": "abc123" here' })).toBe('bad "api_key": "[chave removida]" here');
+    expect(errorDetail(new Error(""))).toBeUndefined();
+    expect(errorDetail("texto")).toBeUndefined();
   });
 });

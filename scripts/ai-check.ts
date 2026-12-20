@@ -2,8 +2,9 @@
 // step 11), run by hand by the author. It reads GEMINI_API_KEY and
 // GEMINI_MODEL from the environment, from .env.local or from .env, in the
 // same order as Next (the environment wins, then .env.local, then .env).
-// It prints only OK or the kind of error: never the key, the files or the
-// raw answer of the AI.
+// It prints OK or the kind of error, with the provider's explanation of a
+// refusal (cut, without the key; the files are synthetic): never the key,
+// the files or the raw answer of the AI.
 
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";

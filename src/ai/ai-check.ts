@@ -5,9 +5,10 @@ import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 
 // `npm run ai:check` (AGENTS.md, stage 2, step 11): one real call per flow,
 // with tiny synthetic files made in memory, to check the key, the model and
-// that Gemini accepts our JSON Schema (fields with anyOf + null). It prints
-// only "OK" or the kind of the error: never the key, the files or the raw
-// answer of the AI.
+// that Gemini accepts our JSON Schema. It prints "OK" or the kind of the
+// error with the provider's explanation (AiError.detail, cut and without
+// anything that looks like a key; fine here because the files are
+// synthetic): never the key, the files or the raw answer of the AI.
 
 // A one-page PDF with a made-up syllabus (no real person, course or school).
 export function samplePdf(): Uint8Array {
@@ -70,7 +71,7 @@ export function samplePng(): Uint8Array {
 
 export type CheckResult =
   | { ok: true }
-  | { ok: false; kind: string; httpStatus?: number; keyRejected: boolean };
+  | { ok: false; kind: string; httpStatus?: number; keyRejected: boolean; detail?: string };
 
 async function checkOne(call: () => Promise<string>, parse: (text: string) => { ok: boolean; problem?: string }) {
   try {
@@ -79,17 +80,26 @@ async function checkOne(call: () => Promise<string>, parse: (text: string) => { 
     return parsed.ok ? ({ ok: true } as const) : { ok: false as const, kind: parsed.problem ?? "invalid_response", keyRejected: false };
   } catch (error) {
     if (error instanceof AiError)
-      return { ok: false as const, kind: error.kind, httpStatus: error.httpStatus, keyRejected: error instanceof AiKeyRejectedError };
+      return {
+        ok: false as const,
+        kind: error.kind,
+        httpStatus: error.httpStatus,
+        keyRejected: error instanceof AiKeyRejectedError,
+        // The provider's explanation (cut, without the key): fine to print
+        // here, because the files are synthetic. The app never shows it.
+        detail: error.detail,
+      };
     return { ok: false as const, kind: "erro inesperado", keyRejected: false };
   }
 }
 
-const describe = (result: CheckResult) =>
-  result.ok
-    ? "OK (resposta no formato esperado)"
-    : result.keyRejected
-      ? `falhou: a chave não foi aceita pelo Google (HTTP ${result.httpStatus})`
-      : `falhou: ${result.kind}${result.httpStatus ? ` (HTTP ${result.httpStatus})` : ""}`;
+const describe = (result: CheckResult) => {
+  if (result.ok) return "OK (resposta no formato esperado)";
+  const what = result.keyRejected
+    ? `falhou: a chave não foi aceita pelo Google (HTTP ${result.httpStatus})`
+    : `falhou: ${result.kind}${result.httpStatus ? ` (HTTP ${result.httpStatus})` : ""}`;
+  return result.detail ? `${what}. Google: ${result.detail}` : what;
+};
 
 // Runs both checks and prints the summary. Returns true when both are OK.
 export async function runAiCheck(provider: AiProvider, print: (line: string) => void): Promise<boolean> {

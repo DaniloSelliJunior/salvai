@@ -30,12 +30,22 @@ export class AiError extends Error {
   // The HTTP status of the provider's answer, when there was one (only for
   // diagnostics such as `npm run ai:check`; never the provider's text).
   readonly httpStatus?: number;
+  // The provider's own explanation, cut and with anything that looks like a
+  // key removed. ONLY `npm run ai:check` reads it, because it sends
+  // synthetic files: the app (processor, ai_jobs, logs) never reads or keeps
+  // it, since the provider's text could quote a student's file.
+  readonly detail?: string;
 
-  constructor(kind: AiErrorKind, message: string, options?: { cause?: unknown; httpStatus?: number }) {
+  constructor(
+    kind: AiErrorKind,
+    message: string,
+    options?: { cause?: unknown; httpStatus?: number; detail?: string },
+  ) {
     super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = "AiError";
     this.kind = kind;
     this.httpStatus = options?.httpStatus;
+    this.detail = options?.detail;
   }
 
   get retryable(): boolean {
@@ -56,8 +66,8 @@ export class AiNotConfiguredError extends AiError {
 // permission). Permanent, with its own fixed message on screen ("A chave da
 // IA não foi aceita pelo Google."), never the provider's own text.
 export class AiKeyRejectedError extends AiError {
-  constructor(httpStatus?: number) {
-    super("permanent", "A chave da IA não foi aceita.", { httpStatus });
+  constructor(httpStatus?: number, detail?: string) {
+    super("permanent", "A chave da IA não foi aceita.", { httpStatus, detail });
     this.name = "AiKeyRejectedError";
   }
 }

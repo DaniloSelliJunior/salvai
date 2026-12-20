@@ -15,7 +15,8 @@ import { AiError, AiKeyRejectedError, type AiProvider, type AiRequest } from "./
 //
 // The API key is read by the caller from process.env and given to the SDK
 // client; it never goes to a log, an error message, the database or a draft.
-// The errors we throw carry fixed messages, never the provider's text.
+// The errors we throw carry fixed messages, never the provider's text; the
+// provider's explanation goes only in AiError.detail, read by ai:check alone.
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
@@ -41,6 +42,24 @@ export type GeminiClient = {
   };
 };
 
+export const DETAIL_MAX_LENGTH = 300;
+
+// The provider's explanation of a refused request, for `npm run ai:check`
+// only (AiError.detail): the error body the SDK keeps (code and message), or
+// its message. Anything that looks like a key is removed before cutting.
+export function errorDetail(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const { body, message } = error as { body?: unknown; message?: unknown };
+  const raw = typeof body === "string" && body.trim() !== "" ? body : typeof message === "string" ? message : "";
+  const clean = raw
+    .replace(/AIza[0-9A-Za-z_-]*/g, "[chave removida]")
+    .replace(/((?:api[_-]?)?key["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi, "$1[chave removida]")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean === "") return undefined;
+  return clean.length > DETAIL_MAX_LENGTH ? `${clean.slice(0, DETAIL_MAX_LENGTH - 1)}…` : clean;
+}
+
 // What the SDK throws: errors with an HTTP status (APIError and its
 // subclasses), or without one for connection, timeout and abort.
 function toAiError(error: unknown): AiError {
@@ -56,12 +75,13 @@ function toAiError(error: unknown): AiError {
       return new AiError("network", "Sem resposta do provedor de IA.");
     return new AiError("permanent", "Erro inesperado ao chamar o provedor de IA.");
   }
-  if (status === 401 || status === 403) return new AiKeyRejectedError(status);
-  if (status === 429) return new AiError("rate_limit", "Limite de uso do provedor de IA.", { httpStatus: status });
-  if (status === 408) return new AiError("network", "O provedor de IA não respondeu a tempo.", { httpStatus: status });
-  if (status >= 500) return new AiError("server", "Erro no servidor do provedor de IA.", { httpStatus: status });
+  const details = { httpStatus: status, detail: errorDetail(error) };
+  if (status === 401 || status === 403) return new AiKeyRejectedError(status, details.detail);
+  if (status === 429) return new AiError("rate_limit", "Limite de uso do provedor de IA.", details);
+  if (status === 408) return new AiError("network", "O provedor de IA não respondeu a tempo.", details);
+  if (status >= 500) return new AiError("server", "Erro no servidor do provedor de IA.", details);
   // 400 (pedido ou schema inválido), 402, 404 (modelo inexistente), 409...
-  return new AiError("permanent", `O provedor de IA recusou o pedido (${status}).`, { httpStatus: status });
+  return new AiError("permanent", `O provedor de IA recusou o pedido (${status}).`, details);
 }
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
