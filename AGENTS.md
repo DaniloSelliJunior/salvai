@@ -433,9 +433,9 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | --- | --- |
 | Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão), quando aceitou o aviso de privacidade da IA |
 | Semestre | usuário, nome, início, fim |
-| Disciplina | semestre, nome, professor (opcional), limite de faltas, faltas, regra de média |
+| Disciplina | semestre, nome, professor (opcional), carga horária, presença mínima, regra de média (etapa 3: as faltas saem das aulas, seção 9) |
 | Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
-| Aula | disciplina, data, título, resumo na história |
+| Aula | disciplina, data, título, resumo na história; na etapa 3, a marca de presença e as horas de falta |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
 | Avaliação | disciplina, nome, tipo (prova ou trabalho), grupo, peso, nota máxima, nota obtida, evento |
 | Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio |
@@ -488,6 +488,29 @@ A IA preenche um formulário e o resultado é salvo como dados validados. Os nú
 - Média parcial considera apenas o que já tem nota, e a tela diz isso.
 - "Quanto preciso": testar notas de 0 até a máxima nas avaliações pendentes (a mesma nota em todas, em passos de 0,1) e devolver a menor que aprova, ou avisar que não é possível.
 - Testes obrigatórios: substitutiva, descarte, nota mínima, recuperação, pesos que não somam 1 e disciplina sem nenhuma nota.
+- **As regras precisam ser configuráveis, não fixas** (decidido com o autor, a partir de um plano real). O JSON acima é um exemplo de configuração; cada parte abaixo é uma opção, e uma disciplina pode usar outra combinação. O formato final sai na etapa 3.
+
+### Exemplo real: plano de ES1 (sem dados pessoais)
+
+O que a regra de média precisa expressar, com o que o exemplo acima ainda não cobre:
+
+- **Substitutiva só para quem perdeu uma prova, com documento.** Ela entra no lugar da prova perdida, não da menor nota (no exemplo acima, `replacesLowestOf` troca a menor: são dois modos diferentes).
+- **Aprovação:** média final ≥ 6 **e** frequência ≥ 75%.
+- **Avaliação complementar:** média entre 5 e 6, com frequência ≥ 75%. Nota ≥ 6 na complementar leva a média final a **6** (não faz média com ela, como a `formula` do exemplo).
+- **Descarte:** a menor nota das APs sai.
+- **Pesos aninhados:** as notas das sprints pesam dentro do projeto, e só a nota do projeto pesa na média final. Um grupo precisa aceitar pesos próprios dos itens, não só a média simples.
+
+### Presença (decidido com o autor, etapa 3)
+
+As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horário, e **por hora**. Toda conta é feita pelo código, nunca pela IA (princípio 3).
+
+- **Carga horária:** vem do plano de ensino, do calendário acadêmico ou digitada à mão. O estudante pode editar a carga horária, o limite e as horas de falta de cada aula.
+- **Marcas por aula:** "fui", "faltei" (todas as horas da aula), "faltei parte" (horas digitadas) e "não teve aula" (o professor faltou).
+- **Chegar atrasado não conta falta.**
+- **"Não teve aula", feriado e aula cancelada não diminuem a carga horária nem o limite.**
+- **Conta:** horas que podem faltar = (1 − presença mínima) × carga horária; faltas permitidas = piso(horas que podem faltar ÷ horas de cada aula). A tela mostra as horas que restam e o equivalente em aulas.
+- **Exemplo:** 60 h e presença mínima de 75% → 15 h podem faltar; com aulas de 4 h, 3 faltas.
+- Hoje, a leitura do plano (etapa 2) guarda só o texto do limite de faltas (`absenceLimit`), sem a carga horária: a etapa 3 precisa pedir a carga horária também.
 
 ## 10. Diagramas UML
 
@@ -674,7 +697,7 @@ Cada etapa termina com algo utilizável.
 | --- | --- | --- |
 | 1. Base | Semestres, disciplinas, envio de arquivos | Um arquivo enviado aparece na disciplina após reiniciar o app |
 | 2. Calendário | Leitura de horário e plano, tela de revisão, lista de aulas e avaliações por semana (a tela de calendário 7.5 fica para depois) | Um semestre real é montado só corrigindo detalhes |
-| 3. Notas | Formulário, média, "quanto preciso" | Testes cobrem substitutiva, descarte, mínimo e recuperação |
+| 3. Notas | Formulário, média, "quanto preciso", presença por aula (seção 9) | Testes cobrem substitutiva, descarte, mínimo e recuperação |
 | 4. Tópicos | Tópicos ligados aos materiais e história da matéria | Clicar no tópico abre o material na página certa |
 | 5. Mapa mental | Visão em mapa com painel lateral | Edições e posições persistem |
 | 6. Chat e prática | Chat com fontes, resolução de listas, tentativas | O status do tópico muda conforme os acertos |
@@ -842,6 +865,8 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | SQLite na primeira versão | Um usuário, sem servidor |
 | IA trocável por interface | Camadas gratuitas mudam |
 | Média calculada por código | Precisa ser exata e testável |
+| Regra de média configurável (modos de substitutiva e de recuperação, descarte, pesos aninhados) | Planos reais variam: o de ES1 já não cabe no exemplo fixo |
+| Faltas por hora, marcadas aula a aula; "não teve aula", feriado e aula cancelada não mudam a carga nem o limite | Um contador solto não diz em quais aulas houve falta; contar por hora acompanha aulas de durações diferentes |
 | Busca textual antes de embeddings | Mais simples; só trocar com medição |
 | Sem agentes autônomos | Fluxos fixos são mais previsíveis e baratos de testar |
 | Código em inglês, produto em português | O código serve de portfólio; o produto é para estudantes brasileiros |
@@ -960,10 +985,9 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| A substitutiva troca a menor nota mesmo quando a nota dela é pior? | 3 |
 | Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
-| Faltas aparecem duas vezes (limite e contador na Disciplina, `minimumAttendance` na regra), e um contador solto não diz em quais aulas houve falta. Qual forma fica? A ideia do autor é presença por aula (abaixo, "Ideias registradas"). | 3 |
-| Na presença por aula, uma aula que ocupa dois horários conta como uma falta ou como duas? (Depende da resposta acima, e de como o plano conta o limite: em aulas, horas ou porcentagem.) | 3 |
+| Presença por hora: hora-aula ou hora-relógio? Muitos planos escrevem a carga em horas-aula (de 50 min), e a aula gerada pelo horário tem hora-relógio (08:00–11:20 são 3 h 20 min, ou 4 horas-aula). A unidade da carga, do limite e das horas de falta precisa ser a mesma. | 3 |
+| Na avaliação complementar, nota abaixo de 6: a média final fica a de antes, ou o estudante reprova? | 3 |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |
 
@@ -973,9 +997,9 @@ Ideias do autor para etapas futuras, **sem nada implementado**. Detalhar com ele
 
 | Ideia | Etapa |
 | --- | --- |
-| **Presença por aula**, sobre as aulas já geradas: "fui", "faltei" ou "não teve aula". O limite de faltas vem do texto do plano, já lido no passo 6 da etapa 2 (`absenceLimit`, no rascunho), e a tela mostra quantas faltas ainda dá para ter | 3 |
+| **Presença por aula**, já decidida: regras em "Presença" (seção 9) | 3 |
 | **Notas por avaliação e média**, como já previsto (US06 e US07) | 3 |
-| **Tela "Hoje":** marcar rápido a presença das aulas do dia e listar as "aulas sem marcar" | com a tela "Hoje" (seção 16), depois da presença da etapa 3 |
+| **Tela "Hoje":** botões rápidos para marcar a presença das aulas do dia e a lista de "aulas sem marcar" | com a tela "Hoje" (seção 16), depois da presença da etapa 3 |
 | **Tópicos do plano de ensino** (a estrutura da matéria) e **mapa mental**, como já previsto | 4 e 5 |
 | **Lembretes e notificações no celular** ("teve aula hoje?"): só depois dos lembretes (etapa 8) ou da hospedagem (etapa 10). Hoje o app só roda em `127.0.0.1`, e o celular não o alcança | 8 ou 10 |
 
