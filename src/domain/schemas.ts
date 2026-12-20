@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
+import type { SlotChange } from "./replace-slot";
 
 // What the forms accept. The database repeats the critical rules (unique
 // names, end after start, date shape); these give friendly messages before
@@ -121,6 +122,34 @@ export function slotSchema(term: TermPeriod) {
     });
 }
 export type SlotInput = z.infer<ReturnType<typeof slotSchema>>;
+
+type RawSlotChange = Partial<Record<keyof SlotChange, string>>;
+
+// The form that changes a class from a date on: a slot whose start is the
+// date of the change, so the same slotSchema checks it. The date is required
+// here, and the end of validity comes from the old slot, never from the form.
+// The dialog (preview) and the Server Function read the form with it.
+export function parseSlotChange(
+  term: TermPeriod,
+  raw: RawSlotChange,
+): { ok: true; change: SlotChange } | { ok: false; errors: FieldErrors } {
+  const { weekday, startTime, endTime, location, validFrom = "" } = raw;
+  const parsed = slotSchema(term).safeParse({ weekday, startTime, endTime, location, validFrom });
+  const errors = parsed.success ? {} : fieldErrors(parsed.error);
+  if (!isRealDate(validFrom.trim())) errors.validFrom = "Informe a data da troca (dd/mm/aaaa).";
+  if (!parsed.success || !parsed.data.validFrom) return { ok: false, errors };
+  const data = parsed.data;
+  return {
+    ok: true,
+    change: {
+      validFrom: parsed.data.validFrom,
+      weekday: data.weekday,
+      startTime: data.startTime,
+      endTime: data.endTime,
+      location: data.location,
+    },
+  };
+}
 
 export function holidaySchema(term: TermPeriod) {
   return z

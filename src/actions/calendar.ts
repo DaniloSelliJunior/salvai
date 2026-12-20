@@ -16,6 +16,7 @@ import {
   deleteAssessment,
   deleteHoliday,
   deleteScheduleSlot,
+  replaceSlotFrom,
   type SlotResult,
   updateAssessment,
   updateHoliday,
@@ -26,7 +27,7 @@ import { findUserCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { brazilianHolidaysBetween } from "@/domain/br-holidays";
 import type { TermPeriod } from "@/domain/generate-lessons";
-import { assessmentSchema, fieldErrors, holidaySchema, slotSchema } from "@/domain/schemas";
+import { assessmentSchema, fieldErrors, holidaySchema, parseSlotChange, slotSchema } from "@/domain/schemas";
 import { describeSlot } from "@/domain/slot-conflict";
 
 // A missing field arrives as null; the schemas expect a string or nothing.
@@ -104,6 +105,30 @@ export async function updateSlotAction(
   const parsed = parseSlot(found.term, form);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   return slotOutcome(updateScheduleSlot(found.db, found.course, slotId, parsed.data));
+}
+
+// Changes the class from a date on. The preview on the screen is not trusted:
+// the form is checked again and the rule runs on what the database has now.
+export async function replaceSlotAction(
+  courseId: string,
+  slotId: string,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const found = await userCourse(courseId);
+  if (!found || !isUuid(slotId)) return NOT_FOUND;
+  const parsed = parseSlotChange(found.term, {
+    validFrom: field(form, "validFrom"),
+    weekday: field(form, "weekday"),
+    startTime: field(form, "startTime"),
+    endTime: field(form, "endTime"),
+    location: field(form, "location"),
+  });
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = replaceSlotFrom(found.db, found.course, slotId, parsed.change);
+  if (!result.ok) return result.reason === "not_found" ? NOT_FOUND : { errors: { [result.field]: result.message } };
+  refresh();
+  return DONE;
 }
 
 export async function deleteSlotAction(courseId: string, slotId: string): Promise<FormState> {
