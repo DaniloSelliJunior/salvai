@@ -63,11 +63,18 @@ export type WeightReading =
   | { kind: "unrecognized" };
 
 // Only the unambiguous forms: a percentage ("30%", "30 %", "12,5%") or a
-// fraction below 1 ("0,3", "0.3"). "peso 3", "3,0 pontos" and a bare "30"
-// depend on the rest of the plan, so the student fills them in.
+// fraction below 1 ("0,3", "0.3"). Around them, only the words that do not
+// change the value: "peso" before ("peso 30%", "Peso: 0,3") and, after a
+// percentage, "da média final" or "da nota final" ("40% da média final").
+// "peso 3", "3,0 pontos" and a bare "30" depend on the rest of the plan, and
+// "10% da nota do projeto" weighs inside a project, not in the final average:
+// the student fills those in.
+const WEIGHT_PREFIX = /^peso\s*:?\s*/i;
+const PERCENT_SUFFIX = /\s+d[ao]\s+(?:m[ée]dia|nota)(?:\s+final)?$/i;
+
 export function parseWeightText(text: string): WeightReading {
-  const value = text.trim();
-  const percent = /^(\d{1,3}(?:[.,]\d+)?)\s*%$/.exec(value);
+  const value = text.trim().replace(WEIGHT_PREFIX, "");
+  const percent = /^(\d{1,3}(?:[.,]\d+)?)\s*%$/.exec(value.replace(PERCENT_SUFFIX, ""));
   const fraction = /^0[.,]\d+$/.exec(value);
   let result: number;
   if (percent) result = Number(percent[1].replace(",", ".")) / 100;

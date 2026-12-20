@@ -65,13 +65,39 @@ describe("parseWeightText", () => {
     ["100%", 1],
     ["0,3", 0.3],
     ["0.25", 0.25],
+    ["peso 30%", 0.3],
+    ["Peso: 30%", 0.3],
+    ["peso:30 %", 0.3],
+    ["peso 0,3", 0.3],
+    ["40% da média final", 0.4],
+    ["peso 40% da média final", 0.4],
+    ["40% da nota final", 0.4],
+    ["25% da média", 0.25],
+    ["25% da nota", 0.25],
+    ["40% da media final", 0.4],
   ])("reads %s as %s", (text, fraction) => expect(parseWeightText(text)).toEqual({ kind: "weight", fraction }));
 
-  it.each(["120%", "0%", "0,0"])("calls %s invalid", (text) =>
+  it.each(["120%", "0%", "0,0", "peso 0%", "120% da média final"])("calls %s invalid", (text) =>
     expect(parseWeightText(text)).toEqual({ kind: "invalid" }),
   );
 
-  it.each(["peso 3", "3,0 pontos", "30", "1", "1,5", "metade", "30%%"])("does not recognize %s", (text) =>
+  it.each([
+    "peso 3",
+    "3,0 pontos",
+    "30",
+    "1",
+    "1,5",
+    "metade",
+    "30%%",
+    "peso 30",
+    "peso: 3,0 pontos",
+    "peso peso 30%",
+    "10% da nota do projeto",
+    "40% da média final + bônus",
+    "0,3 da média final",
+    "30% e 40%",
+    "da média final",
+  ])("does not recognize %s", (text) =>
     expect(parseWeightText(text)).toEqual({ kind: "unrecognized" }),
   );
 });
