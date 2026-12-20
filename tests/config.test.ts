@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiProviderSetting, maxUploadBytes } from "../src/config";
+import { aiProviderSetting, geminiSettings, maxUploadBytes } from "../src/config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -21,15 +21,28 @@ describe("maxUploadBytes", () => {
 });
 
 describe("aiProviderSetting", () => {
-  it("is none when empty or missing, and fake only when asked", () => {
+  it("is none when empty or missing, and fake or gemini only when asked", () => {
     vi.stubEnv("AI_PROVIDER", "");
     expect(aiProviderSetting()).toBe("none");
     vi.stubEnv("AI_PROVIDER", " fake ");
     expect(aiProviderSetting()).toBe("fake");
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    expect(aiProviderSetting()).toBe("gemini");
   });
 
   it("refuses anything else, saying what is accepted", () => {
-    vi.stubEnv("AI_PROVIDER", "gemini");
-    expect(() => aiProviderSetting()).toThrow(/AI_PROVIDER inválido: "gemini"/);
+    vi.stubEnv("AI_PROVIDER", "openai");
+    expect(() => aiProviderSetting()).toThrow(/AI_PROVIDER inválido: "openai"/);
+  });
+});
+
+describe("geminiSettings", () => {
+  it("reads the key and the model, and treats blank as missing", () => {
+    vi.stubEnv("GEMINI_API_KEY", " ");
+    vi.stubEnv("GEMINI_MODEL", "");
+    expect(geminiSettings()).toEqual({ apiKey: null, model: null });
+    vi.stubEnv("GEMINI_API_KEY", "k-test");
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.6-flash");
+    expect(geminiSettings()).toEqual({ apiKey: "k-test", model: "gemini-3.6-flash" });
   });
 });
