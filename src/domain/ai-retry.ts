@@ -64,6 +64,15 @@ export const NOT_CONFIGURED_MESSAGE = "A leitura por IA ainda não está configu
 // The provider refused the API key (step 11). Fixed: never the provider's text.
 export const KEY_REJECTED_MESSAGE = "A chave da IA não foi aceita pelo Google.";
 
+// The provider's quota for the day is over (a 429 "per day", or a wait of
+// more than an hour). The hours are rounded up, so "Tentar de novo" at that
+// time does not come too early; without a wait, no number.
+export function dailyLimitMessage(retryAfterMs: number | null): string {
+  if (retryAfterMs === null) return "O limite diário da IA acabou. Tente de novo mais tarde.";
+  const hours = Math.max(1, Math.ceil(retryAfterMs / 3_600_000));
+  return `O limite diário da IA acabou. Tente de novo mais tarde (em cerca de ${hours} h).`;
+}
+
 // The short message saved in ai_jobs.error and shown next to "cadastrar à
 // mão". Fixed per kind: it never carries the file content, the raw answer or
 // whatever text the provider put in its error.

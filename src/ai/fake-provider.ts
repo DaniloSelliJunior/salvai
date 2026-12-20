@@ -1,4 +1,4 @@
-import { AiError, type AiErrorKind, type AiProvider, type AiRequest } from "./provider";
+import { AiDailyLimitError, AiError, type AiErrorKind, type AiProvider, type AiRequest } from "./provider";
 
 // A provider with scripted answers, for tests (they never call the real API,
 // AGENTS.md section 11). Each call consumes the next reply; the requests are
@@ -7,6 +7,8 @@ import { AiError, type AiErrorKind, type AiProvider, type AiRequest } from "./pr
 export type FakeReply =
   | { type: "text"; text: string }
   | { type: "error"; kind: AiErrorKind; message?: string }
+  // The quota of the day is over (AiDailyLimitError), with the wait asked, if any.
+  | { type: "daily_limit"; retryAfterMs?: number }
   // Never answers. By default it gives up when the signal aborts, like a real
   // HTTP client; with ignoreAbort it hangs for good, and only the race in
   // callAi() gets the caller out.
@@ -29,6 +31,8 @@ export class FakeAiProvider implements AiProvider {
         return reply.text;
       case "error":
         throw new AiError(reply.kind, reply.message ?? `Falha simulada (${reply.kind}).`);
+      case "daily_limit":
+        throw new AiDailyLimitError(reply.retryAfterMs, 429);
       case "hang":
         return new Promise<string>((_, reject) => {
           if (reply.ignoreAbort) return;

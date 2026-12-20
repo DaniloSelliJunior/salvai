@@ -4,11 +4,12 @@ import {
   DETAIL_MAX_LENGTH,
   errorDetail,
   type GeminiClient,
+  quotaRetryAfterMs,
   type GeminiCreateParams,
   type GeminiRequestOptions,
   GeminiAiProvider,
 } from "@/ai/gemini-provider";
-import { AiError, AiKeyRejectedError, callAi } from "@/ai/provider";
+import { AiDailyLimitError, AiError, AiKeyRejectedError, callAi } from "@/ai/provider";
 import { requestSchedule } from "@/ai/schedule";
 import { requestSyllabus } from "@/ai/syllabus";
 
@@ -129,6 +130,58 @@ describe("GeminiAiProvider", () => {
       signal: new AbortController().signal,
     });
     await expect(call).rejects.toMatchObject({ kind });
+  });
+
+  describe("429: the quota of the minute or of the day", () => {
+    const generate = (message: string) => {
+      const { client } = fakeClient(() => Promise.reject(httpError(429, message)));
+      return new GeminiAiProvider(client).generate({
+        instructions: "",
+        file: pdf,
+        responseSchema: {},
+        signal: new AbortController().signal,
+      });
+    };
+
+    it("is the daily limit when Google says per day, with the wait it asks for", async () => {
+      const error = await generate(
+        "Quota exceeded for metric: generativelanguage.googleapis.com/generate_requests_per_model_per_day, limit: 20 requests per day. Please retry in 11h4m11s.",
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AiDailyLimitError);
+      expect(error).toMatchObject({ kind: "permanent", httpStatus: 429, retryAfterMs: (11 * 3600 + 4 * 60 + 11) * 1000 });
+      // Our fixed message, never Google's text.
+      expect((error as Error).message).toBe("O limite diário do provedor de IA acabou.");
+    });
+
+    it("is the daily limit when the quota's name says PerDay, even without a wait", async () => {
+      const error = await generate('{"error":{"code":429,"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}}').catch(
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(AiDailyLimitError);
+      expect((error as AiDailyLimitError).retryAfterMs).toBeUndefined();
+    });
+
+    it("is the daily limit when the wait asked is over 1 hour, also from retryDelay", async () => {
+      const error = await generate('{"error":{"code":429,"details":[{"retryDelay": "7200s"}]}}').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AiDailyLimitError);
+      expect((error as AiDailyLimitError).retryAfterMs).toBe(7_200_000);
+    });
+
+    it("stays a rate limit (with new attempts) for the minute's quota", async () => {
+      const error = await generate("Quota exceeded: requests per minute. Please retry in 39.2s.").catch((e: unknown) => e);
+      expect(error).not.toBeInstanceOf(AiDailyLimitError);
+      expect(error).toMatchObject({ kind: "rate_limit" });
+      await expect(generate("Please retry in 1h0m0s.")).rejects.toMatchObject({ kind: "rate_limit" }); // exactly 1 h
+    });
+
+    it.each([
+      ["Please retry in 11h4m11s.", 39_851_000],
+      ["retry in 2m30s", 150_000],
+      ["Please retry in 39.2s", 39_200],
+      ["retry in 500ms", 500],
+      ['"retryDelay": "39851s"', 39_851_000],
+      ["Quota exceeded.", null],
+    ])("reads the wait of %j as %s ms", (text, ms) => expect(quotaRetryAfterMs(text)).toBe(ms));
   });
 
   it.each([401, 403])("turns HTTP %i into a rejected key, permanent", async (status) => {

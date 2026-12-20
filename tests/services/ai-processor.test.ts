@@ -228,6 +228,29 @@ describe("AI processor", () => {
       });
     });
 
+    it("fails at once when the quota of the day is over, with the wait in hours", async () => {
+      const { term } = setup();
+      const created = await addJob("syllabus", term.id);
+      await processor(fake({ type: "daily_limit", retryAfterMs: 39_851_000 })).step();
+      expect(job(created.id)).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        nextAttemptAt: null,
+        errorKind: "permanent",
+        error: "O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 12 h).",
+      });
+    });
+
+    it("fails at once on the daily limit without a wait, with no number", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      await processor(fake({ type: "daily_limit" })).step();
+      expect(job(created.id)).toMatchObject({
+        status: "failed",
+        error: "O limite diário da IA acabou. Tente de novo mais tarde.",
+      });
+    });
+
     it("gives an answer out of format one more try, then sends it to manual entry", async () => {
       const { term } = setup();
       const created = await addJob("schedule", term.id);

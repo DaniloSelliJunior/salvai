@@ -1,4 +1,4 @@
-import { AiError, AiKeyRejectedError, type AiProvider, type AiRequest } from "./provider";
+import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider, type AiRequest } from "./provider";
 
 // The real provider (AGENTS.md, section 4 and stage 2, step 11): Gemini,
 // through the Interactions API of the official SDK (@google/genai), with the
@@ -44,20 +44,52 @@ export type GeminiClient = {
 
 export const DETAIL_MAX_LENGTH = 300;
 
-// The provider's explanation of a refused request, for `npm run ai:check`
-// only (AiError.detail): the error body the SDK keeps (code and message), or
-// its message. Anything that looks like a key is removed before cutting.
-export function errorDetail(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
+// The error body the SDK keeps (code and message), or its message, whole.
+function errorText(error: unknown): string {
+  if (typeof error !== "object" || error === null) return "";
   const { body, message } = error as { body?: unknown; message?: unknown };
-  const raw = typeof body === "string" && body.trim() !== "" ? body : typeof message === "string" ? message : "";
-  const clean = raw
+  return typeof body === "string" && body.trim() !== "" ? body : typeof message === "string" ? message : "";
+}
+
+// The provider's explanation of a refused request, for `npm run ai:check`
+// and `npm run ai:measure` only (AiError.detail). Anything that looks like a
+// key is removed before cutting.
+export function errorDetail(error: unknown): string | undefined {
+  const clean = errorText(error)
     .replace(/AIza[0-9A-Za-z_-]*/g, "[chave removida]")
     .replace(/((?:api[_-]?)?key["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi, "$1[chave removida]")
     .replace(/\s+/g, " ")
     .trim();
   if (clean === "") return undefined;
   return clean.length > DETAIL_MAX_LENGTH ? `${clean.slice(0, DETAIL_MAX_LENGTH - 1)}…` : clean;
+}
+
+// A 429 is about the day's quota when Google says "per day" (in the message
+// or in the quota's name, "...PerDay...") or asks to wait longer than this.
+export const DAILY_LIMIT_MIN_WAIT_MS = 60 * 60_000;
+
+const UNIT_MS: Record<string, number> = { h: 3_600_000, m: 60_000, s: 1000, ms: 1 };
+
+// The wait Google asks for in a 429, in ms: "Please retry in 11h4m11s" (or
+// "39.2s", "500ms") in the message, or "retryDelay": "39851s" in the details.
+// Null when it says none. Read only here: the rest of the app gets numbers.
+export function quotaRetryAfterMs(text: string): number | null {
+  const sentence = /retry in\s+((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)/i.exec(text);
+  if (sentence) {
+    let total = 0;
+    for (const [, value, unit] of sentence[1].matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/gi)) {
+      total += Number(value) * UNIT_MS[unit.toLowerCase()];
+    }
+    return Math.round(total);
+  }
+  const delay = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(text);
+  return delay ? Math.round(Number(delay[1]) * 1000) : null;
+}
+
+export function isDailyQuota(text: string): boolean {
+  if (/per\s*_?\s*day/i.test(text)) return true;
+  const wait = quotaRetryAfterMs(text);
+  return wait !== null && wait > DAILY_LIMIT_MIN_WAIT_MS;
 }
 
 // What the SDK throws: errors with an HTTP status (APIError and its
@@ -77,7 +109,11 @@ function toAiError(error: unknown): AiError {
   }
   const details = { httpStatus: status, detail: errorDetail(error) };
   if (status === 401 || status === 403) return new AiKeyRejectedError(status, details.detail);
-  if (status === 429) return new AiError("rate_limit", "Limite de uso do provedor de IA.", details);
+  if (status === 429) {
+    const text = errorText(error);
+    if (isDailyQuota(text)) return new AiDailyLimitError(quotaRetryAfterMs(text) ?? undefined, status, details.detail);
+    return new AiError("rate_limit", "Limite de uso do provedor de IA.", details);
+  }
   if (status === 408) return new AiError("network", "O provedor de IA não respondeu a tempo.", details);
   if (status >= 500) return new AiError("server", "Erro no servidor do provedor de IA.", details);
   // 400 (pedido ou schema inválido), 402, 404 (modelo inexistente), 409...

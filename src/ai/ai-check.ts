@@ -1,4 +1,4 @@
-import { AiError, AiKeyRejectedError, type AiProvider } from "./provider";
+import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider } from "./provider";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 import { grayPng, textPdf } from "./synthetic-files";
@@ -42,7 +42,7 @@ async function checkOne(call: () => Promise<string>, parse: (text: string) => { 
     if (error instanceof AiError)
       return {
         ok: false as const,
-        kind: error.kind,
+        kind: error instanceof AiDailyLimitError ? "limite diário" : error.kind,
         httpStatus: error.httpStatus,
         keyRejected: error instanceof AiKeyRejectedError,
         // The provider's explanation (cut, without the key): fine to print
@@ -72,7 +72,7 @@ const withoutSchema = (provider: AiProvider): AiProvider => ({
     }),
 });
 
-const TRANSIENT = ["rate_limit", "network", "server"];
+const TRANSIENT = ["rate_limit", "limite diário", "network", "server"];
 const OUT_OF_FORMAT = ["invalid_json", "invalid_shape"];
 // The provider answered, even if the answer did not pass our Zod check.
 const accepted = (result: CheckResult) => result.ok || OUT_OF_FORMAT.includes(result.kind);

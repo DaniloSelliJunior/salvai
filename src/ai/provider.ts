@@ -74,6 +74,21 @@ export class AiKeyRejectedError extends AiError {
   }
 }
 
+// The provider's quota for the DAY ran out (a 429 that says "per day", or
+// asks to wait more than an hour). Permanent: the queue's waits of minutes
+// would only spend attempts. The reading fails with its own message, and
+// "Tentar de novo" stays. `retryAfterMs` is the wait the provider asked for,
+// when it said one; only the provider reads the provider's text to find it.
+export class AiDailyLimitError extends AiError {
+  readonly retryAfterMs?: number;
+
+  constructor(retryAfterMs?: number, httpStatus?: number, detail?: string) {
+    super("permanent", "O limite diário do provedor de IA acabou.", { httpStatus, detail });
+    this.name = "AiDailyLimitError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 
 // Calls the provider with a time limit. When it runs out, the request is

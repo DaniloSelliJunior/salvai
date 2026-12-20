@@ -3,7 +3,8 @@ import { nameKey } from "@/domain/name-key";
 import { type ScheduleDraft, buildScheduleDraft } from "@/domain/schedule-draft";
 import { type SyllabusDraft, buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { MEASURE_CASES, MEASURE_TERM, type MeasureCase, type ScheduleCase, type SyllabusCase } from "./measure-cases";
-import { AiError, type AiProvider } from "./provider";
+import { AiDailyLimitError, AiError, type AiProvider } from "./provider";
+import { dailyLimitMessage } from "@/domain/ai-retry";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 
@@ -224,6 +225,14 @@ export function scoreSchedule(draft: ScheduleDraft, testCase: ScheduleCase): Pic
 
 // ---------------------------------------------------------------- running
 
+// The quota of the day ran out: the remaining cases would fail the same way.
+class DailyLimitReached {
+  readonly retryAfterMs: number | null;
+  constructor(retryAfterMs: number | null) {
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 const courseId = (index: number) => `curso-${index + 1}`;
 
 async function measureCase(
@@ -242,6 +251,7 @@ async function measureCase(
         : await requestSyllabus(provider, { file });
   } catch (error) {
     const ms = now() - started;
+    if (error instanceof AiDailyLimitError) throw new DailyLimitReached(error.retryAfterMs ?? null);
     if (!(error instanceof AiError)) return { ...base, ms, failure: "erro inesperado", checks: [], notes: [] };
     const status = error.httpStatus ? ` (HTTP ${error.httpStatus})` : "";
     // The provider's explanation is fine here: the files are synthetic.
@@ -273,7 +283,9 @@ async function measureCase(
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 
 // Runs the cases one after the other (one call each, no new attempts: a 429
-// or a 503 shows up as a failed file; run again later or with --only).
+// or a 503 shows up as a failed file; run again later or with --only). When
+// the quota of the day runs out, it stops and says so: the cases left are
+// not run, and not listed as failed.
 export async function runMeasure(
   provider: AiProvider,
   print: (line: string) => void,
@@ -288,8 +300,18 @@ export async function runMeasure(
   }
 
   const results: CaseResult[] = [];
-  for (const testCase of cases) {
-    const result = await measureCase(provider, testCase, now);
+  for (const [index, testCase] of cases.entries()) {
+    let result: CaseResult;
+    try {
+      result = await measureCase(provider, testCase, now);
+    } catch (error) {
+      if (!(error instanceof DailyLimitReached)) throw error;
+      const left = cases.slice(index).map((c) => c.id);
+      print("");
+      print(`Parado: ${dailyLimitMessage(error.retryAfterMs)}`);
+      print(`Não rodaram (nada foi medido neles): ${left.join(", ")}.`);
+      break;
+    }
     results.push(result);
     print("");
     print(`${result.title} [${result.id}]`);

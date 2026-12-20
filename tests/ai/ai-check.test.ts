@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runAiCheck, samplePdf, samplePng } from "@/ai/ai-check";
 import { FakeAiProvider, textReply } from "@/ai/fake-provider";
-import { AiError, AiKeyRejectedError, type AiProvider } from "@/ai/provider";
+import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider } from "@/ai/provider";
 
 const SECRET_ANSWER = "conteúdo-que-nunca-aparece";
 
@@ -81,6 +81,9 @@ describe("npm run ai:check (no network: fake providers)", () => {
     expect(rejected.output).toContain("não conferido (a chave não foi aceita)");
     const limited = await run(fails(new AiError("rate_limit", "limite", { httpStatus: 429 })));
     expect(limited.output).toContain("não conferido (limite, rede ou servidor)");
+    const daily = await run(fails(new AiDailyLimitError(39_851_000, 429)));
+    expect(daily.output).toContain("falhou: limite diário (HTTP 429)");
+    expect(daily.output).toContain("não conferido (limite, rede ou servidor)");
     const missing = await run(fails(new AiError("permanent", "recusado", { httpStatus: 404 })));
     expect(missing.output).toContain("não conferido (o pedido falhou por outro motivo");
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_DELAY_MS,
+  dailyLimitMessage,
   decideAfterFailure,
   failureMessage,
   retryDelayMs,
@@ -73,5 +74,17 @@ describe("decideAfterFailure", () => {
     for (const kind of ["rate_limit", "network", "server", "permanent", "invalid_response"] as const) {
       expect(failureMessage(kind).length).toBeLessThanOrEqual(300);
     }
+  });
+});
+
+describe("dailyLimitMessage", () => {
+  it("says the wait in whole hours, rounded up, at least 1", () => {
+    expect(dailyLimitMessage(39_851_000)).toBe("O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 12 h).");
+    expect(dailyLimitMessage(3_600_000)).toBe("O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 1 h).");
+    expect(dailyLimitMessage(10 * 60_000)).toBe("O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 1 h).");
+  });
+
+  it("has no number when the provider said no wait", () => {
+    expect(dailyLimitMessage(null)).toBe("O limite diário da IA acabou. Tente de novo mais tarde.");
   });
 });

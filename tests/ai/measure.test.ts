@@ -166,6 +166,19 @@ describe("npm run ai:measure (fake providers only)", () => {
     expect(results.filter((result) => result.failure === null)).toHaveLength(2);
   });
 
+  it("stops when the quota of the day is over, without listing the rest as failed", async () => {
+    const provider = new FakeAiProvider([PERFECT["pesos-aninhados"], { type: "daily_limit", retryAfterMs: 39_851_000 }]);
+    const lines: string[] = [];
+    const results = await runMeasure(provider, (line) => lines.push(line));
+    const output = lines.join("\n");
+    expect(provider.requests).toHaveLength(2);
+    expect(results.map((result) => result.id)).toEqual(["pesos-aninhados"]);
+    expect(output).toContain("Parado: O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 12 h).");
+    expect(output).toContain("Não rodaram (nada foi medido neles): sem-datas, carga-horaria, horario-semanal.");
+    expect(output).not.toContain("FALHOU");
+    expect(output).not.toContain("arquivos que falharam");
+  });
+
   it("runs only the case asked for, and lists the cases for an unknown name", async () => {
     const { provider } = await run([PERFECT["sem-datas"]], { only: "sem-datas" });
     expect(provider.requests).toHaveLength(1);

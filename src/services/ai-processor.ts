@@ -1,5 +1,13 @@
 import { eq } from "drizzle-orm";
-import { AiError, type AiFile, AiKeyRejectedError, AiNotConfiguredError, type AiProvider, DEFAULT_AI_TIMEOUT_MS } from "@/ai/provider";
+import {
+  AiDailyLimitError,
+  AiError,
+  type AiFile,
+  AiKeyRejectedError,
+  AiNotConfiguredError,
+  type AiProvider,
+  DEFAULT_AI_TIMEOUT_MS,
+} from "@/ai/provider";
 import { parseScheduleResponse, requestSchedule } from "@/ai/schedule";
 import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
 import {
@@ -13,7 +21,14 @@ import {
 } from "@/db/ai-jobs";
 import type { Db } from "@/db/open";
 import { courses, scheduleSlots, terms } from "@/db/schema";
-import { type AiFailureKind, KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, decideAfterFailure, failureMessage } from "@/domain/ai-retry";
+import {
+  type AiFailureKind,
+  KEY_REJECTED_MESSAGE,
+  NOT_CONFIGURED_MESSAGE,
+  dailyLimitMessage,
+  decideAfterFailure,
+  failureMessage,
+} from "@/domain/ai-retry";
 import { AI_MAX_FILE_BYTES, TOO_LARGE_FOR_AI_MESSAGE } from "@/domain/ai-reading";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
@@ -131,6 +146,9 @@ export function createAiProcessor(deps: ProcessorDeps) {
     } catch (error) {
       if (error instanceof AiNotConfiguredError) return failure(job, "permanent", NOT_CONFIGURED_MESSAGE);
       if (error instanceof AiKeyRejectedError) return failure(job, "permanent", KEY_REJECTED_MESSAGE);
+      // No retry: waits of minutes do not help with a quota of the day.
+      if (error instanceof AiDailyLimitError)
+        return failure(job, "permanent", dailyLimitMessage(error.retryAfterMs ?? null));
       if (error instanceof AiError) return failure(job, error.kind);
       throw error;
     }
