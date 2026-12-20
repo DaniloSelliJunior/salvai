@@ -179,7 +179,7 @@ export function ReviewItem({
     <li
       aria-label={label}
       className={cn(
-        "grid gap-3 border-b-2 border-border px-4 py-4 last:border-b-0 sm:px-5",
+        "grid grid-cols-[minmax(0,1fr)] gap-3 border-b-2 border-border px-4 py-4 last:border-b-0 sm:px-5",
         status.pending && "bg-highlight-soft",
       )}
     >
