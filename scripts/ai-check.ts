@@ -8,7 +8,8 @@
 
 import { runAiCheck } from "../src/ai/ai-check";
 import { sdkGeminiClient } from "../src/ai/gemini-client";
-import { DEFAULT_GEMINI_MODEL, GeminiAiProvider } from "../src/ai/gemini-provider";
+import { GeminiAiProvider } from "../src/ai/gemini-provider";
+import { modelList } from "../src/config";
 import { loadEnvFiles } from "./load-env";
 
 loadEnvFiles();
@@ -20,9 +21,10 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  console.log(`Conferindo o Gemini com o modelo ${model} (quatro chamadas, arquivos sintéticos)…`);
-  const ok = await runAiCheck(new GeminiAiProvider(sdkGeminiClient(apiKey), model), (line) => console.log(line));
+  const provider = new GeminiAiProvider(sdkGeminiClient(apiKey), modelList(process.env.GEMINI_MODEL));
+  const which = provider.models.length === 1 ? `o modelo ${provider.models[0]}` : `os modelos ${provider.models.join(", ")}`;
+  console.log(`Conferindo o Gemini com ${which} (quatro pedidos com arquivos sintéticos; cada troca de modelo é mais uma chamada)…`);
+  const ok = await runAiCheck(provider, (line) => console.log(line));
   process.exitCode = ok ? 0 : 1;
 }
 

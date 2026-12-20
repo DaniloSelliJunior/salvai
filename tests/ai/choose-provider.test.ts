@@ -38,6 +38,23 @@ describe("chooseAiProvider", () => {
     expect(logged).not.toContain(KEY);
   });
 
+  it("gives Gemini the list of models in order and says so", () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", KEY);
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.8-flash, gemini-helium");
+    const { provider, logged } = choose();
+    expect((provider as GeminiAiProvider).models).toEqual(["gemini-3.8-flash", "gemini-helium"]);
+    expect(logged).toContain("modelos gemini-3.8-flash, gemini-helium");
+    expect(logged).not.toContain(KEY);
+  });
+
+  it("uses gemini-3.8-flash when GEMINI_MODEL is empty", () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", KEY);
+    vi.stubEnv("GEMINI_MODEL", "");
+    expect((choose().provider as GeminiAiProvider).models).toEqual(["gemini-3.8-flash"]);
+  });
+
   it("falls back to no provider when gemini has no key, saying so without any value", () => {
     vi.stubEnv("AI_PROVIDER", "gemini");
     vi.stubEnv("GEMINI_API_KEY", "  ");

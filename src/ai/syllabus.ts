@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COMMON_RULES } from "./instructions";
-import { type AiFile, type AiProvider, callAi } from "./provider";
+import { type AiFile, type AiProvider, type AiRequest, callAi } from "./provider";
 import { type ParsedResponse, parseAiResponse, responseJsonSchema } from "./response";
 
 // "Ler plano": what the model returns for a syllabus (plano de ensino).
@@ -70,13 +70,14 @@ ${COMMON_RULES}`;
 
 export function requestSyllabus(
   provider: AiProvider,
-  input: { file: AiFile; timeoutMs?: number },
+  input: { file: AiFile; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"] },
 ): Promise<string> {
   return callAi(
     provider,
     {
       instructions: syllabusInstructions(),
       file: input.file,
+      onAttempt: input.onAttempt,
       responseSchema: responseJsonSchema(syllabusResponseSchema),
     },
     input.timeoutMs,

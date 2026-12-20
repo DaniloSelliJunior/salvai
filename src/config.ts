@@ -30,8 +30,15 @@ export function aiProviderSetting(): AiProviderSetting {
 
 // The Gemini settings, read only on the server. The key is returned to be
 // handed to the SDK client and nothing else: never log or show it.
-export function geminiSettings(): { apiKey: string | null; model: string | null } {
+// GEMINI_MODEL is one model or a list separated by commas, in order of
+// preference ("gemini-3.8-flash,gemini-helium"). Spaces around the names are
+// ignored, and empty or repeated names dropped. Empty list: the default model.
+export function geminiSettings(): { apiKey: string | null; models: string[] } {
   const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
-  const model = process.env.GEMINI_MODEL?.trim() || null;
-  return { apiKey, model };
+  return { apiKey, models: modelList(process.env.GEMINI_MODEL) };
+}
+
+export function modelList(raw: string | undefined): string[] {
+  const names = (raw ?? "").split(",").map((name) => name.trim()).filter((name) => name !== "");
+  return [...new Set(names)];
 }

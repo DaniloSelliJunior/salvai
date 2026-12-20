@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COMMON_RULES } from "./instructions";
-import { type AiFile, type AiProvider, callAi } from "./provider";
+import { type AiFile, type AiProvider, type AiRequest, callAi } from "./provider";
 import { type ParsedResponse, parseAiResponse, responseJsonSchema } from "./response";
 
 // "Ler horário": what the model returns for a timetable (print or PDF).
@@ -54,13 +54,14 @@ ${COMMON_RULES}`;
 
 export function requestSchedule(
   provider: AiProvider,
-  input: { file: AiFile; courseNames: string[]; timeoutMs?: number },
+  input: { file: AiFile; courseNames: string[]; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"] },
 ): Promise<string> {
   return callAi(
     provider,
     {
       instructions: scheduleInstructions(input.courseNames),
       file: input.file,
+      onAttempt: input.onAttempt,
       responseSchema: responseJsonSchema(scheduleResponseSchema),
     },
     input.timeoutMs,

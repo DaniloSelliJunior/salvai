@@ -1,4 +1,11 @@
-import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider, type AiRequest } from "./provider";
+import {
+  AiDailyLimitError,
+  AiError,
+  AiKeyRejectedError,
+  type AiModelAttempt,
+  type AiProvider,
+  type AiRequest,
+} from "./provider";
 
 // The real provider (AGENTS.md, section 4 and stage 2, step 11): Gemini,
 // through the Interactions API of the official SDK (@google/genai), with the
@@ -17,6 +24,14 @@ import { AiDailyLimitError, AiError, AiKeyRejectedError, type AiProvider, type A
 // client; it never goes to a log, an error message, the database or a draft.
 // The errors we throw carry fixed messages, never the provider's text; the
 // provider's explanation goes only in AiError.detail, read by ai:check alone.
+//
+// A list of models (GEMINI_MODEL=a,b, in order of preference; stage 2, step
+// 15): when a model's quota of the day runs out (AiDailyLimitError) or it is
+// overloaded (503), the next one is tried in the same call, before the queue
+// waits or fails. Any other error ends the call: a 400 (a model that refuses
+// our schema, for example) is reported, never skipped. The models out of
+// their daily quota are kept in memory until the wait Google gave (or 1 hour,
+// when it gave none) and not called again before that; a restart clears it.
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
@@ -122,44 +137,114 @@ function toAiError(error: unknown): AiError {
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
+// How long a model out of its daily quota is skipped when Google did not say
+// the wait: one hour, then one call to see if it is back.
+export const DAILY_LIMIT_DEFAULT_SKIP_MS = DAILY_LIMIT_MIN_WAIT_MS;
+
+type Exhausted = { until: number; waitKnown: boolean };
+
 export class GeminiAiProvider implements AiProvider {
+  readonly models: readonly string[];
+  private readonly now: () => number;
+  // Models out of their daily quota, until when (ms, this process only).
+  private readonly exhausted = new Map<string, Exhausted>();
+
   constructor(
     private readonly client: GeminiClient,
-    private readonly model: string = DEFAULT_GEMINI_MODEL,
-  ) {}
+    models: string | readonly string[] = DEFAULT_GEMINI_MODEL,
+    options: { now?: () => number } = {},
+  ) {
+    const list = [...new Set((typeof models === "string" ? [models] : models).map((m) => m.trim()).filter(Boolean))];
+    this.models = list.length > 0 ? list : [DEFAULT_GEMINI_MODEL];
+    this.now = options.now ?? Date.now;
+  }
 
   async generate(request: AiRequest): Promise<string> {
+    const report = (attempt: AiModelAttempt) => request.onAttempt?.(attempt);
+    let overloaded: AiError | undefined;
+    let lastDailyLimit: AiDailyLimitError | undefined;
+    // One clock reading per decision, also for the wait left at the end: a
+    // model that ran out just now keeps exactly the wait Google gave.
+    let checkedAt = this.now();
+
+    for (const model of this.models) {
+      checkedAt = this.now();
+      const out = this.exhausted.get(model);
+      if (out && out.until > checkedAt) {
+        report({ model, outcome: "skipped_daily_limit" });
+        continue;
+      }
+      this.exhausted.delete(model);
+
+      let interaction: GeminiInteraction;
+      try {
+        interaction = await this.call(model, request);
+      } catch (error) {
+        const aiError = toAiError(error);
+        if (aiError instanceof AiDailyLimitError) {
+          const known = aiError.retryAfterMs !== undefined;
+          checkedAt = this.now();
+          this.exhausted.set(model, {
+            until: checkedAt + (aiError.retryAfterMs ?? DAILY_LIMIT_DEFAULT_SKIP_MS),
+            waitKnown: known,
+          });
+          lastDailyLimit = aiError;
+          report({ model, outcome: "daily_limit", httpStatus: aiError.httpStatus });
+          continue;
+        }
+        if (aiError.httpStatus === 503) {
+          overloaded = aiError;
+          report({ model, outcome: "overloaded", httpStatus: 503 });
+          continue;
+        }
+        report({ model, outcome: "failed", httpStatus: aiError.httpStatus });
+        throw aiError;
+      }
+      report({ model, outcome: "answered" });
+      // Blocked, cut or empty: no text, which our parser reports as an answer
+      // out of the format (one new attempt, then manual entry).
+      if (interaction.status !== undefined && interaction.status !== "completed") return "";
+      return interaction.output_text ?? "";
+    }
+
+    // No model answered. One was only overloaded: the queue waits and tries
+    // again (the models out of their daily quota are skipped then).
+    if (overloaded) throw overloaded;
+    // All of them are out of their daily quota: the shortest wait known.
+    throw new AiDailyLimitError(this.shortestWait(checkedAt), lastDailyLimit?.httpStatus, lastDailyLimit?.detail);
+  }
+
+  private shortestWait(now: number): number | undefined {
+    const waits = this.models
+      .map((model) => this.exhausted.get(model))
+      .filter((out): out is Exhausted => out !== undefined && out.waitKnown)
+      .map((out) => Math.max(0, out.until - now));
+    return waits.length > 0 ? Math.min(...waits) : undefined;
+  }
+
+  private call(model: string, request: AiRequest): Promise<GeminiInteraction> {
     const { file } = request;
     const fileBlock =
       file.mimeType === "application/pdf"
         ? { type: "document" as const, data: base64(file.bytes), mime_type: file.mimeType }
         : { type: "image" as const, data: base64(file.bytes), mime_type: file.mimeType };
-
-    let interaction: GeminiInteraction;
-    try {
-      interaction = await this.client.interactions.create(
-        {
-          model: this.model,
-          system_instruction: request.instructions,
-          input: [{ type: "text", text: "Transcreva este arquivo seguindo as instruções." }, fileBlock],
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            ...(request.responseSchema && { schema: request.responseSchema }),
-          },
-          // Nothing kept on Google's side for later (free tier keeps a stored
-          // interaction for a day); we never continue an interaction.
-          store: false,
-          automatic_continuation: false,
+    return this.client.interactions.create(
+      {
+        model,
+        system_instruction: request.instructions,
+        input: [{ type: "text", text: "Transcreva este arquivo seguindo as instruções." }, fileBlock],
+        // The same schema for every model.
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          ...(request.responseSchema && { schema: request.responseSchema }),
         },
-        { maxRetries: 0, signal: request.signal },
-      );
-    } catch (error) {
-      throw toAiError(error);
-    }
-    // Blocked, cut or empty: no text, which our parser reports as an answer
-    // out of the format (one new attempt, then manual entry).
-    if (interaction.status !== undefined && interaction.status !== "completed") return "";
-    return interaction.output_text ?? "";
+        // Nothing kept on Google's side for later (free tier keeps a stored
+        // interaction for a day); we never continue an interaction.
+        store: false,
+        automatic_continuation: false,
+      },
+      { maxRetries: 0, signal: request.signal },
+    );
   }
 }

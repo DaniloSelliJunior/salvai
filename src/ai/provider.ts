@@ -15,7 +15,38 @@ export type AiRequest = {
   // of `npm run ai:check` leaves it out.
   responseSchema?: Record<string, unknown>;
   signal: AbortSignal; // aborted when the time limit runs out
+  // Told about each model the provider tries in this call, and how it went
+  // (AGENTS.md, stage 2, step 15): the server log and the manual scripts say
+  // which model answered. Only the model's name and an HTTP status, never
+  // the file or the answer. Providers with a single model may not call it.
+  onAttempt?: (attempt: AiModelAttempt) => void;
 };
+
+export type AiModelAttempt = {
+  model: string;
+  // answered: the model gave an answer (still checked by our code);
+  // daily_limit: its quota of the day ran out now, the next model is tried;
+  // skipped_daily_limit: not called, its quota of the day was already out;
+  // overloaded: 503, the next model is tried;
+  // failed: any other error, which ends the call (no other model is tried).
+  outcome: "answered" | "daily_limit" | "skipped_daily_limit" | "overloaded" | "failed";
+  httpStatus?: number;
+};
+
+export function describeAttempt({ model, outcome, httpStatus }: AiModelAttempt): string {
+  switch (outcome) {
+    case "answered":
+      return `modelo ${model} respondeu`;
+    case "daily_limit":
+      return `modelo ${model} bateu o limite diário`;
+    case "skipped_daily_limit":
+      return `modelo ${model} pulado (limite diário)`;
+    case "overloaded":
+      return `modelo ${model} sobrecarregado (HTTP 503)`;
+    case "failed":
+      return `modelo ${model} falhou${httpStatus ? ` (HTTP ${httpStatus})` : ""}`;
+  }
+}
 
 export interface AiProvider {
   // Resolves with the model's text. Fails only with AiError.

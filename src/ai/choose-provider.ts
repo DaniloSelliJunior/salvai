@@ -1,7 +1,7 @@
 import { aiProviderSetting, geminiSettings } from "@/config";
 import { DemoAiProvider } from "./demo-provider";
 import { sdkGeminiClient } from "./gemini-client";
-import { DEFAULT_GEMINI_MODEL, type GeminiClient, GeminiAiProvider } from "./gemini-provider";
+import { type GeminiClient, GeminiAiProvider } from "./gemini-provider";
 import type { AiProvider } from "./provider";
 import { UnconfiguredAiProvider } from "./unconfigured-provider";
 
@@ -28,14 +28,18 @@ export function chooseAiProvider(
     return new DemoAiProvider();
   }
   if (setting === "gemini") {
-    const { apiKey, model } = geminiSettings();
+    const { apiKey, models } = geminiSettings();
     if (!apiKey) {
       log("Leitura por IA: AI_PROVIDER=gemini, mas GEMINI_API_KEY está vazia. A leitura fica sem provedor (cadastro manual).");
       return new UnconfiguredAiProvider();
     }
-    const chosen = model ?? DEFAULT_GEMINI_MODEL;
-    log(`Leitura por IA: Gemini, modelo ${chosen}.`);
-    return new GeminiAiProvider(makeGeminiClient(apiKey), chosen);
+    const provider = new GeminiAiProvider(makeGeminiClient(apiKey), models);
+    log(
+      provider.models.length === 1
+        ? `Leitura por IA: Gemini, modelo ${provider.models[0]}.`
+        : `Leitura por IA: Gemini, modelos ${provider.models.join(", ")} (nesta ordem; troca no limite diário ou no 503).`,
+    );
+    return provider;
   }
   return new UnconfiguredAiProvider();
 }

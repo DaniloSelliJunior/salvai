@@ -9,7 +9,14 @@ import {
   type GeminiRequestOptions,
   GeminiAiProvider,
 } from "@/ai/gemini-provider";
-import { AiDailyLimitError, AiError, AiKeyRejectedError, callAi } from "@/ai/provider";
+import {
+  AiDailyLimitError,
+  AiError,
+  AiKeyRejectedError,
+  type AiModelAttempt,
+  callAi,
+  describeAttempt,
+} from "@/ai/provider";
 import { requestSchedule } from "@/ai/schedule";
 import { requestSyllabus } from "@/ai/syllabus";
 
@@ -241,5 +248,173 @@ describe("GeminiAiProvider", () => {
     expect(errorDetail({ message: 'bad "api_key": "abc123" here' })).toBe('bad "api_key": "[chave removida]" here');
     expect(errorDetail(new Error(""))).toBeUndefined();
     expect(errorDetail("texto")).toBeUndefined();
+  });
+
+  describe("a list of models (GEMINI_MODEL=a,b)", () => {
+    const DAILY = "Quota exceeded: limit: 20 requests per day. Please retry in 5h0m0s.";
+    const request = (onAttempt?: (attempt: AiModelAttempt) => void) => ({
+      instructions: "",
+      file: pdf,
+      responseSchema: { type: "object" },
+      signal: new AbortController().signal,
+      onAttempt,
+    });
+    // A client that answers per model: an error, or the text.
+    function perModel(answers: Record<string, () => Promise<{ status?: string; output_text?: string }>>) {
+      return fakeClient(({ params }) => answers[params.model]());
+    }
+    function setup(answers: Parameters<typeof perModel>[0], models = ["modelo-a", "modelo-b"]) {
+      let clock = 1_000_000;
+      const { client, calls } = perModel(answers);
+      const provider = new GeminiAiProvider(client, models, { now: () => clock });
+      const attempts: AiModelAttempt[] = [];
+      return {
+        provider,
+        calls,
+        attempts,
+        advance: (ms: number) => (clock += ms),
+        generate: () => provider.generate(request((attempt) => attempts.push(attempt))),
+        tried: () => calls.map(({ params }) => params.model),
+      };
+    }
+
+    it("tries the next model in the same call when the first is out of its daily quota", async () => {
+      const t = setup({ "modelo-a": () => Promise.reject(httpError(429, DAILY)), "modelo-b": ok('{"b":1}') });
+      expect(await t.generate()).toBe('{"b":1}');
+      expect(t.tried()).toEqual(["modelo-a", "modelo-b"]);
+      expect(t.attempts).toEqual([
+        { model: "modelo-a", outcome: "daily_limit", httpStatus: 429 },
+        { model: "modelo-b", outcome: "answered" },
+      ]);
+      expect(t.attempts.map(describeAttempt)).toEqual(["modelo modelo-a bateu o limite diário", "modelo modelo-b respondeu"]);
+    });
+
+    it("remembers the model out of its daily quota until the wait Google gave, then tries it again", async () => {
+      const t = setup({ "modelo-a": () => Promise.reject(httpError(429, DAILY)), "modelo-b": ok("{}") });
+      await t.generate();
+      await t.generate();
+      // The second call does not spend a request on modelo-a.
+      expect(t.tried()).toEqual(["modelo-a", "modelo-b", "modelo-b"]);
+      expect(t.attempts[2]).toEqual({ model: "modelo-a", outcome: "skipped_daily_limit" });
+      t.advance(5 * 3_600_000);
+      await t.generate();
+      expect(t.tried().slice(3)).toEqual(["modelo-a", "modelo-b"]);
+    });
+
+    it("skips a model out of its daily quota for 1 hour when Google gave no wait", async () => {
+      const t = setup({
+        "modelo-a": () => Promise.reject(httpError(429, "GenerateRequestsPerDayPerProjectPerModel")),
+        "modelo-b": ok("{}"),
+      });
+      await t.generate();
+      t.advance(59 * 60_000);
+      await t.generate();
+      expect(t.tried()).toEqual(["modelo-a", "modelo-b", "modelo-b"]);
+      t.advance(60_000);
+      await t.generate();
+      expect(t.tried().slice(3)).toEqual(["modelo-a", "modelo-b"]);
+    });
+
+    it("tries the next model when the first is overloaded (503)", async () => {
+      const t = setup({ "modelo-a": () => Promise.reject(httpError(503, "The model is overloaded.")), "modelo-b": ok('{"b":2}') });
+      expect(await t.generate()).toBe('{"b":2}');
+      expect(t.attempts.map((a) => a.outcome)).toEqual(["overloaded", "answered"]);
+      // A 503 is not remembered: the next call starts with modelo-a again.
+      await t.generate();
+      expect(t.tried()).toEqual(["modelo-a", "modelo-b", "modelo-a", "modelo-b"]);
+    });
+
+    it("fails as server (the queue waits) when every model left is overloaded", async () => {
+      const t = setup({
+        "modelo-a": () => Promise.reject(httpError(429, DAILY)),
+        "modelo-b": () => Promise.reject(httpError(503, "overloaded")),
+      });
+      const error = await t.generate().catch((e: unknown) => e);
+      expect(error).not.toBeInstanceOf(AiDailyLimitError);
+      expect(error).toMatchObject({ kind: "server", httpStatus: 503 });
+    });
+
+    it("fails with the daily limit and the SHORTEST wait when every model is out of its quota", async () => {
+      const t = setup(
+        {
+          "modelo-a": () => Promise.reject(httpError(429, "per day. Please retry in 9h0m0s.")),
+          "modelo-b": () => Promise.reject(httpError(429, "per day. Please retry in 2h30m0s.")),
+          "modelo-c": () => Promise.reject(httpError(429, "GenerateRequestsPerDay")), // no wait given
+        },
+        ["modelo-a", "modelo-b", "modelo-c"],
+      );
+      const error = await t.generate().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AiDailyLimitError);
+      expect((error as AiDailyLimitError).retryAfterMs).toBe(2.5 * 3_600_000);
+      expect((error as Error).message).toBe("O limite diário do provedor de IA acabou.");
+
+      // Half an hour later, no request at all: the wait left is shorter.
+      t.advance(30 * 60_000);
+      const again = await t.generate().catch((e: unknown) => e);
+      expect(t.calls).toHaveLength(3);
+      expect((again as AiDailyLimitError).retryAfterMs).toBe(2 * 3_600_000);
+      expect(t.attempts.slice(3).map((a) => a.outcome)).toEqual(["skipped_daily_limit", "skipped_daily_limit", "skipped_daily_limit"]);
+    });
+
+    it.each([
+      [400, "permanent"], // a model that refuses the schema is reported, never skipped
+      [401, "permanent"],
+      [429, "rate_limit"], // the minute's quota: the queue waits
+      [500, "server"],
+    ])("does not try another model after HTTP %i", async (status, kind) => {
+      const t = setup({ "modelo-a": () => Promise.reject(httpError(status, "Too many states")), "modelo-b": ok("{}") });
+      await expect(t.generate()).rejects.toMatchObject({ kind, httpStatus: status });
+      expect(t.tried()).toEqual(["modelo-a"]);
+      expect(t.attempts).toEqual([{ model: "modelo-a", outcome: "failed", httpStatus: status }]);
+    });
+
+    it("does not try another model after a network error or an invalid answer", async () => {
+      const network = setup({ "modelo-a": () => Promise.reject(new TypeError("fetch failed")), "modelo-b": ok("{}") });
+      await expect(network.generate()).rejects.toMatchObject({ kind: "network" });
+      expect(network.tried()).toEqual(["modelo-a"]);
+      // An answer out of the format is the first model's answer: our check refuses it later.
+      const invalid = setup({ "modelo-a": ok("não é JSON"), "modelo-b": ok("{}") });
+      expect(await invalid.generate()).toBe("não é JSON");
+      expect(invalid.tried()).toEqual(["modelo-a"]);
+    });
+
+    it("sends the same request, schema included, to every model", async () => {
+      const t = setup({ "modelo-a": () => Promise.reject(httpError(503, "overloaded")), "modelo-b": ok("{}") });
+      await t.generate();
+      const [a, b] = t.calls;
+      expect({ ...a.params, model: "" }).toEqual({ ...b.params, model: "" });
+      expect(b.params.response_format.schema).toEqual({ type: "object" });
+      expect(b.options.maxRetries).toBe(0);
+    });
+
+    describe("with a single model", () => {
+      it("keeps exactly the wait Google gave, even with the clock moving during the call", async () => {
+        let clock = 0;
+        const { client } = fakeClient(() => Promise.reject(httpError(429, DAILY)));
+        const provider = new GeminiAiProvider(client, ["modelo-a"], { now: () => (clock += 7) });
+        await expect(provider.generate(request())).rejects.toMatchObject({ retryAfterMs: 5 * 3_600_000 });
+      });
+
+      it("fails with the daily limit and remembers it, without calling again", async () => {
+        const t = setup({ "modelo-a": () => Promise.reject(httpError(429, DAILY)) }, ["modelo-a"]);
+        await expect(t.generate()).rejects.toMatchObject({ retryAfterMs: 5 * 3_600_000 });
+        t.advance(3_600_000);
+        await expect(t.generate()).rejects.toMatchObject({ retryAfterMs: 4 * 3_600_000 });
+        expect(t.calls).toHaveLength(1);
+      });
+
+      it("fails as server on a 503, and answers normally", async () => {
+        const overloaded = setup({ "modelo-a": () => Promise.reject(httpError(503, "overloaded")) }, ["modelo-a"]);
+        await expect(overloaded.generate()).rejects.toMatchObject({ kind: "server" });
+        const fine = setup({ "modelo-a": ok('{"a":1}') }, ["modelo-a"]);
+        expect(await fine.generate()).toBe('{"a":1}');
+        expect(fine.attempts).toEqual([{ model: "modelo-a", outcome: "answered" }]);
+      });
+    });
+
+    it("drops empty and repeated names, and falls back to the default model", () => {
+      expect(new GeminiAiProvider(fakeClient(ok("{}")).client, [" a ", "", "b", "a"]).models).toEqual(["a", "b"]);
+      expect(new GeminiAiProvider(fakeClient(ok("{}")).client, []).models).toEqual([DEFAULT_GEMINI_MODEL]);
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiProviderSetting, geminiSettings, maxUploadBytes } from "../src/config";
+import { aiProviderSetting, geminiSettings, maxUploadBytes, modelList } from "../src/config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -40,9 +40,17 @@ describe("geminiSettings", () => {
   it("reads the key and the model, and treats blank as missing", () => {
     vi.stubEnv("GEMINI_API_KEY", " ");
     vi.stubEnv("GEMINI_MODEL", "");
-    expect(geminiSettings()).toEqual({ apiKey: null, model: null });
+    expect(geminiSettings()).toEqual({ apiKey: null, models: [] });
     vi.stubEnv("GEMINI_API_KEY", "k-test");
     vi.stubEnv("GEMINI_MODEL", "gemini-3.6-flash");
-    expect(geminiSettings()).toEqual({ apiKey: "k-test", model: "gemini-3.6-flash" });
+    expect(geminiSettings()).toEqual({ apiKey: "k-test", models: ["gemini-3.6-flash"] });
+  });
+
+  it("reads GEMINI_MODEL as a list in order, without spaces, empty or repeated names", () => {
+    vi.stubEnv("GEMINI_MODEL", " gemini-3.8-flash , gemini-helium,, gemini-3.8-flash ,");
+    expect(geminiSettings().models).toEqual(["gemini-3.8-flash", "gemini-helium"]);
+    expect(modelList(undefined)).toEqual([]);
+    expect(modelList(" , ")).toEqual([]);
+    expect(modelList("a")).toEqual(["a"]);
   });
 });
