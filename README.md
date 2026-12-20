@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois. A IA entra na etapa 2.
+**Status:** etapa 1 de 10 pronta; etapa 2 em andamento. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão e ver o calendário. A leitura por IA já tem a fila e a tela de revisão; o provedor real (Gemini) é o próximo passo.
 
 ## O que a primeira versão vai fazer
 
@@ -43,13 +43,32 @@ Confere o critério de pronto da etapa 1: um arquivo enviado aparece na discipli
 1. Com o banco migrado, rode `npm run dev` e abra http://127.0.0.1:3000. Sem semestre, o app abre "Novo semestre".
 2. Crie o semestre (ex.: nome `2026/2`, início 03/08/2026, fim 18/12/2026). A página do semestre abre.
 3. No menu lateral, clique em **+ Disciplina** e crie `Cálculo I`. A disciplina aparece no menu com a bolinha de cor, e a página dela abre.
-4. Clique em **Enviar arquivo**, escolha um PDF ou uma imagem (JPEG, PNG ou WebP, até 20 MB) e clique em **Enviar**. O arquivo aparece em "Materiais" como **Confirmado**.
+4. Clique em **Enviar arquivo**, escolha um PDF ou uma imagem (JPEG, PNG ou WebP, até 20 MB) e clique em **Enviar**. O arquivo aparece em "Materiais".
 5. Envie o mesmo arquivo de novo: o app avisa que ele já foi enviado e pergunta se envia mesmo assim. Clique em **Não enviar**.
 6. No terminal, pare o servidor com `Ctrl+C` e rode `npm run dev` de novo.
 7. Abra http://127.0.0.1:3000: o semestre abre, com `Cálculo I` no menu. Entre na disciplina e confira que o arquivo continua lá.
 8. Clique no nome do arquivo: ele abre numa aba nova, com o conteúdo original (PDF no visualizador do navegador, imagem direto).
 
 Se algo falhar: "faltam migrações" pede `npm run db:migrate`; formato recusado significa que o arquivo não é PDF, JPEG, PNG nem WebP de verdade (o app olha os bytes, não a extensão).
+
+## Testar a revisão da leitura sem IA (`AI_PROVIDER=fake`)
+
+Enquanto o provedor real não existe, dá para experimentar a tela de revisão com um provedor de demonstração. **É só para teste manual no seu computador:** ele não manda nada para a internet e responde sempre a mesma leitura inventada, qualquer que seja o arquivo.
+
+1. No `.env`, escreva `AI_PROVIDER=fake` e reinicie o `npm run dev` (o terminal diz "provedor de demonstração"). Se quiser não misturar com os seus dados, use também outra pasta em `DATA_DIR` e rode `npm run db:migrate` para ela.
+2. Tenha um semestre que contenha a data de hoje, com uma disciplina (ex.: `Cálculo I`).
+3. **Plano:** na disciplina, **Enviar arquivo** com qualquer PDF e **Ler plano**. Na primeira leitura aparece o aviso de privacidade. Em uns 2 segundos a etiqueta vira **Para revisar**; clique em **Revisar**.
+   - Confira: "2 itens para conferir" e o aviso de que os pesos não somam 100%.
+   - Em "Trabalho em grupo" (sem data, "peso 3"), **Corrigir** e **Está certo assim**: o item fica "Conferido por você".
+   - Em "Prova substitutiva" (data fora do semestre), **Corrigir**: não há "Está certo assim". Mude a data para dentro do semestre e **Salvar correção**.
+   - Clique num **p. 2**: o PDF ao lado vai para a página 2.
+   - **Confirmar 4 itens**: o app abre a disciplina com o aviso verde e as avaliações na lista.
+4. **Horário:** na página do semestre, envie uma imagem ou PDF sem disciplina e **Ler horário**; depois **Revisar**.
+   - Os dois horários de quarta conflitam: corrija um deles (ex.: 10:00 a 12:00).
+   - O horário sem dia: corrija o dia ou **Descartar item**.
+   - "Física Experimental" é disciplina nova: deixe **Criar disciplina nova** ou escolha **Ligar a …**.
+   - **Confirmar**: o app abre o Calendário com as aulas.
+5. Para tirar o provedor de demonstração, apague o valor de `AI_PROVIDER` e reinicie. Leituras que falharam podem ser tiradas da lista com **Dispensar**.
 
 ## Documentação
 

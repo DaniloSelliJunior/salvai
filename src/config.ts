@@ -14,3 +14,15 @@ export function maxUploadBytes(): number {
   }
   return Math.floor(mb * 1024 * 1024);
 }
+
+// Which AI provider the app uses. Empty: none yet (every reading goes to the
+// manual entry). "fake": the demo provider, ONLY for manual tests on this
+// computer (src/ai/demo-provider.ts); it never calls a network.
+export type AiProviderSetting = "none" | "fake";
+
+export function aiProviderSetting(): AiProviderSetting {
+  const raw = process.env.AI_PROVIDER?.trim() ?? "";
+  if (raw === "") return "none";
+  if (raw === "fake") return "fake";
+  throw new Error(`AI_PROVIDER inválido: "${raw}". Deixe vazio ou use "fake" (só para teste manual).`);
+}

@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { DemoAiProvider } from "@/ai/demo-provider";
+import type { AiProvider } from "@/ai/provider";
 import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
+import { aiProviderSetting } from "@/config";
 import { sharedDb } from "@/db";
 import { releaseAiJobsLock } from "@/db/ai-jobs";
 import { createAiProcessor } from "@/services/ai-processor";
@@ -13,6 +16,20 @@ const globalForProcessor = globalThis as unknown as {
   salvaiAiProcessor?: AbortController;
   salvaiAiProcessorWake?: () => void;
 };
+
+// AI_PROVIDER=fake turns on the demo provider (manual tests only); a wrong
+// value is said in the terminal, and the app goes on without a provider.
+function chooseAiProvider(): AiProvider {
+  try {
+    if (aiProviderSetting() === "fake") {
+      console.log("Leitura por IA: provedor de demonstração (AI_PROVIDER=fake), só para teste manual.");
+      return new DemoAiProvider();
+    }
+  } catch (error) {
+    console.error((error as Error).message);
+  }
+  return new UnconfiguredAiProvider();
+}
 
 export function startAiProcessor() {
   if (globalForProcessor.salvaiAiProcessor) return;
@@ -44,7 +61,7 @@ export function startAiProcessor() {
     const processor = createAiProcessor({
       db,
       storage: await getFileStorage(),
-      provider: new UnconfiguredAiProvider(),
+      provider: chooseAiProvider(),
       ownerId,
       now: () => Date.now(),
       sleep: (ms, signal) => delay(ms, undefined, { signal }).catch(() => undefined),

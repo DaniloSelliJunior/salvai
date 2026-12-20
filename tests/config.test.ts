@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { maxUploadBytes } from "../src/config";
+import { aiProviderSetting, maxUploadBytes } from "../src/config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -17,5 +17,19 @@ describe("maxUploadBytes", () => {
   it.each(["21", "0", "-1", "abc"])("refuses %s", (value) => {
     vi.stubEnv("MAX_UPLOAD_MB", value);
     expect(() => maxUploadBytes()).toThrow(/MAX_UPLOAD_MB inválido/);
+  });
+});
+
+describe("aiProviderSetting", () => {
+  it("is none when empty or missing, and fake only when asked", () => {
+    vi.stubEnv("AI_PROVIDER", "");
+    expect(aiProviderSetting()).toBe("none");
+    vi.stubEnv("AI_PROVIDER", " fake ");
+    expect(aiProviderSetting()).toBe("fake");
+  });
+
+  it("refuses anything else, saying what is accepted", () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    expect(() => aiProviderSetting()).toThrow(/AI_PROVIDER inválido: "gemini"/);
   });
 });
