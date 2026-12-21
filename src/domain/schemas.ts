@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_LESSON_HOURS, WHOLE_HOURS_MESSAGE } from "./attendance";
 import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
 import type { SlotChange } from "./replace-slot";
@@ -229,6 +230,21 @@ export const attendanceSettingsSchema = z.object({
   workloadHours: workloadHoursText,
   minimumAttendance: minimumAttendancePercent,
 });
+
+// The mark of one lesson and its hours, as numbers. The limit that depends on
+// the lesson (no more hours missed than it has) is checked in src/db/attendance.ts.
+const wholeHours = z
+  .number({ error: WHOLE_HOURS_MESSAGE })
+  .int({ error: WHOLE_HOURS_MESSAGE })
+  .min(1, { error: WHOLE_HOURS_MESSAGE })
+  .max(MAX_LESSON_HOURS, { error: `Uma aula pode ter até ${MAX_LESSON_HOURS} h.` })
+  .nullable();
+
+export const lessonMarkSchema = z.object({
+  mark: z.enum(["attended", "absent", "partial", "no_class"], { error: "Escolha uma marca válida." }).nullable(),
+  hours: wholeHours,
+});
+export const lessonHoursSchema = z.object({ hours: wholeHours });
 
 // Field -> first message, the shape the forms display.
 export type FieldErrors = Partial<Record<string, string>>;

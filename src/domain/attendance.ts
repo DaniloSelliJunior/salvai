@@ -7,6 +7,10 @@ import { round2 } from "./grading/compute-grades";
 // mark. Holidays have no lesson, and "no_class" never changes the workload or
 // the limit: both come from the course, not from adding up the lessons.
 
+export const MAX_LESSON_HOURS = 24;
+export const WHOLE_HOURS_MESSAGE = "Informe as horas em número inteiro, a partir de 1.";
+export const tooManyHoursMessage = (hours: number) => `Esta aula tem ${hours} h. Informe de 1 a ${hours}.`;
+
 export type MarkedLesson = {
   date: string; // "YYYY-MM-DD"
   hours: number; // from the slot: lessonHours()

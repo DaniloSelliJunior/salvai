@@ -538,6 +538,8 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 
 - **Carga horária:** vem do plano de ensino, do calendário acadêmico ou digitada à mão. O estudante pode editar a carga horária, o limite e as horas de falta de cada aula.
 - **Marcas por aula:** "fui", "faltei" (todas as horas da aula), "faltei parte" (horas digitadas) e "não teve aula" (o professor faltou).
+- **Marca só em aula que já chegou** (decidido com o autor): até hoje, hoje incluído. Aula futura recusa a marca; limpar é permitido em qualquer data.
+- **"Faltei parte"** pede um número inteiro de horas, de 1 até as horas da aula. Trocar por outra marca apaga essas horas.
 - **Chegar atrasado não conta falta.**
 - **"Não teve aula", feriado e aula cancelada não diminuem a carga horária nem o limite.**
 - **Unidade: hora de relógio.** Cada aula conta como 60 min por hora, mesmo que a faculdade use aula de 50 min. A hora de cada aula é a duração do horário cadastrado (08:00–12:00 = 4 h), arredondada para a hora inteira mais próxima (meia hora arredonda para cima: 3 h 30 min = 4 h; 3 h 20 min = 3 h), e pode ser editada aula a aula. **Sem campo de minutos por hora-aula** (decidido com o autor).
@@ -546,7 +548,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Horas de cada aula, na conta de faltas permitidas:** a duração mais comum entre as aulas da disciplina, sem as "não teve aula"; no empate, a maior, que promete menos faltas.
 - **Situação:** `ok`; `at_limit` (ainda dentro do limite, mas mais uma aula típica o estoura); `exceeded`. Faltar exatamente o limite ainda é estar dentro.
 - **Aula sem marca não conta como falta** (decidido com o autor). O resumo devolve `unmarkedPastLessons`, quantas aulas até hoje (hoje incluído) estão sem marca, para a tela avisar; aula futura nunca entra. A data de hoje é um parâmetro.
-- **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta.
+- **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta (inteiro, de 1 a 24). Mudar as horas, ou voltar à duração do horário, é recusado quando a aula ficaria com menos horas que o "faltei parte" já marcado.
 - **Mudança que apagaria marcas de presença avisa e pede confirmação, não recusa** (decidido com o autor). Mudar um horário ou acrescentar um feriado tira aulas, e a marca iria junto. A gravação conta antes, na mesma transação, quantas aulas marcadas sairiam (`countMarkedLessonsLostBySlotChange()` e `countMarkedLessonsLostByHoliday()`, `src/db/lost-marks.ts`; regra pura `countLostMarks()`). Se houver alguma, nada muda e a ação responde `{ needsConfirmation: true, lostMarks: N }`; o mesmo formulário com `confirmLostMarks=true` aplica.
 - **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
 - A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`, e a página em `workloadPage`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
@@ -956,10 +958,12 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Carga horária na revisão do plano:** caixa própria entre o estado e as avaliações (`WorkloadReview`, regra em `reviewWorkload()`), com o texto copiado, a página (`workloadPage`, pedida à IA desde este passo; leitura antiga não tem) e o campo em horas inteiras. Texto não reconhecido é `[!]`, conta em "N itens para conferir" e bloqueia até digitar as horas ou escolher "Deixar sem carga horária". Se a disciplina já tem carga horária, não há campo: a caixa diz que ela fica, e avisa quando é diferente da do plano.
    - **Pergunta antes de apagar marcas:** trocar, editar e **remover** horário, criar e editar feriado e feriados nacionais. Quando a ação responde `needsConfirmation`, o mesmo diálogo troca o formulário por "Apagar marcas de presença?", com a frase do servidor ("Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado.") e os botões "Cancelar" (com o foco) e "Apagar e continuar". Confirmar manda de novo o mesmo formulário com `confirmLostMarks=true`, e o servidor confere tudo outra vez; "Cancelar" fecha o diálogo. Fica em `FormDialog` e `DeleteButton`, com as peças em `src/components/forms/lost-marks.tsx`. Sem marca a perder, nada muda.
    - **Tela Notas** (seção 7.6): componentes em `src/components/grades/`; linhas e frases montadas por uma função pura, `buildGradesView()` (`src/domain/grading/grades-view.ts`), só com números do `computeGrades()`, que passou a devolver também a nota de cada componente (`components`) e o que falta (`pendingIds`). A frequência vem do `attendanceSummary()`. No menu, a disciplina continua marcada quando a tela de notas está aberta. No celular, os botões do cabeçalho de toda tela descem para uma linha própria.
+7. **Presença por aula** (passo 6).
+   - **Ações** (`src/actions/attendance.ts`, gravação em `src/db/attendance.ts`): `setLessonMarkAction(lessonId, marca ou null, horas?)` e `setLessonHoursAction(lessonId, horas ou null)`. Zod confere os valores; o dono, a data (`localIsoDate()`, no servidor) e as horas da aula são conferidos na mesma transação que grava. Regras na seção 9. Depois, só a página da disciplina e a tela Notas são refeitas (`revalidatePath` com o endereço de cada uma).
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
-- **Tela de presença:** marcar as aulas (falta a ação) e editar carga horária e presença mínima (a ação existe).
+- **Tela de presença:** marcar as aulas e editar carga horária e presença mínima (as ações existem).
 - **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
 - **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
@@ -1073,6 +1077,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Substitutiva menor não derruba a nota: vale a maior, com `onlyIfHigher: false` para quem faz diferente (decidido pelo autor) | É a prática mais comum; a opção cobre a exceção |
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
+| Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
+| Mudar as horas de uma aula para menos que a falta parcial é recusado, não ajustado | Cortar a falta em silêncio mudaria um número que o estudante digitou |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
 | Sem regra salva, uma regra padrão em memória, com aviso (decidido pelo autor) | A média aparece desde a primeira nota, sem fingir que é a regra do plano |
 | Pontos mostrados sobre a soma dos pesos, não sempre sobre 10 | Com pesos que somam 60%, "de 10" prometeria pontos que não existem |
