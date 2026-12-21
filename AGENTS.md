@@ -501,6 +501,7 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
 - **As regras são configuráveis, não fixas** (decidido com o autor, a partir de um plano real). Cada parte é uma opção, e uma disciplina pode usar outra combinação. Campo desconhecido é recusado, não ignorado.
 - **Componentes e itens:** componente sem itens recebe a nota (P1); componente com itens (projeto, APs) é calculado por eles, e só ele pesa na média final. `average` é a média simples dos itens; `weighted` usa o peso de cada um. `dropLowest` tira as menores notas do grupo, sempre deixando uma. Os IDs não se repetem na regra inteira.
 - **`customFormula`** é para regras que o formulário não expressa e, por enquanto, só aceita `null`. Quando existir, será avaliada por um parser restrito, **nunca com `eval`**.
+- **Regra padrão** (`defaultGradingRule()`, `src/domain/grading/default-rule.ts`): sem regra salva, cada avaliação com peso vira um componente, na escala 10, aprovação com 6,0, sem mínimo nem substitutiva. É montada em memória, **nunca gravada**, e vai com `isDefaultRule: true` para a tela avisar. Avaliação sem peso fica fora da média (o app não inventa peso); se nenhuma tem peso, não há regra.
 - **Substitutiva:** `replaces_missed` só entra no lugar de uma prova marcada como perdida (uma prova só: a primeira perdida na ordem da regra; as outras contam zero); `replaces_lowest` entra no lugar da menor nota. **Vale a maior das duas** (`onlyIfHigher`, padrão `true`, decidido com o autor); com `false`, a substitutiva entra mesmo sendo menor. Prova perdida sem substitutiva que a cubra conta zero; com ela, fica pendente.
 - **Complementar:** só com todas as notas lançadas, a média dentro da faixa (as duas pontas incluídas) e a frequência atendida. Nota igual ou maior que a de aprovação leva a média a `setAverageTo`; abaixo disso, a média continua a de antes.
 - **`computeGrades()`** devolve a média parcial (só do que já tem nota, e a tela diz isso), os pontos acumulados (soma de peso × nota), quanto do peso já tem nota, a média final (só com todas as notas), a situação, os motivos e os mínimos pendentes. Pesos que não somam 100% não quebram: a média segue a proporção, com um aviso nos motivos.
@@ -942,10 +943,13 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Rótulos de situação** e a frase de motivo (seção 9).
 6. **Tela Notas e o que ela precisa** (passo 5, parte 1).
    - **Migração `0008_stage3_drop_parent_component`:** remove `assessments.parent_component_id`, com `ALTER TABLE ... DROP COLUMN` (o `drizzle-kit` queria recriar a tabela). Funciona porque o único `CHECK` que cita a coluna é o dela mesma. Testada num banco com notas.
+   - **Dados e ações:** `findCourseGrades()` (`src/db/grades.ts`) traz avaliações, regra (salva ou padrão), presença mínima, carga horária, aulas e o texto da regra copiado do plano (da última leitura confirmada que gerou avaliação na disciplina). `toGrades()` monta a entrada do `computeGrades()`. Uma regra salva que esta versão não lê vira `savedRuleInvalid`, nunca é escondida.
+   - **Gravações** (`src/actions/grades.ts`): nota (0 até a máxima da avaliação ou, sem ela, a escala da regra; vírgula ou ponto; vazio limpa), prova perdida (só prova normal; a nota que existia fica guardada e volta ao desmarcar), regra de média e carga horária com presença mínima. Cada uma confere o dono na mesma transação.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
-- **Ligar o banco ao cálculo:** montar as notas do `computeGrades()` a partir de `assessments` (`role`, `rule_key`) e as aulas do `attendanceSummary()` a partir de `lessons`; e as ações que gravam regra, notas, presença mínima e marcas.
+- **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
+- **Tela de presença:** marcar as aulas (falta a ação) e editar carga horária e presença mínima (a ação existe).
 - **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
 
 ## 14. Decisões tomadas
@@ -1058,6 +1062,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
+| Sem regra salva, uma regra padrão em memória, com aviso (decidido pelo autor) | A média aparece desde a primeira nota, sem fingir que é a regra do plano |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |

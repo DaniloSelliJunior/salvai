@@ -193,6 +193,43 @@ export function assessmentSchema(term: TermPeriod) {
 }
 export type AssessmentInput = z.infer<ReturnType<typeof assessmentSchema>>;
 
+// ---- Attendance settings of a course (stage 3) ----
+
+// Whole clock hours, typed ("60"). Empty = unknown.
+export const workloadHoursText = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    const hours = Number(value);
+    if (!/^\d+$/.test(value) || hours < 1 || hours > 2000) {
+      ctx.addIssue({ code: "custom", message: "Informe a carga horária em horas, um número inteiro (ex.: 60)." });
+      return z.NEVER;
+    }
+    return hours;
+  });
+
+// Typed as a percentage ("75"), stored as a fraction (0.75). Empty = unknown.
+const minimumAttendancePercent = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value, ctx) => {
+    if (value === "") return null;
+    const percent = Number(value.replace(",", "."));
+    if (!/^\d+([.,]\d+)?$/.test(value) || percent > 100) {
+      ctx.addIssue({ code: "custom", message: "Informe a presença mínima em %, de 0 a 100 (ex.: 75)." });
+      return z.NEVER;
+    }
+    return percent / 100;
+  });
+
+export const attendanceSettingsSchema = z.object({
+  workloadHours: workloadHoursText,
+  minimumAttendance: minimumAttendancePercent,
+});
+
 // Field -> first message, the shape the forms display.
 export type FieldErrors = Partial<Record<string, string>>;
 
