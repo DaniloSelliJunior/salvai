@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_LESSON_HOURS, WHOLE_HOURS_MESSAGE } from "./attendance";
+import { LESSON_TOO_LONG_MESSAGE, MAX_LESSON_HOURS, WHOLE_HOURS_MESSAGE } from "./attendance";
 import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
 import type { SlotChange } from "./replace-slot";
@@ -237,7 +237,7 @@ const wholeHours = z
   .number({ error: WHOLE_HOURS_MESSAGE })
   .int({ error: WHOLE_HOURS_MESSAGE })
   .min(1, { error: WHOLE_HOURS_MESSAGE })
-  .max(MAX_LESSON_HOURS, { error: `Uma aula pode ter até ${MAX_LESSON_HOURS} h.` })
+  .max(MAX_LESSON_HOURS, { error: LESSON_TOO_LONG_MESSAGE })
   .nullable();
 
 export const lessonMarkSchema = z.object({

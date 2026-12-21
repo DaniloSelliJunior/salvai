@@ -394,6 +394,11 @@ Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[term
 - **Avaliações** (Componente, Peso, Nota, Data): selo "mín. 4,0", grupo com a nota parcial e os itens recuados. O que a regra não pesa continua à vista, com o motivo ("Fora da média: falta o peso."), e parte da regra sem avaliação cadastrada também. A nota é um campo na linha, salva ao sair ou com Enter, só se mudou; erro ao lado do campo. "Marcar prova perdida" aparece só em prova normal; marcada, o campo dá lugar à etiqueta e a "Desfazer".
 - **Embaixo:** o aviso da regra padrão, ou de regra salva que não pôde ser lida, e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
 - **"Editar regras" e "Simular nota" não aparecem** até existirem. Sem avaliações, só o estado vazio compacto, com o link para "Adicionar avaliação".
+- **Presença** (passo 6): cartão próprio depois das avaliações, também quando não há avaliação cadastrada.
+  - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta; as aulas continuam podendo ser marcadas.
+  - **Aulas,** da mais recente para a mais antiga: data, dia, horário, horas e os botões "Fui", "Faltei", "Faltei parte" e "Não teve aula", salvos no clique; clicar no selecionado (`aria-pressed`) limpa. "Faltei parte" abre na linha o campo das horas. O nome acessível traz a aula ("Marcar falta em 12/11, quinta"), com a hora quando o dia tem duas. Sem marca: "Falta marcar", só até hoje, e "N aulas sem marca. Elas não contam como falta." acima da lista.
+  - **"Editar horas"** corrige a duração, com a do horário como dica; campo vazio, ou "Voltar para N h", volta a ela.
+  - **"Próximas aulas (N)"** fica recolhida e não tem botões de marca (dá para editar as horas).
 - **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
 
 ### 7.7 Mapa mental
@@ -960,10 +965,11 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Tela Notas** (seção 7.6): componentes em `src/components/grades/`; linhas e frases montadas por uma função pura, `buildGradesView()` (`src/domain/grading/grades-view.ts`), só com números do `computeGrades()`, que passou a devolver também a nota de cada componente (`components`) e o que falta (`pendingIds`). A frequência vem do `attendanceSummary()`. No menu, a disciplina continua marcada quando a tela de notas está aberta. No celular, os botões do cabeçalho de toda tela descem para uma linha própria.
 7. **Presença por aula** (passo 6).
    - **Ações** (`src/actions/attendance.ts`, gravação em `src/db/attendance.ts`): `setLessonMarkAction(lessonId, marca ou null, horas?)` e `setLessonHoursAction(lessonId, horas ou null)`. Zod confere os valores; o dono, a data (`localIsoDate()`, no servidor) e as horas da aula são conferidos na mesma transação que grava. Regras na seção 9. Depois, só a página da disciplina e a tela Notas são refeitas (`revalidatePath` com o endereço de cada uma).
+   - **Cartão "Presença"** (seção 7.6): `AttendanceCard`, `LessonItem` e `HoursForm` (`src/components/grades/`). Linhas e frases vêm de `buildAttendanceView()` (`src/domain/attendance-view.ts`, pura), só com números do `attendanceSummary()`. A marca aparece na hora (`useOptimistic`) e volta atrás, com o erro na linha, se o servidor recusar.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
-- **Tela de presença:** marcar as aulas e editar carga horária e presença mínima (as ações existem).
+- **Tela de presença:** editar carga horária e presença mínima (a ação existe).
 - **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
 - **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
@@ -1078,6 +1084,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
+| Presença depois das avaliações, na tela Notas | A lista de aulas é longa (dezenas de linhas) e empurraria as notas para baixo |
+| "Dentro do limite" em cor neutra, não verde | Verde é só "confirmado" e "Aprovado" (seção 16); estar no limite certo é o normal |
 | Mudar as horas de uma aula para menos que a falta parcial é recusado, não ajustado | Cortar a falta em silêncio mudaria um número que o estudante digitou |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
 | Sem regra salva, uma regra padrão em memória, com aviso (decidido pelo autor) | A média aparece desde a primeira nota, sem fingir que é a regra do plano |
@@ -1174,7 +1182,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Regras de cor (cada cor tem um único significado)
 
 - **Amarelo `#F59E0B`:** o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar") e, no menu grafite, a borda do item ativo ("você está aqui", 6,8:1 sobre o grafite). Nunca fundo, nunca texto sobre fundo claro. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
-- **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
+- **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…" e "Estourou o limite". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
 - **"Precisa de X"** é neutro, sem cor.
 - **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto". O mesmo amarelo suave (nunca o amarelo cheio) marca "Em andamento" (ampulheta), "Em risco" (triângulo e borda `highlight-edge`) e o aviso da regra padrão, decidido com o autor na tela Notas.
 - **Azul `#1D4ED8`:** fontes, links e foco. O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
@@ -1183,6 +1191,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado" e "Aprovado".
+- **Presença:** "Dentro do limite" neutro, "No limite" em amarelo suave com borda `highlight-edge` (e "Falta marcar", sem a borda), "Estourou o limite" em terracota; sempre com o texto. A barra segue a mesma cor.
 - **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn. Branco sobre cor sólida é `on-solid`. Exceção: o véu escuro atrás de diálogos e do menu no celular (`bg-black/10`), que vem do shadcn.

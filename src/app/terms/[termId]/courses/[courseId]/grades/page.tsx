@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { isUuid } from "@/actions/form-state";
 import { CourseBadge } from "@/components/courses/course-badge";
+import { AttendanceCard } from "@/components/grades/attendance-card";
 import { CourseGrades } from "@/components/grades/course-grades";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,10 +12,12 @@ import { findCourseGrades } from "@/db/grades";
 import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { attendanceSummary } from "@/domain/attendance";
+import { buildAttendanceView } from "@/domain/attendance-view";
 import { localIsoDate } from "@/domain/current-term";
 import { cn } from "@/lib/utils";
 
-// "Notas" of a course: the average, the situation and one grade per row.
+// "Notas" of a course: the average, the situation, one grade per row
+// and the attendance, lesson by lesson.
 export default async function CourseGradesPage({ params }: PageProps<"/terms/[termId]/courses/[courseId]/grades">) {
   const { termId, courseId } = await params;
   if (!isUuid(courseId)) notFound();
@@ -25,7 +28,8 @@ export default async function CourseGradesPage({ params }: PageProps<"/terms/[te
   const { course, workloadHours, minimumAttendance, lessons } = found;
 
   const position = listTermCourses(db, termId).findIndex((other) => other.id === course.id);
-  const attendance = attendanceSummary({ workloadHours, minimumAttendance, lessons, today: localIsoDate() });
+  const today = localIsoDate();
+  const attendance = attendanceSummary({ workloadHours, minimumAttendance, lessons, today });
   const courseHref = `/terms/${termId}/courses/${course.id}`;
 
   return (
@@ -55,6 +59,10 @@ export default async function CourseGradesPage({ params }: PageProps<"/terms/[te
           savedRuleInvalid={found.savedRuleInvalid}
           planRule={found.planRule}
           attendance={{ attended: attendance.known ? attendance.attendance : null, minimum: minimumAttendance }}
+        />
+        <AttendanceCard
+          courseHref={courseHref}
+          view={buildAttendanceView({ summary: attendance, lessons, today, workloadHours, minimumAttendance })}
         />
       </PageBody>
     </>

@@ -9,6 +9,7 @@ import { round2 } from "./grading/compute-grades";
 
 export const MAX_LESSON_HOURS = 24;
 export const WHOLE_HOURS_MESSAGE = "Informe as horas em número inteiro, a partir de 1.";
+export const LESSON_TOO_LONG_MESSAGE = `Uma aula pode ter até ${MAX_LESSON_HOURS} h.`;
 export const tooManyHoursMessage = (hours: number) => `Esta aula tem ${hours} h. Informe de 1 a ${hours}.`;
 
 export type MarkedLesson = {
@@ -40,6 +41,17 @@ export type AttendanceSummary = { unmarkedPastLessons: number } & (
       attendance: number;
     }
 );
+
+// A lesson as the attendance card lists it.
+export type CourseLesson = MarkedLesson & { id: string; startTime: string; endTime: string };
+
+// Hours typed by the student: a whole number from 1 to `max`. The Server
+// Function checks the number again.
+export function parseWholeHours(text: string, max: number, tooMany: string): { ok: true; hours: number } | { ok: false; message: string } {
+  const value = text.trim();
+  if (!/^\d+$/.test(value) || Number(value) < 1) return { ok: false, message: WHOLE_HOURS_MESSAGE };
+  return Number(value) > max ? { ok: false, message: tooMany } : { ok: true, hours: Number(value) };
+}
 
 const hoursOf = (lesson: MarkedLesson) => lesson.hoursOverride ?? lesson.hours;
 

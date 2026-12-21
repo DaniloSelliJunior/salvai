@@ -190,10 +190,11 @@ describe("findCourseGrades", () => {
     const mark = (date: string, values: object) => ctx.db.update(lessons).set(values).where(eq(lessons.date, date)).run();
     mark("2026-08-10", { attendance: "partial", absenceHours: 2 });
     mark("2026-08-17", { attendance: "absent", hoursOverride: 3 });
+    const slot = { id: expect.any(String), startTime: "08:00", endTime: "11:30" };
     expect(load().lessons).toEqual([
-      { date: "2026-08-10", hours: 4, hoursOverride: null, mark: "partial", absenceHours: 2 },
-      { date: "2026-08-17", hours: 4, hoursOverride: 3, mark: "absent" },
-      { date: "2026-08-24", hours: 4, hoursOverride: null, mark: null },
+      { ...slot, date: "2026-08-10", hours: 4, hoursOverride: null, mark: "partial", absenceHours: 2 },
+      { ...slot, date: "2026-08-17", hours: 4, hoursOverride: 3, mark: "absent" },
+      { ...slot, date: "2026-08-24", hours: 4, hoursOverride: null, mark: null },
     ]);
   });
 

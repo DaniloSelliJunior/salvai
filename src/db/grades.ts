@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { lessonHours, type MarkedLesson } from "../domain/attendance";
+import { type CourseLesson, lessonHours } from "../domain/attendance";
 import { defaultGradingRule } from "../domain/grading/default-rule";
 import { parseGradeText } from "../domain/grading/grade-text";
 import { type GradingRule, gradingRuleSchema } from "../domain/grading/rule";
@@ -47,7 +47,7 @@ export type CourseGrades = {
   savedRuleInvalid: boolean;
   minimumAttendance: number | null;
   workloadHours: number | null;
-  lessons: MarkedLesson[];
+  lessons: CourseLesson[];
   // The rule as copied from the plan by the AI (plain text), with its source.
   planRule: { text: string; page: number | null; materialId: string } | null;
 };
@@ -94,14 +94,15 @@ export function findCourseGrades(db: Db, userId: string, courseId: string): Cour
     savedRuleInvalid: saved !== null && !saved.success,
     minimumAttendance: course.minimumAttendance,
     workloadHours: course.workloadHours,
-    lessons: listMarkedLessons(db, course.id),
+    lessons: listLessons(db, course.id),
     planRule: findPlanRule(db, course.id),
   };
 }
 
-function listMarkedLessons(db: Db, courseId: string): MarkedLesson[] {
+function listLessons(db: Db, courseId: string): CourseLesson[] {
   return db
     .select({
+      id: lessons.id,
       date: lessons.date,
       attendance: lessons.attendance,
       absenceHours: lessons.absenceHours,
@@ -114,22 +115,24 @@ function listMarkedLessons(db: Db, courseId: string): MarkedLesson[] {
     .where(eq(lessons.courseId, courseId))
     .orderBy(asc(lessons.date), asc(scheduleSlots.startTime))
     .all()
-    .map((row) => toMarkedLesson(row));
+    .map((row) => toCourseLesson(row));
 }
 
-function toMarkedLesson(row: {
+function toCourseLesson(row: {
+  id: string;
   date: string;
   attendance: (typeof attendanceMarks)[number] | null;
   absenceHours: number | null;
   hoursOverride: number | null;
   startTime: string;
   endTime: string;
-}): MarkedLesson {
+}): CourseLesson {
   const hours = lessonHours(row.startTime, row.endTime);
-  const base = { date: row.date, hours, hoursOverride: row.hoursOverride };
+  const { id, date, startTime, endTime, hoursOverride } = row;
+  const base = { id, date, startTime, endTime, hours, hoursOverride };
   // "Partial" without the hours: the whole lesson, not to promise too much.
   if (row.attendance === "partial")
-    return { ...base, mark: "partial", absenceHours: row.absenceHours ?? row.hoursOverride ?? hours };
+    return { ...base, mark: "partial", absenceHours: row.absenceHours ?? hoursOverride ?? hours };
   return { ...base, mark: row.attendance };
 }
 
