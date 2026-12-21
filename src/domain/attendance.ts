@@ -7,12 +7,19 @@ import { round2 } from "./grading/compute-grades";
 // mark. Holidays have no lesson, and "no_class" never changes the workload or
 // the limit: both come from the course, not from adding up the lessons.
 
-export type MarkedLesson = { hours: number } & (
+export type MarkedLesson = {
+  date: string; // "YYYY-MM-DD"
+  hours: number; // from the slot: lessonHours()
+  hoursOverride?: number | null; // corrected by the student; wins when present
+} & (
   | { mark: "attended" | "absent" | "no_class" | null } // null = not marked yet
   | { mark: "partial"; absenceHours: number }
 );
 
-export type AttendanceSummary =
+// `unmarkedPastLessons`: lessons until today, today included, without a mark.
+// They do not count as absences; the screen warns about them. A future lesson
+// is never one of them.
+export type AttendanceSummary = { unmarkedPastLessons: number } & (
   | { known: false; missing: ("workloadHours" | "minimumAttendance")[] }
   | {
       known: true;
@@ -27,7 +34,10 @@ export type AttendanceSummary =
       // Fraction of the workload if nothing else is missed: what
       // computeGrades() receives.
       attendance: number;
-    };
+    }
+);
+
+const hoursOf = (lesson: MarkedLesson) => lesson.hoursOverride ?? lesson.hours;
 
 // Length of a lesson in whole clock hours, half an hour up, at least 1.
 // Times are "HH:MM" with the end after the start, as the schedule keeps them.
@@ -40,15 +50,16 @@ export function lessonHours(start: string, end: string): number {
 function typicalHours(lessons: readonly MarkedLesson[]): number | null {
   const counts = new Map<number, number>();
   for (const lesson of lessons) {
-    if (lesson.mark !== "no_class" && lesson.hours > 0) counts.set(lesson.hours, (counts.get(lesson.hours) ?? 0) + 1);
+    const hours = hoursOf(lesson);
+    if (lesson.mark !== "no_class" && hours > 0) counts.set(hours, (counts.get(hours) ?? 0) + 1);
   }
   const [typical] = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
   return typical?.[0] ?? null;
 }
 
 function hoursMissed(lesson: MarkedLesson): number {
-  if (lesson.mark === "absent") return lesson.hours;
-  if (lesson.mark === "partial") return Math.min(lesson.absenceHours, lesson.hours);
+  if (lesson.mark === "absent") return hoursOf(lesson);
+  if (lesson.mark === "partial") return Math.min(lesson.absenceHours, hoursOf(lesson));
   return 0;
 }
 
@@ -56,16 +67,19 @@ export function attendanceSummary({
   workloadHours,
   minimumAttendance,
   lessons,
+  today,
 }: {
   workloadHours: number | null;
   minimumAttendance: number | null;
   lessons: readonly MarkedLesson[];
+  today: string; // "YYYY-MM-DD"
 }): AttendanceSummary {
+  const unmarkedPastLessons = lessons.filter((lesson) => lesson.mark === null && lesson.date <= today).length;
   if (workloadHours === null || minimumAttendance === null) {
     const missing: ("workloadHours" | "minimumAttendance")[] = [];
     if (workloadHours === null) missing.push("workloadHours");
     if (minimumAttendance === null) missing.push("minimumAttendance");
-    return { known: false, missing };
+    return { known: false, missing, unmarkedPastLessons };
   }
 
   // Rounded before the floor: (1 - 0.9) x 60 is 5.999999999999998 in binary.
@@ -78,6 +92,7 @@ export function attendanceSummary({
 
   return {
     known: true,
+    unmarkedPastLessons,
     allowedHours,
     missedHours,
     hoursLeft,

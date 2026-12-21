@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { neededGrade } from "@/domain/grading/needed-grade";
 import { gradingRuleSchema } from "@/domain/grading/rule";
 
-import { es1Rule, grades } from "./fixtures";
+import { es1Rule, grades, with75 } from "./fixtures";
 
 const rule = (second: object = {}, extra: object = {}) =>
   gradingRuleSchema.parse({
@@ -24,7 +24,7 @@ describe("neededGrade", () => {
 
   it("says when it is not possible, by the average or by the attendance", () => {
     expect(neededGrade(rule(), grades({ P1: 1.9 }), ["P2"])).toEqual({ possible: false });
-    expect(neededGrade(rule({}, { minimumAttendance: 0.75 }), grades({ P1: 9 }), ["P2"], 0.7)).toEqual({ possible: false });
+    expect(neededGrade(rule(), grades({ P1: 9 }), ["P2"], with75(0.7))).toEqual({ possible: false });
   });
 
   it("answers 0 when already passed", () => {
@@ -63,7 +63,7 @@ describe("neededGrade", () => {
   it("follows nested weights and dropped grades", () => {
     // 0.3 x 6 + 0.3 x 6 + 0.3 x (0.4 x 5 + 0.6 x n) + 0.1 x 6 >= 6
     const known = grades({ P1: 6, P2: 6, S1: 5, AP1: 6, AP2: 6, AP3: 0 });
-    expect(neededGrade(es1Rule, known, ["S2"], 0.9)).toEqual({ possible: true, grade: 6.7 });
+    expect(neededGrade(es1Rule, known, ["S2"], with75(0.9))).toEqual({ possible: true, grade: 6.7 });
   });
 
   it("refuses an id that is not in the rule", () => {

@@ -21,6 +21,8 @@ describe("gradingRuleSchema", () => {
     expect(gradingRuleSchema.safeParse({ ...base, customFormula: "(P1 + P2) / 2" }).success).toBe(false);
     expect(gradingRuleSchema.safeParse({ ...base, version: 2 }).success).toBe(false);
     expect(gradingRuleSchema.safeParse({ ...base, recovery: {} }).success).toBe(false);
+    // Its only source is courses.minimum_attendance.
+    expect(gradingRuleSchema.safeParse({ ...base, minimumAttendance: 0.75 }).success).toBe(false);
   });
 
   it("refuses repeated ids, also between a component and an item", () => {

@@ -5,6 +5,9 @@ export const grades = (byId: Record<string, number | null>): Grades => ({
   byId: Object.fromEntries(Object.entries(byId).map(([id, grade]) => [id, { grade }])),
 });
 
+// Attendance with the 75% minimum of ES1.
+export const with75 = (attended: number | null) => ({ attended, minimum: 0.75 });
+
 // The shape of the ES1 rule in AGENTS.md, section 9. The weights are examples:
 // the document records the rules, not the numbers.
 export const es1Rule = gradingRuleSchema.parse({
@@ -28,5 +31,4 @@ export const es1Rule = gradingRuleSchema.parse({
   ],
   substituteExam: { mode: "replaces_missed", componentIds: ["P1", "P2"], requiresDocument: true },
   complementary: { ifAverageBetween: [5, 6], minimumAttendance: 0.75, onPass: { setAverageTo: 6 }, onFail: "keep" },
-  minimumAttendance: 0.75,
 });

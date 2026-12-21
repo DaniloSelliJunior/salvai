@@ -7,7 +7,7 @@ import { z } from "zod";
 // Ids: a component without items is graded itself (P1); a component with
 // items (a project, a set of assignments) is graded by them, and the items
 // weigh only inside it. What receives a grade, a component without items or
-// an item, is a "leaf".
+// an item, is a "leaf"; its id is the rule_key of the assessment.
 
 const id = z.string().trim().min(1).max(80);
 const grade = z.number().min(0);
@@ -35,6 +35,7 @@ const substituteSchema = z.strictObject({
   mode: z.enum(["replaces_missed", "replaces_lowest"]),
   componentIds: z.array(id).min(1), // leaves it may replace
   requiresDocument: z.boolean().default(false),
+  onlyIfHigher: z.boolean().default(true), // the higher of the two grades counts
 });
 
 const complementarySchema = z.strictObject({
@@ -52,7 +53,8 @@ export const gradingRuleSchema = z
     components: z.array(componentSchema).min(1).max(40),
     substituteExam: substituteSchema.optional(),
     complementary: complementarySchema.optional(),
-    minimumAttendance: fraction.optional(),
+    // The minimum attendance of the course is not here: its only source is
+    // courses.minimum_attendance, and computeGrades() receives it.
     // Rules the form cannot express wait for a restricted parser. Never eval.
     customFormula: z.null().default(null),
   })

@@ -490,10 +490,10 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
     {"id": "aps", "name": "APs", "weight": 0.1, "aggregation": "average", "dropLowest": 1,
      "items": [{"id": "AP1"}, {"id": "AP2"}, {"id": "AP3"}]}
   ],
-  "substituteExam": {"mode": "replaces_missed", "componentIds": ["P1", "P2"], "requiresDocument": true},
+  "substituteExam": {"mode": "replaces_missed", "componentIds": ["P1", "P2"],
+                     "requiresDocument": true, "onlyIfHigher": true},
   "complementary": {"ifAverageBetween": [5.0, 6.0], "minimumAttendance": 0.75,
                     "onPass": {"setAverageTo": 6.0}, "onFail": "keep"},
-  "minimumAttendance": 0.75,
   "customFormula": null
 }
 ```
@@ -501,13 +501,13 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
 - **As regras são configuráveis, não fixas** (decidido com o autor, a partir de um plano real). Cada parte é uma opção, e uma disciplina pode usar outra combinação. Campo desconhecido é recusado, não ignorado.
 - **Componentes e itens:** componente sem itens recebe a nota (P1); componente com itens (projeto, APs) é calculado por eles, e só ele pesa na média final. `average` é a média simples dos itens; `weighted` usa o peso de cada um. `dropLowest` tira as menores notas do grupo, sempre deixando uma. Os IDs não se repetem na regra inteira.
 - **`customFormula`** é para regras que o formulário não expressa e, por enquanto, só aceita `null`. Quando existir, será avaliada por um parser restrito, **nunca com `eval`**.
-- **Substitutiva:** `replaces_missed` só entra no lugar de uma prova marcada como perdida (uma prova só: a primeira perdida na ordem da regra; as outras contam zero); `replaces_lowest` entra no lugar da menor nota, **mesmo que seja menor que ela**. Prova perdida sem substitutiva que a cubra conta zero; com ela, fica pendente.
+- **Substitutiva:** `replaces_missed` só entra no lugar de uma prova marcada como perdida (uma prova só: a primeira perdida na ordem da regra; as outras contam zero); `replaces_lowest` entra no lugar da menor nota. **Vale a maior das duas** (`onlyIfHigher`, padrão `true`, decidido com o autor); com `false`, a substitutiva entra mesmo sendo menor. Prova perdida sem substitutiva que a cubra conta zero; com ela, fica pendente.
 - **Complementar:** só com todas as notas lançadas, a média dentro da faixa (as duas pontas incluídas) e a frequência atendida. Nota igual ou maior que a de aprovação leva a média a `setAverageTo`; abaixo disso, a média continua a de antes.
 - **`computeGrades()`** devolve a média parcial (só do que já tem nota, e a tela diz isso), os pontos acumulados (soma de peso × nota), quanto do peso já tem nota, a média final (só com todas as notas), a situação, os motivos e os mínimos pendentes. Pesos que não somam 100% não quebram: a média segue a proporção, com um aviso nos motivos.
 - **Nota mínima (decidido com o autor): a média é sempre calculada normalmente; só a situação muda.** Componente com mínimo e ainda sem nota: em andamento, com o mínimo em `pendingMinimums` ("na P2 você precisa de pelo menos 4,0"). Nota abaixo do mínimo que a substitutiva ou a complementar ainda pode corrigir: `at_risk`. Sem recurso: `failed_minimum`. Uma complementar aprovada também resolve o mínimo.
 - **Situações:** `in_progress`, `at_risk` (reprovaria agora, mas ainda há recurso), `passed`, `failed` (pela média), `failed_minimum` e `failed_attendance`. "Ainda há recurso" é conferido com as melhores notas possíveis no que falta.
 - **Arredondamento:** 2 casas antes de comparar com qualquer limite, para 5,999999 não reprovar. Efeito: 5,995 vira 6,0 e aprova.
-- **Frequência** (`attendance`, opcional): fração da carga, contando que o estudante não falte mais. Sem ela, a situação considera só as notas e um motivo avisa.
+- **Frequência:** `computeGrades()` recebe `{ attended, minimum }`: a fração da carga, contando que o estudante não falte mais, e a presença mínima. **A presença mínima tem uma fonte só, `courses.minimum_attendance`** (decidido com o autor); a regra não tem esse campo na raiz e o recusa. `complementary.minimumAttendance` continua na regra, porque é outra condição. Com mínimo e sem frequência conhecida, a situação considera só as notas e um motivo avisa.
 - **"Quanto preciso"** (`neededGrade()`): testa a mesma nota em todas as pendentes, de 0 até a máxima, em passos de 0,1, e devolve a menor que aprova (0 se já passou), ou diz que não é possível. Usa a mesma `computeGrades()`, então nunca responde abaixo do mínimo do componente. Não conta com a complementar, e avaliação sem nota que não está entre as pendentes vale zero.
 - Testes obrigatórios: substitutiva (os dois modos), descarte, nota mínima, complementar, pesos aninhados, pesos que não somam 1 e disciplina sem nenhuma nota.
 
@@ -534,6 +534,8 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Exemplo:** 60 h e presença mínima de 75% → 15 h podem faltar; com aulas de 4 h, 3 faltas.
 - **Horas de cada aula, na conta de faltas permitidas:** a duração mais comum entre as aulas da disciplina, sem as "não teve aula"; no empate, a maior, que promete menos faltas.
 - **Situação:** `ok`; `at_limit` (ainda dentro do limite, mas mais uma aula típica o estoura); `exceeded`. Faltar exatamente o limite ainda é estar dentro.
+- **Aula sem marca não conta como falta** (decidido com o autor). O resumo devolve `unmarkedPastLessons`, quantas aulas até hoje (hoje incluído) estão sem marca, para a tela avisar; aula futura nunca entra. A data de hoje é um parâmetro.
+- **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta.
 - **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
 - A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
@@ -933,6 +935,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 4. **Regra de presença** (feito em 21/12/2026), código puro em `src/domain/attendance.ts`: `lessonHours()` (duração arredondada, no mínimo 1 h) e `attendanceSummary()` (horas que podem faltar, faltadas e restantes, faltas permitidas e restantes, situação). Também devolve a frequência que o `computeGrades()` recebe. "Faltei parte" conta no máximo as horas da aula. Regras na seção 9.
 5. **Migração 0007 e ajustes do domínio** (passo 4b, 21/12/2026), com as decisões do autor, sem tela nova.
    - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
+   - **Domínio:** `substituteExam.onlyIfHigher`, presença mínima fora da regra, `unmarkedPastLessons` e `hours_override` (regras na seção 9).
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
@@ -1044,6 +1047,9 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Faltas permitidas pela duração mais comum das aulas, não pela média delas | Dá um número que corresponde a uma aula de verdade; as horas restantes continuam exatas ao lado |
 | Substitutiva e complementar são avaliações normais com `role`, e a regra acha cada avaliação pela `rule_key` (o ID do componente ou do item), não pelo nome (decidido pelo autor) | Uma tabela só para todas as notas; renomear a avaliação não quebra a regra |
 | Horas corrigidas de uma aula em `lessons.hours_override` (decidido pelo autor) | Vazio segue a duração do horário; só a exceção é gravada |
+| Substitutiva menor não derruba a nota: vale a maior, com `onlyIfHigher: false` para quem faz diferente (decidido pelo autor) | É a prática mais comum; a opção cobre a exceção |
+| Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
+| Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |
@@ -1086,8 +1092,6 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Substitutiva que troca a menor nota: e se ela for menor que a nota trocada? Hoje entra assim mesmo; muitas faculdades mantêm a maior | 3 (telas) |
-| A presença mínima existe na coluna `courses.minimum_attendance` e na regra de média: qual vale? | 3 (telas) |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |
 

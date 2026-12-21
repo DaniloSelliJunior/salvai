@@ -18,6 +18,12 @@ export type Grades = {
   complementary?: GradeEntry | null;
 };
 
+// Attendance comes from outside the rule: the minimum from
+// courses.minimum_attendance, `attended` from attendanceSummary(). `attended`
+// is the fraction of the workload the student attended if nothing else is
+// missed, so falling below the minimum is final. Null = not known.
+export type AttendanceInput = { attended: number | null; minimum: number | null };
+
 export type GradeStatus =
   | "in_progress" // something has no grade yet
   | "at_risk" // failing now, but a substitute or complementary exam can still fix it
@@ -35,6 +41,7 @@ export type GradeReasonCode =
   | "awaiting_substitute"
   | "substitute_used"
   | "substitute_ignored"
+  | "substitute_not_higher"
   | "below_minimum"
   | "average_below_passing"
   | "can_recover"
@@ -60,7 +67,7 @@ export type GradeResult = {
 // 1.00499999999999989 in binary and would round down.
 export const round2 = (value: number) => Math.round(Number((value * 100).toFixed(6))) / 100;
 
-const gradeText = (value: number) => {
+export const gradeText = (value: number) => {
   const text = String(round2(value));
   return (text.includes(".") ? text : `${text}.0`).replace(".", ",");
 };
@@ -86,6 +93,7 @@ function resolveLeaves(rule: GradingRule, grades: Grades): Leaves {
   const substitute = onScale(rule, grades.substitute);
   const covered = missedCoveredBySubstitute(rule, grades);
   let used = false;
+  let notHigher: string | null = null;
 
   const values = new Map<string, number | null>();
   for (const id of leafIds(rule)) {
@@ -116,12 +124,21 @@ function resolveLeaves(rule: GradingRule, grades: Grades): Leaves {
       if (value !== null && (replaced === null || value < values.get(replaced)!)) replaced = id;
     }
     if (replaced !== null) {
-      values.set(replaced, substitute);
-      used = true;
+      if (rule.substituteExam.onlyIfHigher && round2(substitute) <= round2(values.get(replaced)!)) notHigher = replaced;
+      else {
+        values.set(replaced, substitute);
+        used = true;
+      }
     }
   }
   if (used)
     reasons.push({ code: "substitute_used", componentId: replaced!, message: `A substitutiva entrou no lugar de ${names.get(replaced!)}.` });
+  else if (notHigher !== null)
+    reasons.push({
+      code: "substitute_not_higher",
+      componentId: notHigher,
+      message: `A substitutiva (${gradeText(substitute!)}) não passou a nota de ${names.get(notHigher)} (${gradeText(values.get(notHigher)!)}), que continua valendo.`,
+    });
   else if (substitute !== null)
     reasons.push({ code: "substitute_ignored", message: "A nota da substitutiva não entrou: não há prova para ela substituir." });
 
@@ -205,8 +222,8 @@ function averageOf(rule: GradingRule, values: Leaves["values"]) {
 
 // ----------------------------------------------------- can it be fixed?
 
-const enoughAttendance = (minimum: number | undefined, attendance: number | undefined) =>
-  minimum === undefined || attendance === undefined || round2(attendance * 100) >= round2(minimum * 100);
+const enoughAttendance = (minimum: number | null | undefined, attended: number | null) =>
+  minimum == null || attended === null || round2(attended * 100) >= round2(minimum * 100);
 
 const inRange = (rule: GradingRule, lowest: number, highest: number) => {
   const [from, to] = rule.complementary!.ifAverageBetween;
@@ -215,7 +232,7 @@ const inRange = (rule: GradingRule, lowest: number, highest: number) => {
 
 // Whether an exam not taken yet can still lead to passing, with the best
 // grades in everything that is pending.
-function canStillPass(rule: GradingRule, grades: Grades, attendance: number | undefined): boolean {
+function canStillPass(rule: GradingRule, grades: Grades, attended: number | null): boolean {
   const fill = (from: Grades, value: number) => {
     const { values } = resolveLeaves(rule, from);
     return averageOf(rule, new Map([...values].map(([id, grade]) => [id, grade ?? value])));
@@ -232,17 +249,16 @@ function canStillPass(rule: GradingRule, grades: Grades, attendance: number | un
     complementary !== undefined &&
     onScale(rule, grades.complementary) === null &&
     round2(complementary.onPass.setAverageTo) >= round2(rule.passingGrade) &&
-    enoughAttendance(complementary.minimumAttendance, attendance) &&
+    enoughAttendance(complementary.minimumAttendance, attended) &&
     inRange(rule, fill(grades, 0).average!, Math.max(...best.map((result) => result.average!)))
   );
 }
 
 // ---------------------------------------------------------------- result
 
-// `attendance`: the fraction of the workload the student attended if nothing
-// else is missed (1 - hours missed / workload), so falling below the minimum
-// is final. Undefined when it is not known.
-export function computeGrades(rule: GradingRule, grades: Grades, attendance?: number): GradeResult {
+export function computeGrades(rule: GradingRule, grades: Grades, attendance?: AttendanceInput): GradeResult {
+  const attended = attendance?.attended ?? null;
+  const minimumAttendance = attendance?.minimum ?? null;
   const { values, reasons } = resolveLeaves(rule, grades);
   const result = averageOf(rule, values);
   const { components, belowMinimum, complete } = result;
@@ -283,7 +299,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: nu
       finalAverage !== null &&
       (!passes(finalAverage) || belowMinimum.length > 0) &&
       inRange(rule, finalAverage, finalAverage) &&
-      enoughAttendance(rule.complementary.minimumAttendance, attendance);
+      enoughAttendance(rule.complementary.minimumAttendance, attended);
     if (!allowed) {
       reasons.push({ code: "complementary_ignored", message: "A nota da complementar não entrou: ela não se aplica a esta situação." });
     } else if (passes(round2(complementaryGrade))) {
@@ -302,14 +318,14 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: nu
     }
   }
 
-  if (attendance === undefined && (rule.minimumAttendance !== undefined || rule.complementary?.minimumAttendance !== undefined))
+  if (attended === null && (minimumAttendance !== null || rule.complementary?.minimumAttendance !== undefined))
     reasons.push({ code: "attendance_unknown", message: "A frequência não foi informada: a situação considera só as notas." });
 
   const status = ((): GradeStatus => {
-    if (!enoughAttendance(rule.minimumAttendance, attendance)) {
+    if (!enoughAttendance(minimumAttendance, attended)) {
       reasons.push({
         code: "attendance_below_minimum",
-        message: `Frequência de ${percent(attendance!)}, abaixo do mínimo de ${percent(rule.minimumAttendance!)}.`,
+        message: `Frequência de ${percent(attended!)}, abaixo do mínimo de ${percent(minimumAttendance!)}.`,
       });
       return "failed_attendance";
     }
@@ -322,7 +338,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: nu
         message: `Média final ${gradeText(finalAverage)}, abaixo de ${gradeText(rule.passingGrade)}.`,
       });
     }
-    if (canStillPass(rule, grades, attendance)) {
+    if (canStillPass(rule, grades, attended)) {
       reasons.push({ code: "can_recover", message: "Ainda dá para recuperar com a substitutiva ou a complementar." });
       return "at_risk";
     }

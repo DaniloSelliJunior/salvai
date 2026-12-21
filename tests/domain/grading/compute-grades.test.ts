@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Grades, computeGrades, round2 } from "@/domain/grading/compute-grades";
 import { gradingRuleSchema } from "@/domain/grading/rule";
 
-import { es1Rule, grades } from "./fixtures";
+import { es1Rule, grades, with75 } from "./fixtures";
 
 const rule = (extra: object = {}, second: object = {}) =>
   gradingRuleSchema.parse({
@@ -176,6 +176,21 @@ describe("substitute exam", () => {
     expect(result.reasons[0]).toMatchObject({ code: "substitute_used", componentId: "P2" });
   });
 
+  it("a lower or equal substitute keeps the higher grade", () => {
+    for (const grade of [2, 3]) {
+      const result = computeGrades(lowest, { ...grades({ P1: 7, P2: 3 }), substitute: { grade } });
+      expect(result).toMatchObject({ finalAverage: 4.6, status: "failed" });
+      expect(result.reasons[0]).toMatchObject({ code: "substitute_not_higher", componentId: "P2" });
+    }
+  });
+
+  it("onlyIfHigher: false replaces it even when lower", () => {
+    const always = rule({ substituteExam: { mode: "replaces_lowest", componentIds: ["P1", "P2"], onlyIfHigher: false } });
+    const result = computeGrades(always, { ...grades({ P1: 7, P2: 3 }), substitute: { grade: 2 } });
+    expect(result.finalAverage).toBe(4);
+    expect(codes(result)).toContain("substitute_used");
+  });
+
   it("a failing final average is at risk while the substitute can still fix it", () => {
     expect(computeGrades(lowest, grades({ P1: 7, P2: 3 })).status).toBe("at_risk");
     // Even a 10 in place of the P1 gives 4.6.
@@ -232,6 +247,8 @@ describe("minimum grade", () => {
 });
 
 describe("complementary exam", () => {
+  // No minimum for the course: only the condition of the complementary.
+  const only = (attended: number) => ({ attended, minimum: null });
   const complementary = {
     ifAverageBetween: [5, 6],
     minimumAttendance: 0.75,
@@ -242,32 +259,34 @@ describe("complementary exam", () => {
   const five = grades({ P1: 5.5, P2: 5.5 });
 
   it("before it: at risk inside the range, failed below it or without attendance", () => {
-    expect(computeGrades(withIt, five, 0.8).status).toBe("at_risk");
-    expect(computeGrades(withIt, grades({ P1: 5, P2: 5 }), 0.75).status).toBe("at_risk");
-    expect(computeGrades(withIt, grades({ P1: 4.9, P2: 4.9 }), 0.8).status).toBe("failed");
-    expect(computeGrades(withIt, five, 0.7).status).toBe("failed");
+    expect(computeGrades(withIt, five, only(0.8)).status).toBe("at_risk");
+    expect(computeGrades(withIt, grades({ P1: 5, P2: 5 }), only(0.75)).status).toBe("at_risk");
+    expect(computeGrades(withIt, grades({ P1: 4.9, P2: 4.9 }), only(0.8)).status).toBe("failed");
+    expect(computeGrades(withIt, five, only(0.7)).status).toBe("failed");
   });
 
   it("6 or more takes the average to 6, never above", () => {
     for (const grade of [6, 10])
-      expect(computeGrades(withIt, { ...five, complementary: { grade } }, 0.8)).toMatchObject({ finalAverage: 6, status: "passed" });
+      expect(computeGrades(withIt, { ...five, complementary: { grade } }, only(0.8))).toMatchObject({ finalAverage: 6, status: "passed" });
   });
 
   it("below 6 keeps the average it had", () => {
     for (const grade of [0, 5.9])
-      expect(computeGrades(withIt, { ...five, complementary: { grade } }, 0.8)).toMatchObject({ finalAverage: 5.5, status: "failed" });
+      expect(computeGrades(withIt, { ...five, complementary: { grade } }, only(0.8))).toMatchObject({ finalAverage: 5.5, status: "failed" });
   });
 
   it("is ignored outside the range, without attendance or without the rule", () => {
-    const passed = computeGrades(withIt, { ...grades({ P1: 8, P2: 8 }), complementary: { grade: 6 } }, 0.8);
+    const passed = computeGrades(withIt, { ...grades({ P1: 8, P2: 8 }), complementary: { grade: 6 } }, only(0.8));
     expect(passed).toMatchObject({ finalAverage: 8, status: "passed" });
     expect(codes(passed)).toEqual(["complementary_ignored"]);
-    expect(computeGrades(withIt, { ...five, complementary: { grade: 9 } }, 0.7).finalAverage).toBe(5.5);
+    expect(computeGrades(withIt, { ...five, complementary: { grade: 9 } }, only(0.7)).finalAverage).toBe(5.5);
     expect(computeGrades(rule(), { ...five, complementary: { grade: 9 } }).finalAverage).toBe(5.5);
   });
 
   it("says when the attendance is not known", () => {
     expect(codes(computeGrades(withIt, five))).toContain("attendance_unknown");
+    expect(codes(computeGrades(rule(), five, with75(null)))).toContain("attendance_unknown");
+    expect(codes(computeGrades(rule(), five))).not.toContain("attendance_unknown");
   });
 });
 
@@ -276,24 +295,29 @@ describe("the real rule of ES1", () => {
 
   it("nested weights, dropped grade and attendance together", () => {
     // P1 6 x 0.3 + P2 7 x 0.3 + project (10 x 0.4 + 5 x 0.6 = 7) x 0.3 + APs 7 x 0.1
-    expect(computeGrades(es1Rule, all, 0.8)).toMatchObject({ finalAverage: 6.7, status: "passed", reasons: [] });
+    expect(computeGrades(es1Rule, all, with75(0.8))).toMatchObject({ finalAverage: 6.7, status: "passed", reasons: [] });
   });
 
   it("a good average with low attendance fails", () => {
-    const result = computeGrades(es1Rule, all, 0.74);
+    const result = computeGrades(es1Rule, all, with75(0.74));
     expect(result).toMatchObject({ finalAverage: 6.7, status: "failed_attendance" });
     expect(codes(result)).toEqual(["attendance_below_minimum"]);
   });
 
+  it("the minimum attendance comes from outside: another course, another limit", () => {
+    expect(computeGrades(es1Rule, all, { attended: 0.74, minimum: 0.7 }).status).toBe("passed");
+    expect(computeGrades(es1Rule, all, { attended: 0.5, minimum: null }).status).toBe("passed");
+  });
+
   it("the substitute only for the missed exam", () => {
-    const result = computeGrades(es1Rule, { byId: { ...all.byId, P2: { grade: null, missed: true } }, substitute: { grade: 5 } }, 0.8);
+    const result = computeGrades(es1Rule, { byId: { ...all.byId, P2: { grade: null, missed: true } }, substitute: { grade: 5 } }, with75(0.8));
     expect(result).toMatchObject({ finalAverage: 6.1, status: "passed" });
   });
 
   it("the complementary at 6 and below 6", () => {
     const low: Grades = { byId: { ...all.byId, P1: { grade: 2 } } }; // 5.5
-    expect(computeGrades(es1Rule, low, 0.8)).toMatchObject({ finalAverage: 5.5, status: "at_risk" });
-    expect(computeGrades(es1Rule, { ...low, complementary: { grade: 6 } }, 0.8)).toMatchObject({ finalAverage: 6, status: "passed" });
-    expect(computeGrades(es1Rule, { ...low, complementary: { grade: 4 } }, 0.8)).toMatchObject({ finalAverage: 5.5, status: "failed" });
+    expect(computeGrades(es1Rule, low, with75(0.8))).toMatchObject({ finalAverage: 5.5, status: "at_risk" });
+    expect(computeGrades(es1Rule, { ...low, complementary: { grade: 6 } }, with75(0.8))).toMatchObject({ finalAverage: 6, status: "passed" });
+    expect(computeGrades(es1Rule, { ...low, complementary: { grade: 4 } }, with75(0.8))).toMatchObject({ finalAverage: 5.5, status: "failed" });
   });
 });

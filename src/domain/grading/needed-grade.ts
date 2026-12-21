@@ -1,4 +1,4 @@
-import { type Grades, computeGrades, missedCoveredBySubstitute } from "./compute-grades";
+import { type AttendanceInput, type Grades, computeGrades, missedCoveredBySubstitute } from "./compute-grades";
 import { type GradingRule, leafIds } from "./rule";
 
 export type NeededGrade = { possible: true; grade: number } | { possible: false };
@@ -19,7 +19,7 @@ export function neededGrade(
   rule: GradingRule,
   grades: Grades,
   pendingIds: readonly string[],
-  attendance?: number,
+  attendance?: AttendanceInput,
 ): NeededGrade {
   const leaves = leafIds(rule);
   const unknown = pendingIds.find((id) => !leaves.includes(id));
