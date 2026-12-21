@@ -28,6 +28,7 @@ import { findUserCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { brazilianHolidaysBetween } from "@/domain/br-holidays";
 import type { TermPeriod } from "@/domain/generate-lessons";
+import { lostMarksMessage } from "@/domain/lost-marks";
 import { assessmentSchema, fieldErrors, holidaySchema, parseSlotChange, slotSchema } from "@/domain/schemas";
 import { describeSlot } from "@/domain/slot-conflict";
 
@@ -43,7 +44,7 @@ function refresh() {
   revalidatePath("/", "layout");
 }
 
-// Runs a write that may erase attendance marks. Without the confirmation it
+// Runs a write that may erase attendance marks or corrected hours. Without the confirmation it
 // changes nothing and answers how many would be lost; the dialog then asks,
 // with the sentence in errors.form, and sends again with the confirmation.
 function confirmingLostMarks(form: FormData | boolean, write: (options: LostMarksOption) => FormState): FormState {
@@ -51,13 +52,10 @@ function confirmingLostMarks(form: FormData | boolean, write: (options: LostMark
     return write({ confirmLostMarks: form instanceof FormData ? field(form, "confirmLostMarks") === "true" : form });
   } catch (error) {
     if (!(error instanceof MarksWouldBeLostError)) throw error;
-    const { lostMarks } = error;
-    const what =
-      lostMarks === 1 ? "a marca de presença de 1 aula" : `as marcas de presença de ${lostMarks} aulas`;
     return {
-      errors: { form: `Esta mudança apagaria ${what}. Nada foi alterado.` },
+      errors: { form: lostMarksMessage(error.lostMarks) },
       needsConfirmation: true,
-      lostMarks,
+      lostMarks: error.lostMarks.lessons,
     };
   }
 }

@@ -120,6 +120,67 @@ describe("deleteSlotAction", () => {
   });
 });
 
+describe("corrected hours", () => {
+  const setHours = (...dates: string[]) => {
+    for (const date of dates) ctx.db.update(lessons).set({ hoursOverride: 3 }).where(eq(lessons.date, date)).run();
+  };
+  const corrected = () =>
+    ctx.db.select({ date: lessons.date }).from(lessons).where(isNotNull(lessons.hoursOverride)).orderBy(lessons.date).all().map((lesson) => lesson.date);
+  const sentence = (what: string) => `Esta mudança apagaria ${what}. Nada foi alterado.`;
+  const ONE = sentence("a marca de presença ou as horas corrigidas de 1 aula");
+
+  it("replacing: a lesson with only corrected hours counts", async () => {
+    const { course, slot, form } = setup([]);
+    setHours("2026-10-05");
+    const answer = await replaceSlotAction(course.id, slot.id, START, form(change("2026-10-05")));
+    expect(answer).toEqual({ errors: { form: ONE }, needsConfirmation: true, lostMarks: 1 });
+    expect(listCourseSlots(ctx.db, course.id)).toHaveLength(1);
+    expect(corrected()).toEqual(["2026-10-05"]);
+    expect(await replaceSlotAction(course.id, slot.id, START, form(change("2026-10-05"), true))).toEqual(DONE);
+    expect(corrected()).toEqual([]);
+  });
+
+  it("replacing: corrected hours before the date stay, so it applies directly", async () => {
+    const { course, slot, form } = setup([]);
+    setHours("2026-09-07");
+    expect(await replaceSlotAction(course.id, slot.id, START, form(change("2026-10-05")))).toEqual(DONE);
+    expect(corrected()).toEqual(["2026-09-07"]);
+  });
+
+  it("replacing: a mark and corrected hours in the same lesson count once", async () => {
+    const { course, slot, form } = setup(["2026-10-05"]);
+    setHours("2026-10-05");
+    const answer = await replaceSlotAction(course.id, slot.id, START, form(change("2026-10-05")));
+    expect(answer).toEqual({ errors: { form: ONE }, needsConfirmation: true, lostMarks: 1 });
+  });
+
+  it("replacing: neither mark nor hours, nothing to ask", async () => {
+    const { course, slot, form } = setup([]);
+    expect(await replaceSlotAction(course.id, slot.id, START, form(change("2026-10-05")))).toEqual(DONE);
+  });
+
+  it("removing: counts marks, hours and both, each lesson once", async () => {
+    const { course, slot } = setup(["2026-09-07", "2026-10-05"]);
+    setHours("2026-10-05", "2026-10-12");
+    const answer = await deleteSlotAction(course.id, slot.id);
+    expect(answer).toEqual(asks(3));
+    expect(answer.errors.form).toBe(sentence("as marcas de presença ou as horas corrigidas de 3 aulas"));
+    expect(corrected()).toHaveLength(2);
+    expect(await deleteSlotAction(course.id, slot.id, true)).toEqual(DONE);
+  });
+
+  it("holiday: asks on the day of the corrected hours, not on another", async () => {
+    const { term, form } = setup([]);
+    setHours("2026-09-07");
+    expect(await createHolidayAction(term.id, START, form({ title: "Recesso", date: "2026-08-10" }))).toEqual(DONE);
+    const day = { title: "Independência", date: "2026-09-07" };
+    expect((await createHolidayAction(term.id, START, form(day))).errors.form).toBe(ONE);
+    expect(corrected()).toEqual(["2026-09-07"]);
+    expect(await createHolidayAction(term.id, START, form(day, true))).toEqual(DONE);
+    expect(corrected()).toEqual([]);
+  });
+});
+
 describe("holidays", () => {
   it("creating: directly without marks that day, asking with one", async () => {
     const { term, form, marked } = setup();
@@ -162,9 +223,9 @@ describe("holidays", () => {
 it("the counts change nothing", () => {
   const { term, slot, marked } = setup();
   ctx.db.transaction((tx) => {
-    expect(countMarkedLessonsLostBySlotChange(tx, term.id, slot.id, { validUntil: "2026-10-04" })).toBe(2);
-    expect(countMarkedLessonsLostBySlotChange(tx, term.id, slot.id, {})).toBe(0);
-    expect(countMarkedLessonsLostByHoliday(tx, term.id, ["2026-09-07", "2026-09-08"])).toBe(1);
+    expect(countMarkedLessonsLostBySlotChange(tx, term.id, slot.id, { validUntil: "2026-10-04" }).lessons).toBe(2);
+    expect(countMarkedLessonsLostBySlotChange(tx, term.id, slot.id, {}).lessons).toBe(0);
+    expect(countMarkedLessonsLostByHoliday(tx, term.id, ["2026-09-07", "2026-09-08"]).lessons).toBe(1);
   });
   expect(marked()).toHaveLength(3);
 });

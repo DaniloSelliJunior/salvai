@@ -9,8 +9,8 @@ import type { FieldErrors } from "@/domain/schemas";
 export type FormState = {
   errors: FieldErrors;
   done?: boolean;
-  // Nothing was saved: it would erase the attendance mark of `lostMarks`
-  // lessons. Sending again with confirmLostMarks=true applies it.
+  // Nothing was saved: it would erase the attendance mark or the
+  // corrected hours of `lostMarks` lessons. Sending again with confirmLostMarks=true applies it.
   needsConfirmation?: boolean;
   lostMarks?: number;
 };

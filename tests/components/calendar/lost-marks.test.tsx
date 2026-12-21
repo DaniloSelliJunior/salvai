@@ -34,7 +34,7 @@ const ASKS: FormState = { errors: { form: sentence }, needsConfirmation: true, l
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
-const question = () => screen.queryByRole("heading", { name: "Apagar marcas de presença?" });
+const question = () => screen.queryByRole("heading", { name: "Apagar registros de aulas?" });
 
 // Every dialog whose form may erase marks: how it opens, what is typed and
 // the button that sends it.
