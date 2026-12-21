@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseDateText, parseTimeText, parseWeightText, parseWorkloadText } from "@/domain/transcribed-values";
+import {
+  parseDateText,
+  parseDropText,
+  parseGradeValueText,
+  parseScaleText,
+  parseTimeText,
+  parseWeightText,
+  parseWorkloadText,
+} from "@/domain/transcribed-values";
 
 const term = { startDate: "2026-08-03", endDate: "2026-12-11" };
 const crossing = { startDate: "2026-11-02", endDate: "2027-02-26" };
@@ -99,6 +107,52 @@ describe("parseWeightText", () => {
     "da média final",
   ])("does not recognize %s", (text) =>
     expect(parseWeightText(text)).toEqual({ kind: "unrecognized" }),
+  );
+});
+
+describe("parseScaleText", () => {
+  it.each([
+    ["0 a 10", 10],
+    ["nota de 0 a 100", 100],
+    ["de 0,0 a 10,0", 10],
+    ["0-10", 10],
+    ["0 (zero) a 10 (dez)", 10],
+    ["10", 10],
+    ["nota máxima: 10", 10],
+    ["até 10 pontos", 10],
+  ])("reads %j as %s", (text, max) => expect(parseScaleText(text)).toBe(max));
+
+  it.each(["conceito A a E", "0 a 100%", "5 a 10", "média das 3 notas", "0", "0 a 0", ""])("does not recognize %j", (text) =>
+    expect(parseScaleText(text)).toBeNull(),
+  );
+});
+
+describe("parseGradeValueText", () => {
+  it.each([
+    ["6,0", 6],
+    ["média 5", 5],
+    ["maior ou igual a 6.5", 6.5],
+    ["≥6,0", 6],
+    ["4,0 na P2", 4],
+  ])("reads %j as %s", (text, value) => expect(parseGradeValueText(text)).toBe(value));
+
+  it.each(["60%", "5,0 ou 6,0", "P2", "seis", "6,0 e 75% de presença", ""])("does not recognize %j", (text) =>
+    expect(parseGradeValueText(text)).toBeNull(),
+  );
+});
+
+describe("parseDropText", () => {
+  it.each([
+    ["a menor nota é descartada", 1],
+    ["descarta-se a pior", 1],
+    ["uma nota é descartada: a menor", 1],
+    ["2", 2],
+    ["as duas menores notas", 2],
+    ["as 3 menores notas saem", 3],
+  ])("reads %j as %i", (text, count) => expect(parseDropText(text)).toBe(count));
+
+  it.each(["as menores notas", "a menor das 5 notas", "2 das 5 notas", "0", "algumas", ""])("does not recognize %j", (text) =>
+    expect(parseDropText(text)).toBeNull(),
   );
 });
 

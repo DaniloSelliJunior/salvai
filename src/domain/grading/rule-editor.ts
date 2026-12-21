@@ -67,7 +67,7 @@ export type RuleLinks = {
 
 // ---- Names of the fields, for the errors ----
 
-type ComponentField = "name" | "weight" | "minimum" | "links" | "drop";
+type ComponentField = "name" | "weight" | "minimum" | "links" | "aggregation" | "drop";
 export const componentField = (id: string, field: ComponentField) => `component:${id}:${field}`;
 export const itemField = (id: string) => `item:${id}:weight`;
 export type EditorErrors = Partial<Record<string, string>>;
@@ -77,8 +77,8 @@ export type EditorErrors = Partial<Record<string, string>>;
 const readNumber = (text: string): number | null =>
   /^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(",", ".")) : null;
 // toFixed removes the floating point tail: 0.07 * 100 is 7.000000000000001.
-const percentText = (fraction: number) => gradeInputText(Number((fraction * 100).toFixed(6)));
-const gradeFieldText = (grade: number) => (Number.isInteger(grade) ? `${grade},0` : gradeInputText(grade));
+export const percentText = (fraction: number) => gradeInputText(Number((fraction * 100).toFixed(6)));
+export const gradeFieldText = (grade: number) => (Number.isInteger(grade) ? `${grade},0` : gradeInputText(grade));
 
 // ---- From the rule to the form ----
 

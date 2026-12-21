@@ -98,3 +98,42 @@ export function parseWorkloadText(text: string): WorkloadReading {
   const hours = Number(WORKLOAD.exec(text.trim())?.[1] ?? 0);
   return hours > 0 ? { kind: "workload", hours } : { kind: "unrecognized" };
 }
+
+// ---- The grading rule ("Propor regra com IA") ----
+
+// Numbers of their own in a text: not the 1 of "P1", not a percentage. Null
+// when there is a percentage, because it is not a grade.
+function loneNumbers(text: string): number[] | null {
+  if (/\d\s*%/.test(text)) return null;
+  return [...text.matchAll(/(?<![\p{L}\d.,])\d+(?:[.,]\d+)?(?![\p{L}\d])/gu)].map(([n]) => Number(n.replace(",", ".")));
+}
+
+// The highest grade: "0 a 10", "nota de 0 a 100", "até 10", "10 pontos".
+const MAX_ONLY = /^(?:notas?\s+)?(?:m[áa]xima\s*:?\s*|(?:de\s+)?at[ée]\s+)?\d+(?:[.,]\d+)?(?:\s+pontos)?$/i;
+
+export function parseScaleText(text: string): number | null {
+  const value = text.replace(/\([^)]*\)/g, " ").trim(); // "0 (zero) a 10 (dez)"
+  const numbers = loneNumbers(value) ?? [];
+  const max = numbers.length === 2 && numbers[0] === 0 ? numbers[1] : MAX_ONLY.test(value) ? numbers[0] : 0;
+  return max > 0 ? max : null;
+}
+
+// A grade or an average: "6,0", "média 5", "maior ou igual a 6,0". Two
+// numbers ("5,0 ou 6,0") or a percentage are not taken.
+export function parseGradeValueText(text: string): number | null {
+  const numbers = loneNumbers(text);
+  return numbers?.length === 1 ? numbers[0] : null;
+}
+
+const NUMBER_WORDS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5 };
+
+// How many of the lowest grades leave: "2", "a menor nota é descartada",
+// "as duas menores notas". "As menores notas" does not say how many.
+export function parseDropText(text: string): number | null {
+  const words = text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().split(/[^\p{L}\d.,]+/u);
+  const counts = words.flatMap((word) => (/^\d+$/.test(word) ? [Number(word)] : Object.hasOwn(NUMBER_WORDS, word) ? [NUMBER_WORDS[word]] : []));
+  const single = words.includes("menor") || words.includes("pior");
+  if (counts.length === 0) return single ? 1 : null;
+  if (counts.length > 1 || counts[0] === 0 || (single && counts[0] !== 1)) return null;
+  return counts[0];
+}
