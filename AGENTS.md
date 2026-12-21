@@ -1086,6 +1086,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
 | Presença depois das avaliações, na tela Notas | A lista de aulas é longa (dezenas de linhas) e empurraria as notas para baixo |
+| Borda de controle com pelo menos 3:1 (`border-strong` `#7B8798`, degrau `control-edge` `#5B6678`) e texto secundário a 9,8:1 (`graphite-2`) (decidido pelo autor) | A borda antiga (`#E2DCD2`) tinha 1,4:1: botões e campos sumiam no branco. 3:1 é o mínimo da WCAG para a forma de um controle |
 | "Dentro do limite" em cor neutra, não verde | Verde é só "confirmado" e "Aprovado" (seção 16); estar no limite certo é o normal |
 | Mudar as horas de uma aula para menos que a falta parcial é recusado, não ajustado | Cortar a falta em silêncio mudaria um número que o estudante digitou |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
@@ -1169,7 +1170,10 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `risk` (`destructive`) | `#B4441F` | "Reprovado…", erro de formulário e confirmar apagar marcas |
 | `ok` | `#166534` | "confirmado" e "Aprovado" |
 | `link` (`ring`) | `#1D4ED8` | fontes, links, foco e "onde você está" no menu; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
-| `border` / `border-strong` | `#EEE9E1` / `#E2DCD2` | bordas de cartões / bordas de botões neutros e campos |
+| `border` | `#EEE9E1` | bordas de cartões e divisórias; nunca a borda de um controle |
+| `border-strong` (`input`) | `#7B8798` | borda dos controles neutros (botões e campos), 3,6:1 sobre branco e 3,4:1 sobre o papel; também a linha tracejada das caixas vazias e da área de envio |
+| `control-edge` | `#5B6678` | degrau de baixo do botão neutro (`outline`), 5,8:1 sobre branco |
+| `muted-foreground` (`graphite-2`) | `#334155` | texto secundário, 10,4:1 sobre branco e 9,8:1 sobre o papel |
 | `disc-1` a `disc-6` | violeta, ciano, rosa, verde-azulado, ameixa, índigo (`-edge`: tom mais escuro) | selo das disciplinas, em rodízio de seis pela ordem de criação; nenhuma é verde, terracota, amarela ou ardósia, e todas passam de 5:1 com texto branco. O `disc-4` era ardósia (`#475569`) e virou verde-azulado (`#0F766E`, degrau `#115E59`, 5,5:1) quando a ardósia passou a ser "sem aula" |
 | `no-class` (sem aula, ardósia) | fundo `#F1F5F9`, borda `no-class-edge` `#CBD5E1`, célula `no-class-cell` `#E2E8F0` com borda tracejada `no-class-dash` `#94A3B8`, texto `no-class-text` `#334155`, ícone `no-class-icon` `#475569` | **só** feriados e dias sem aula: a caixa de feriados do Calendário, a coluna e a célula de feriado, a aula que não acontece (riscada) e a legenda "Sem aula". Texto 8,4:1 sobre a célula |
 

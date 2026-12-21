@@ -35,6 +35,7 @@
   --color-highlight-edge: var(--highlight-edge);
   --color-link-edge: var(--link-edge);
   --color-border-strong: var(--border-strong);
+  --color-control-edge: var(--control-edge);
   --color-feature: var(--feature);
   --color-on-solid: var(--on-solid);
   --color-feature-edge: var(--feature-edge);
@@ -119,7 +120,9 @@
      usa um tom mais escuro da própria cor. */
   --highlight-edge: oklch(0.623 0.141 61.8);  /* #C2700A */
   --link-edge: oklch(0.809 0.096 251.8);      /* #93C5FD */
-  --border-strong: oklch(0.896 0.015 80.7);   /* #E2DCD2 botões neutros */
+  /* Controles (botões neutros e campos): a borda precisa de 3:1 ou mais. */
+  --border-strong: oklch(0.619 0.029 257.1);  /* #7B8798 borda, 3,6:1 sobre branco */
+  --control-edge: oklch(0.508 0.032 260.3);   /* #5B6678 degrau de baixo, 5,8:1 */
   /* Destaque da tela: um cartão sólido por tela (ex.: andamento do semestre),
      texto branco (5,2:1). */
   --feature: oklch(0.546 0.215 262.9);        /* #2563EB */
@@ -165,7 +168,7 @@
   --secondary: oklch(0.955 0.008 78);
   --secondary-foreground: var(--graphite);
   --muted: var(--paper);
-  --muted-foreground: oklch(0.446 0.037 257.3);
+  --muted-foreground: var(--graphite-2);  /* 9,8:1 sobre o papel, 10,4:1 sobre branco */
   --accent: oklch(0.955 0.008 78);
   --accent-foreground: var(--graphite);
   --destructive: var(--risk);

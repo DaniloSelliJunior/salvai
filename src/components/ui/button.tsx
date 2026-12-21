@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default:
           "rounded-[14px] border-0 border-b-4 border-highlight-edge bg-primary font-display text-[15px] font-extrabold text-primary-foreground hover:brightness-105 active:not-aria-[haspopup]:translate-y-0.5 active:border-b-2",
         outline:
-          "rounded-[14px] border-2 border-b-4 border-border-strong bg-background font-display text-[15px] font-extrabold hover:bg-muted hover:text-foreground active:not-aria-[haspopup]:translate-y-0.5 active:border-b-2 aria-expanded:bg-muted aria-expanded:text-foreground",
+          "rounded-[14px] border-2 border-b-4 border-border-strong border-b-control-edge bg-background font-display text-[15px] font-extrabold hover:bg-muted hover:text-foreground active:not-aria-[haspopup]:translate-y-0.5 active:border-b-2 aria-expanded:bg-muted aria-expanded:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
