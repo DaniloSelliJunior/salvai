@@ -61,7 +61,7 @@ describe("reading screen", () => {
     expect(screen.getByRole("heading", { name: "Não foi possível ler o arquivo" })).toBeTruthy();
     expect(screen.getByText("A chave da IA não foi aceita pelo Google.")).toBeTruthy();
     expect(screen.getByText("Nada foi salvo. O arquivo continua guardado e você pode cadastrar à mão.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Cadastrar à mão" }).getAttribute("href")).toBe("/terms/t1/courses/c1#avaliacoes");
+    expect(screen.getByRole("link", { name: "Cadastrar à mão" }).getAttribute("href")).toBe("/terms/t1/courses/c1/grades");
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dispensar" })).toBeTruthy();
     act(() => vi.advanceTimersByTime(READING_REFRESH_MS * 2));

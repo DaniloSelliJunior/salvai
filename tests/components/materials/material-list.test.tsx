@@ -61,7 +61,7 @@ describe("MaterialList", () => {
     const links = screen.getAllByRole("link", { name: "Cadastrar à mão" }).map((a) => a.getAttribute("href"));
     // A file of the term goes to the list of courses; a course file, to the
     // assessments of its course.
-    expect(links).toEqual(["/terms/t1#disciplinas", "/terms/t1/courses/c1#avaliacoes"]);
+    expect(links).toEqual(["/terms/t1#disciplinas", "/terms/t1/courses/c1/grades"]);
     // "Tentar de novo" puts it back in the queue; "Dispensar" hides it.
     expect(screen.getAllByRole("button", { name: "Tentar de novo" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Dispensar" })).toHaveLength(2);

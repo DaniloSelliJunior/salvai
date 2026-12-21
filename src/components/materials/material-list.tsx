@@ -39,7 +39,8 @@ const statusIcon: Record<ReadingStatus, typeof Clock> = {
 // the term goes to the list of courses.
 export function manualEntryHref(termId: string, material: Pick<Material, "courseId">, flow: MaterialReading["flow"]) {
   if (!material.courseId) return `/terms/${termId}#disciplinas`;
-  return `/terms/${termId}/courses/${material.courseId}#${flow === "schedule" ? "horario" : "avaliacoes"}`;
+  const course = `/terms/${termId}/courses/${material.courseId}`;
+  return flow === "schedule" ? `${course}#horario` : `${course}/grades`;
 }
 
 // The review screen of a reading (stage 2, step 10).

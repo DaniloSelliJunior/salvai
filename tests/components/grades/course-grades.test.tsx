@@ -14,6 +14,12 @@ vi.mock("@/actions/grades", () => ({
   setMissedAction: (id: string, missed: boolean) => setMissed(id, missed),
 }));
 
+vi.mock("@/actions/calendar", () => ({
+  createAssessmentAction: vi.fn(),
+  updateAssessmentAction: vi.fn(),
+  deleteAssessmentAction: vi.fn(),
+}));
+
 beforeEach(() => {
   setGrade.mockReset().mockResolvedValue({ errors: {}, done: true });
   setMissed.mockReset().mockResolvedValue({ errors: {}, done: true });
@@ -37,7 +43,8 @@ const assessment = (id: string, values: Partial<ViewAssessment> = {}): ViewAsses
 type Props = Partial<React.ComponentProps<typeof CourseGrades>>;
 const page = (assessments: ViewAssessment[], rule: GradingRule | null, props: Props = {}) => (
   <CourseGrades
-    courseHref="/terms/t/courses/c"
+    courseId="c"
+    term={{ startDate: "2026-08-05", endDate: "2026-12-11" }}
     assessments={assessments}
     rule={rule ?? defaultGradingRule(assessments)}
     isDefaultRule={rule === null}
@@ -222,10 +229,11 @@ describe("rule", () => {
   });
 });
 
-it("without assessments points to adding one, and shows no cards", () => {
+it("without assessments offers adding one right there, and shows no cards", async () => {
   show([]);
   expect(screen.getByText("Nenhuma avaliação cadastrada")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Adicionar avaliação" }).getAttribute("href")).toBe("/terms/t/courses/c#avaliacoes");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Adicionar avaliação" })));
+  expect(screen.getByRole("dialog", { name: "Adicionar avaliação" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Situação" })).toBeNull();
   expect(screen.queryByRole("img")).toBeNull();
 });

@@ -35,7 +35,7 @@ export function GradesSummary({ summary }: { summary: Summary | null }) {
             <p className="text-[15px]">
               {summary
                 ? "Digite a primeira nota na lista de avaliações."
-                : "Nenhuma avaliação tem peso. Preencha os pesos na página da disciplina."}
+                : "Nenhuma avaliação tem peso. Preencha os pesos na lista de avaliações."}
             </p>
           </>
         )}

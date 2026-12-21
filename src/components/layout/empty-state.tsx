@@ -14,12 +14,14 @@ export function EmptyState({
   title,
   description,
   action,
+  button,
   compact = false,
   pose = "apontando",
 }: {
   title: string;
   description?: string;
   action?: { href: string; label: string };
+  button?: React.ReactNode; // instead of `action`, when it opens a dialog (compact only)
   compact?: boolean;
   pose?: ToniPose;
 }) {
@@ -34,6 +36,7 @@ export function EmptyState({
             {action.label}
           </Link>
         )}
+        {button && <div className="mt-2">{button}</div>}
       </div>
     );
   }

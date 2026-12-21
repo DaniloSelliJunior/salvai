@@ -10,7 +10,13 @@ import { cn } from "@/lib/utils";
 // is a table in one card; below, each component (with its items) becomes a
 // card. The roles are explicit because changing `display` makes browsers
 // forget that a table is a table.
-export function GradesTable({ groups }: { groups: GradeRowGroup[] }) {
+export function GradesTable({
+  groups,
+  actions,
+}: {
+  groups: GradeRowGroup[];
+  actions: (assessmentId: string) => React.ReactNode; // edit and remove
+}) {
   return (
     <div className="lg:overflow-hidden lg:rounded-[20px] lg:border-2 lg:border-b-[5px] lg:border-border">
       <table role="table" aria-label="Avaliações e notas" className="w-full max-lg:grid max-lg:gap-3">
@@ -19,7 +25,10 @@ export function GradesTable({ groups }: { groups: GradeRowGroup[] }) {
             <Head className="pl-5">Componente</Head>
             <Head>Peso</Head>
             <Head>Nota</Head>
-            <Head className="pr-5">Data</Head>
+            <Head>Data</Head>
+            <Head className="pr-3">
+              <span className="sr-only">Ações</span>
+            </Head>
           </tr>
         </thead>
         {groups.map(({ row, items, partialText }) => (
@@ -28,8 +37,8 @@ export function GradesTable({ groups }: { groups: GradeRowGroup[] }) {
             role="rowgroup"
             className="max-lg:block max-lg:overflow-hidden max-lg:rounded-[20px] max-lg:border-2 max-lg:border-b-[5px] max-lg:border-border lg:border-t-2 lg:border-border"
           >
-            <Row row={row} group={items !== null} partialText={partialText} />
-            {items?.map((item) => <Row key={item.key} row={item} item />)}
+            <Row row={row} group={items !== null} partialText={partialText} actions={actions} />
+            {items?.map((item) => <Row key={item.key} row={item} item actions={actions} />)}
           </tbody>
         ))}
       </table>
@@ -52,25 +61,32 @@ function Row({
   group = false,
   item = false,
   partialText = null,
+  actions,
 }: {
   row: GradeRow;
   group?: boolean;
   item?: boolean;
   partialText?: string | null;
+  actions: (assessmentId: string) => React.ReactNode;
 }) {
   const { assessment } = row;
   return (
     <tr
       role="row"
       className={cn(
-        "max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-2 max-lg:px-4 max-lg:py-4",
+        "max-lg:relative max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-2 max-lg:px-4 max-lg:py-4",
         item && "border-t border-border max-lg:pl-8",
       )}
     >
       <th
         role="rowheader"
         scope="row"
-        className={cn(CELL, "min-w-0 text-left font-normal max-lg:col-span-2", item ? "lg:pl-12" : "lg:pl-5")}
+        className={cn(
+          CELL,
+          "min-w-0 text-left font-normal max-lg:col-span-2",
+          item ? "lg:pl-12" : "lg:pl-5",
+          assessment && "max-lg:min-h-11 max-lg:pr-24",
+        )}
       >
         <span className="flex flex-wrap items-center gap-2">
           <span className={cn("min-w-0 break-words", item ? "font-medium" : "font-semibold")}>{row.name}</span>
@@ -112,13 +128,17 @@ function Row({
           <span className="text-muted-foreground">—</span>
         )}
       </td>
-      <td role="cell" className={cn(CELL, "text-[15px] whitespace-nowrap tabular-nums lg:pr-5")}>
+      <td role="cell" className={cn(CELL, "text-[15px] whitespace-nowrap tabular-nums")}>
         {!group && (
           <>
             <CellLabel>Data</CellLabel>
             {row.date ? formatIsoDate(row.date) : <span className="text-muted-foreground">sem data</span>}
           </>
         )}
+      </td>
+      {/* On a phone, in the corner of the card, next to the name. */}
+      <td role="cell" className={cn(CELL, "max-lg:absolute max-lg:top-2 max-lg:right-2 lg:w-px lg:pr-3")}>
+        {assessment && actions(assessment.id)}
       </td>
     </tr>
   );

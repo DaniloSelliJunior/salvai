@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
-import { ClipboardCheck, Clock, Files } from "lucide-react";
-import { createAssessmentAction, createSlotAction } from "@/actions/calendar";
-import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
-import { AssessmentList, weightSummary } from "@/components/calendar/assessment-list";
+import { Clock, Files } from "lucide-react";
+import { createSlotAction } from "@/actions/calendar";
 import { SlotDialog } from "@/components/calendar/slot-dialog";
 import { SlotList } from "@/components/calendar/slot-list";
 import { NextAssessments } from "@/components/courses/next-assessments";
@@ -12,7 +10,7 @@ import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, SectionTitle } from "@/components/layout/page-header";
 import { ConfirmedNotice, confirmedMessage } from "@/components/readings/confirmed-notice";
 import { getDb } from "@/db";
-import { listCourseAssessments, listCourseSlots, listTermHolidays } from "@/db/calendar";
+import { listCourseSlots, listTermHolidays } from "@/db/calendar";
 import { withReadings } from "@/db/ai-jobs";
 import { findCourseGrades } from "@/db/grades";
 import { findUserTerm } from "@/db/materials";
@@ -42,7 +40,6 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
   const materials = withReadings(db, listCourseMaterials(db, course.id));
   const slots = listCourseSlots(db, course.id);
   const holidays = listTermHolidays(db, term.id).map((holiday) => holiday.date);
-  const assessments = listCourseAssessments(db, course.id);
 
   return (
     <PageBody>
@@ -72,18 +69,6 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
           Horário
         </SectionTitle>
         <SlotList courseId={course.id} slots={slots} term={period} holidays={holidays} />
-      </section>
-
-      <section id="avaliacoes" className="grid scroll-mt-6 gap-4">
-        <SectionTitle
-          count={assessments.length}
-          icon={<ClipboardCheck />}
-          description={weightSummary(assessments) ?? "Provas e trabalhos, com data e peso quando o plano disser."}
-          action={<AssessmentDialog action={createAssessmentAction.bind(null, course.id)} term={period} />}
-        >
-          Avaliações
-        </SectionTitle>
-        <AssessmentList courseId={course.id} assessments={assessments} term={period} />
       </section>
 
       <section id="materiais" className="grid scroll-mt-6 gap-4">

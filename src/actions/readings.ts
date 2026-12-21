@@ -26,7 +26,7 @@ export async function confirmReadingAction(jobId: string, payload: unknown): Pro
   redirect(
     result.flow === "schedule"
       ? `/terms/${result.termId}/calendar?${notice}`
-      : `/terms/${result.termId}/courses/${result.courseId}?${notice}#avaliacoes`,
+      : `/terms/${result.termId}/courses/${result.courseId}?${notice}`,
   );
 }
 

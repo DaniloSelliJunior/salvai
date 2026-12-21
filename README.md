@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: a tela Notas de cada disciplina já mostra a média, a situação, quanto falta e a presença, aula a aula; o editor de regras vem depois. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: cada disciplina tem as abas Visão geral, Notas (média, situação e quanto falta) e Presença (aula a aula); o editor de regras vem depois. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
 
 ## O que a primeira versão vai fazer
 
@@ -93,7 +93,7 @@ Sem chave ou sem internet, dá para experimentar a tela de revisão com um prove
    - Em "Trabalho em grupo" (sem data, "peso 3"), **Corrigir** e **Está certo assim**: o item fica "Conferido por você".
    - Em "Prova substitutiva" (data fora do semestre), **Corrigir**: não há "Está certo assim". Mude a data para dentro do semestre e **Salvar correção**.
    - Clique num **p. 2**: o PDF ao lado vai para a página 2.
-   - **Confirmar 4 itens**: o app abre a disciplina com o aviso verde e as avaliações na lista.
+   - **Confirmar 4 itens**: o app abre a disciplina com o aviso verde; as avaliações estão na aba **Notas**.
 4. **Horário:** na página do semestre, envie uma imagem ou PDF sem disciplina e **Ler horário**; a revisão abre sozinha.
    - Os dois horários de quarta conflitam: corrija um deles (ex.: 10:00 a 12:00).
    - O horário sem dia: corrija o dia ou **Descartar item**.
@@ -114,7 +114,7 @@ Confere o critério de pronto da etapa 2: um semestre real é montado só corrig
 
 1. **Semestre e disciplinas:** crie o semestre com as datas reais. No Calendário, **Feriados nacionais**: confira a lista e confirme.
 2. **Horário:** na página do semestre, **Enviar arquivo** com o print do horário (recorte a matrícula) e **Ler horário**. Na revisão, confira cada aula com o print ao lado, corrija o que tiver `[!]`, decida as disciplinas novas e **Confirmar**. O Calendário abre com as aulas.
-3. **Planos de ensino:** em cada disciplina, envie o plano e **Ler plano**. Confira datas e pesos com o PDF ao lado (o **p. N** leva à página), corrija ou aceite os `[!]` e **Confirmar**. As avaliações aparecem na disciplina e as provas no Calendário.
+3. **Planos de ensino:** em cada disciplina, envie o plano e **Ler plano**. Confira datas e pesos com o PDF ao lado (o **p. N** leva à página), corrija ou aceite os `[!]` e **Confirmar**. As avaliações aparecem na aba **Notas** da disciplina e as provas no Calendário.
 4. **Calendário:** passe pelas semanas e pelo mês. Feriados riscam as aulas do dia; provas e trabalhos aparecem com a bandeira.
 5. **Sem IA:** acrescente à mão um horário, uma avaliação e um feriado que faltaram. Tudo funciona igual.
 6. **Falha:** com `AI_PROVIDER` vazio, peça uma leitura. Ela termina em "Falhou" com **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
