@@ -86,12 +86,26 @@ export const courses = sqliteTable(
     nameKey: text().notNull(),
     professor: text(),
     createdAt: createdAt(),
+    // Stage 3 (AGENTS.md, section 9). All empty until the student fills them
+    // in or a plan is confirmed. Workload in clock hours; minimum attendance
+    // as a fraction (0.75 = 75%).
+    workloadHours: integer(),
+    minimumAttendance: real(),
+    // The grading rule as JSON. The database only checks that it is JSON; its
+    // shape is checked by Zod in the code.
+    gradingRule: text({ mode: "json" }),
   },
   (t) => [
     uniqueIndex("courses_term_id_name_key_unique").on(t.termId, t.nameKey),
     // Target of the composite foreign key in materials. `id` alone is already
     // unique; the pair exists so SQLite can check "course of this term".
     uniqueIndex("courses_id_term_id_unique").on(t.id, t.termId),
+    check("courses_workload_positive", sql`${t.workloadHours} IS NULL OR ${t.workloadHours} > 0`),
+    check(
+      "courses_minimum_attendance_range",
+      sql`${t.minimumAttendance} IS NULL OR ${t.minimumAttendance} BETWEEN 0 AND 1`,
+    ),
+    check("courses_grading_rule_json", sql`${t.gradingRule} IS NULL OR json_valid(${t.gradingRule})`),
   ],
 );
 
@@ -185,6 +199,10 @@ export const scheduleSlots = sqliteTable(
   ],
 );
 
+// What the student marked for a lesson (AGENTS.md, section 9, "Presença").
+// Empty = not marked yet. "no_class": the class did not happen.
+export const attendanceMarks = ["attended", "absent", "partial", "no_class"] as const;
+
 // A class on a given day, generated from a slot by generateLessons() and kept
 // in sync by syncTermLessons() (db/lessons.ts). The pair (slot, date)
 // identifies it, so recalculating keeps the ids of lessons that did not change.
@@ -197,6 +215,9 @@ export const lessons = sqliteTable(
     slotId: text().notNull(),
     date: text().notNull(),
     createdAt: createdAt(),
+    attendance: text({ enum: attendanceMarks }),
+    // Hours missed, typed by the student when the mark is "partial".
+    absenceHours: integer(),
   },
   (t) => [
     // The slot belongs to the same course as the lesson.
@@ -208,6 +229,8 @@ export const lessons = sqliteTable(
     uniqueIndex("lessons_slot_id_date_unique").on(t.slotId, t.date),
     index("lessons_course_id_date_idx").on(t.courseId, t.date),
     check("lessons_date_format", isIsoDate(t.date)),
+    check("lessons_attendance_known", sql`${t.attendance} IS NULL OR ${oneOf(t.attendance, attendanceMarks)}`),
+    check("lessons_absence_hours_range", sql`${t.absenceHours} IS NULL OR ${t.absenceHours} >= 0`),
   ],
 );
 
@@ -262,7 +285,7 @@ export const events = sqliteTable(
 );
 
 // An exam or assignment that counts toward the grade: name, kind and weight
-// in stage 2; group, maximum and grade arrive in stage 3. The date lives in
+// (stage 2), grade, maximum and parent component (stage 3). The date lives in
 // the linked event; an assessment without a known date has no event yet, but
 // keeps its kind.
 export const assessments = sqliteTable(
@@ -285,6 +308,15 @@ export const assessments = sqliteTable(
     sourceMaterialId: text(),
     sourcePage: integer(),
     createdAt: createdAt(),
+    grade: real(), // empty = no grade yet
+    maxGrade: real(), // empty = the scale of the grading rule
+    // Id of the component of courses.grading_rule this assessment is an item
+    // of (a sprint inside the project). Empty = it is a component itself. No
+    // foreign key is possible: components live in the rule's JSON.
+    parentComponentId: text(),
+    // The student missed this exam; only then a "replaces_missed" substitute
+    // exam takes its place.
+    missed: integer({ mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     foreignKey({
@@ -309,6 +341,10 @@ export const assessments = sqliteTable(
     // One assessment per event, at most.
     uniqueIndex("assessments_event_id_unique").on(t.eventId),
     check("assessments_kind_known", oneOf(t.kind, assessmentKinds)),
+    check("assessments_grade_range", sql`${t.grade} IS NULL OR ${t.grade} >= 0`),
+    check("assessments_max_grade_positive", sql`${t.maxGrade} IS NULL OR ${t.maxGrade} > 0`),
+    check("assessments_parent_component_filled", sql`${t.parentComponentId} IS NULL OR length(${t.parentComponentId}) > 0`),
+    check("assessments_missed_boolean", sql`${t.missed} IN (0, 1)`),
     check("assessments_weight_range", sql`${t.weight} IS NULL OR (${t.weight} > 0 AND ${t.weight} <= 1)`),
     check(
       "assessments_source_page",

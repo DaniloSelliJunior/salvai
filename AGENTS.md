@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) a começar.
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passo 1 feito ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -111,7 +111,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Modo WAL e uma única conexão** reaproveitada, porque o servidor de desenvolvimento recarrega o código.
 - **`await connection()` (de `next/server`) na camada de acesso ao banco, num lugar central.** O better-sqlite3 é síncrono e o Next não percebe que a página lê dados; sem isso, ele pode pré-renderizar a página no `npm run build` e mostrar para sempre os dados daquele momento. `connection()` avisa que a resposta depende da requisição. Conferir no `npm run build` que as rotas com dados saem como dinâmicas (`ƒ`), não estáticas (`○`).
 - **Migrações versionadas** com `drizzle-kit generate` e `migrate`, nunca `push`. Cada mudança vira um arquivo SQL no Git.
-- **Conferir toda migração que recria tabela.** Para mudar coluna ou chave, o SQLite exige recriar a tabela, e o `drizzle-kit` gera isso contando com `PRAGMA foreign_keys=OFF`, que **não faz nada** dentro da transação em que o migrador roda. Uma tabela apontada por outra com `RESTRICT` não pode ser apagada enquanto tiver linhas ligadas, e uma coluna nova obrigatória precisa vir de algum lugar. Nesses casos o SQL é editado à mão (com um comentário no topo dizendo por quê), o resultado continua igual ao snapshot (`db:generate` responde "No schema changes") e um teste em `tests/db/migrations.test.ts` aplica a migração num banco com dados da versão anterior. Exemplo: `0002_stage2_same_term_sources`.
+- **Conferir toda migração que recria tabela.** Para mudar coluna ou chave, o SQLite exige recriar a tabela, e o `drizzle-kit` gera isso contando com `PRAGMA foreign_keys=OFF`, que **não faz nada** dentro da transação em que o migrador roda. Uma tabela apontada por outra com `RESTRICT` não pode ser apagada enquanto tiver linhas ligadas, e uma coluna nova obrigatória precisa vir de algum lugar. Nesses casos o SQL é editado à mão (com um comentário no topo dizendo por quê), o resultado continua igual ao snapshot (`db:generate` responde "No schema changes") e um teste em `tests/db/migrations.test.ts` aplica a migração num banco com dados da versão anterior. Exemplo: `0002_stage2_same_term_sources`. **Quando a mudança só acrescenta colunas, não recrie a tabela:** o SQLite aceita `ALTER TABLE ... ADD coluna ... CONSTRAINT "nome" CHECK(...)`, e nenhuma linha é tocada; o `drizzle-kit` recria mesmo assim, porque os `CHECK` do esquema são da tabela. Exemplo: `0006_stage3_grades_attendance`.
 - **Migrações rodam por comando** (`npm run db:migrate`), não sozinhas ao iniciar o app. É explícito: o banco só muda quando o autor manda.
 - Cada etapa cria só as tabelas que usa.
 - **Nomes de coluna em `snake_case` no banco e `camelCase` no TypeScript**, pela opção `casing: "snake_case"` do Drizzle, ligada igual em `drizzle()` e no `drizzle.config.ts`.
@@ -442,11 +442,11 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | --- | --- |
 | Usuário | nome, e-mail (opcional até a etapa 10), preferências de explicação (um só, fixo, na primeira versão), quando aceitou o aviso de privacidade da IA |
 | Semestre | usuário, nome, início, fim |
-| Disciplina | semestre, nome, professor (opcional), carga horária, presença mínima, regra de média (etapa 3: as faltas saem das aulas, seção 9) |
+| Disciplina | semestre, nome, professor (opcional), carga horária em horas de relógio, presença mínima (fração de 0 a 1), regra de média em JSON (as três opcionais; as faltas saem das aulas, seção 9) |
 | Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
-| Aula | disciplina, data, título, resumo na história; na etapa 3, a marca de presença e as horas de falta |
+| Aula | disciplina, data, marca de presença (fui, faltei, faltei parte, não teve aula; vazia = não marcada) e horas de falta; na etapa 4, título e resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
-| Avaliação | disciplina, nome, tipo (prova ou trabalho), grupo, peso, nota máxima, nota obtida, evento |
+| Avaliação | disciplina, nome, tipo (prova ou trabalho), componente pai (quando é item de um componente da regra), peso, nota máxima, nota obtida, prova perdida (sim ou não), evento |
 | Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio |
 | Página | material, número, texto extraído (base da busca) |
 | Tópico | disciplina, tópico pai, nome, resumo, status, posição no mapa |
@@ -898,6 +898,16 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 - `npm run dev` e `npm start` ao mesmo tempo com a mesma `DATA_DIR` teriam dois processadores. A trava do passo 7 garante que só um pega tarefas; mesmo assim, evite rodar os dois juntos.
 - O guia de segundo plano do Next recomenda o Workflow SDK. Descartado: fora da Vercel ele precisa de Postgres (o modo local guarda em arquivos e é só para desenvolvimento) e seria mais uma dependência; a tabela no SQLite basta para um usuário.
 
+### Etapa 3 em detalhe
+
+Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depois de um protótipo aprovado pelo autor.
+
+1. **Banco** (feito em 21/12/2026): migração `0006_stage3_grades_attendance`, só com colunas novas, todas opcionais, menos `missed`.
+   - **`courses`:** `workload_hours` (inteiro, maior que 0), `minimum_attendance` (0 a 1) e `grading_rule` (JSON; o banco só confere que é JSON, e o formato é do Zod).
+   - **`assessments`:** `grade` (0 ou mais), `max_grade` (maior que 0; vazia = a escala da regra), `missed` (prova perdida, padrão não) e `parent_component_id`, o ID do componente da regra de que a avaliação é item (a sprint dentro do projeto). Vazio = a avaliação é um componente. É texto, sem chave estrangeira, porque os componentes ficam no JSON da regra e um grupo como "Trabalhos" não é uma avaliação: conferir o ID é do código.
+   - **`lessons`:** `attendance` (`attended`, `absent`, `partial`, `no_class`; vazia = não marcada) e `absence_hours` (inteiro, 0 ou mais).
+   - **SQL editado à mão:** o gerado recriava as três tabelas (seção 4, "Conferir toda migração que recria tabela"). O teste aplica a migração num banco da etapa 2 com horários, aulas, avaliações, eventos e leitura aberta, e compara todas as linhas antes e depois.
+
 ## 14. Decisões tomadas
 
 | Decisão | Motivo |
@@ -997,6 +1007,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | Uma leitura aberta por material, garantida por índice único parcial | Dois cliques em "Ler plano" não gastam a cota duas vezes |
 | Toda data validada por `toDayNumber()` antes de entrar no banco | O `CHECK` só confere o formato `YYYY-MM-DD` e aceitaria 31/02 |
 | `term_id` com chaves compostas em horários e avaliações, como em eventos | O arquivo de origem e a disciplina ficam no mesmo semestre por garantia do banco, não só do código |
+| Componente pai da avaliação como texto (o ID na regra), sem chave estrangeira | Os componentes ficam no JSON da regra, e um grupo ("Trabalhos") não é uma avaliação; o código confere o ID |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |
 | Criar ou remover horário e feriado recalcula as aulas na mesma transação | As aulas nunca ficam diferentes dos horários e feriados |

@@ -173,3 +173,60 @@ it("adds the error kind to AI jobs and the processor lock table, keeping the job
     db.$client.close();
   }
 });
+
+it("adds the stage 3 columns to a stage 2 database without touching a single row", () => {
+  const db = openDatabase(path.join(tempDir(), "salvai.db"));
+  try {
+    migrate(db, { migrationsFolder: migrationsUpTo(6) });
+    const sqlite = db.$client;
+    const run = (sql: string) => sqlite.prepare(sql).run();
+    run("INSERT INTO users (id, name, ai_privacy_accepted_at, created_at) VALUES ('u', 'Estudante', 7, 0)");
+    run("INSERT INTO terms (id, user_id, name, name_key, start_date, end_date, created_at) VALUES ('t', 'u', '2026/2', '2026/2', '2026-08-03', '2026-12-19', 0)");
+    run("INSERT INTO courses (id, term_id, name, name_key, professor, created_at) VALUES ('c1', 't', 'Cálculo', 'calculo', 'Fulano', 1), ('c2', 't', 'Física', 'fisica', NULL, 2)");
+    run("INSERT INTO materials (id, term_id, course_id, original_name, mime_type, size_bytes, sha256, uploaded_at) VALUES ('m1', 't', NULL, 'horario.png', 'image/png', 10, 'abc', 0), ('m2', 't', 'c1', 'plano.pdf', 'application/pdf', 20, 'def', 0)");
+    run("INSERT INTO schedule_slots (id, term_id, course_id, weekday, start_time, end_time, location, valid_until, source_material_id, created_at) VALUES ('s1', 't', 'c1', 1, '08:00', '10:00', 'sala 12', '2026-10-01', 'm1', 0), ('s2', 't', 'c2', 2, '14:00', '17:20', NULL, NULL, 'm1', 0)");
+    run("INSERT INTO lessons (id, course_id, slot_id, date, created_at) VALUES ('l1', 'c1', 's1', '2026-08-03', 0), ('l2', 'c1', 's1', '2026-08-10', 0), ('l3', 'c2', 's2', '2026-08-04', 0)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, source_material_id, source_page, created_at) VALUES ('e1', 't', 'c1', 'exam', 'P1', '2026-10-02', 'm2', 2, 0), ('e2', 't', NULL, 'holiday', 'Independência', '2026-09-07', NULL, NULL, 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, kind, weight, event_id, source_material_id, source_page, created_at) VALUES ('a1', 't', 'c1', 'P1', 'p1', 'exam', 0.3, 'e1', 'm2', 2, 0), ('a2', 't', 'c1', 'T1', 't1', 'assignment', NULL, NULL, NULL, NULL, 0)");
+    run(`INSERT INTO ai_jobs (id, material_id, flow, status, draft, created_at, updated_at) VALUES ('j1', 'm2', 'syllabus', 'awaiting_review', '{"schemaVersion":1}', 0, 0)`);
+
+    const tables = ["users", "terms", "courses", "materials", "schedule_slots", "lessons", "events", "assessments", "ai_jobs"];
+    const rows = (table: string) => sqlite.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[];
+    const before = Object.fromEntries(tables.map((table) => [table, rows(table)]));
+
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    assertMigrated(db);
+
+    // Every old row, with every old value, plus the new columns: empty, and
+    // "not missed" for the assessments.
+    const added: Record<string, Record<string, unknown>> = {
+      courses: { workload_hours: null, minimum_attendance: null, grading_rule: null },
+      assessments: { grade: null, max_grade: null, parent_component_id: null, missed: 0 },
+      lessons: { attendance: null, absence_hours: null },
+    };
+    for (const table of tables) {
+      expect(rows(table)).toEqual(before[table].map((row) => ({ ...row, ...added[table] })));
+    }
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(sqlite.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+
+    // The new rules are in place, by name, and the old keys still protect.
+    const refused: [string, RegExp][] = [
+      ["UPDATE courses SET workload_hours = 0", /courses_workload_positive/],
+      ["UPDATE courses SET minimum_attendance = 75", /courses_minimum_attendance_range/],
+      ["UPDATE courses SET grading_rule = '{'", /courses_grading_rule_json/],
+      ["UPDATE assessments SET grade = -1", /assessments_grade_range/],
+      ["UPDATE assessments SET max_grade = 0", /assessments_max_grade_positive/],
+      ["UPDATE assessments SET parent_component_id = ''", /assessments_parent_component_filled/],
+      ["UPDATE assessments SET missed = 2", /assessments_missed_boolean/],
+      ["UPDATE lessons SET attendance = 'late'", /lessons_attendance_known/],
+      ["UPDATE lessons SET absence_hours = -1", /lessons_absence_hours_range/],
+      ["DELETE FROM courses", /FOREIGN KEY constraint failed/],
+    ];
+    for (const [sql, error] of refused) expect(() => run(sql)).toThrow(error);
+    run("UPDATE lessons SET attendance = 'partial', absence_hours = 2 WHERE id = 'l1'");
+    run("UPDATE courses SET workload_hours = 60, minimum_attendance = 0.75, grading_rule = '{}' WHERE id = 'c1'");
+  } finally {
+    db.$client.close();
+  }
+});
