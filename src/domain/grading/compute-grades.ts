@@ -95,8 +95,15 @@ const onScale = (rule: GradingRule, entry: GradeEntry | null | undefined): numbe
 // The missed exam the substitute takes the place of. It is one exam, so it
 // covers one absence: the first one, in the order of the rule.
 export function missedCoveredBySubstitute(rule: GradingRule, grades: Grades): string | null {
-  if (rule.substituteExam?.mode !== "replaces_missed") return null;
+  if (!rule.substituteExam || rule.substituteExam.mode === "replaces_lowest") return null;
   return rule.substituteExam.componentIds.find((id) => grades.byId[id]?.missed) ?? null;
+}
+
+// Whether the substitute would take the place of the lowest grade: with
+// "replaces_missed_or_lowest", only when no exam was missed.
+function substituteReplacesLowest(rule: GradingRule, grades: Grades): boolean {
+  const mode = rule.substituteExam?.mode;
+  return mode === "replaces_lowest" || (mode === "replaces_missed_or_lowest" && missedCoveredBySubstitute(rule, grades) === null);
 }
 
 function resolveLeaves(rule: GradingRule, grades: Grades): Leaves {
@@ -130,7 +137,7 @@ function resolveLeaves(rule: GradingRule, grades: Grades): Leaves {
   }
 
   let replaced = covered;
-  if (substitute !== null && rule.substituteExam?.mode === "replaces_lowest") {
+  if (substitute !== null && rule.substituteExam && substituteReplacesLowest(rule, grades)) {
     for (const id of rule.substituteExam.componentIds) {
       const value = values.get(id) ?? null;
       if (value !== null && (replaced === null || value < values.get(replaced)!)) replaced = id;
@@ -255,7 +262,7 @@ function canStillPass(rule: GradingRule, grades: Grades, attended: number | null
     return averageOf(rule, new Map([...values].map(([id, grade]) => [id, grade ?? value])));
   };
   const scenarios = [grades];
-  if (rule.substituteExam?.mode === "replaces_lowest" && onScale(rule, grades.substitute) === null)
+  if (substituteReplacesLowest(rule, grades) && onScale(rule, grades.substitute) === null)
     scenarios.push({ ...grades, substitute: { grade: rule.scale } });
 
   const best = scenarios.map((scenario) => fill(scenario, rule.scale));

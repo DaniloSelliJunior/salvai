@@ -196,6 +196,49 @@ describe("substitute exam", () => {
     expect(codes(result)).toContain("substitute_used");
   });
 
+  describe("replaces_missed_or_lowest", () => {
+    const substituteExam = { mode: "replaces_missed_or_lowest", componentIds: ["P1", "P2"] };
+    const either = rule({ substituteExam });
+    const taken = (byId: Grades["byId"], grade: number) => ({ byId, substitute: { grade } });
+
+    it("with a missed exam, does exactly what replaces_missed does, even below the other grade", () => {
+      const input = taken({ P1: { grade: null, missed: true }, P2: { grade: 8 } }, 5);
+      const onlyMissed = rule({ substituteExam: { ...substituteExam, mode: "replaces_missed" } });
+      expect(computeGrades(either, input)).toEqual(computeGrades(onlyMissed, input));
+      expect(computeGrades(either, input).reasons.map((reason) => reason.code)).toContain("substitute_used");
+      const waiting = computeGrades(either, { byId: input.byId });
+      expect(waiting.pendingIds).toContain("P1");
+      expect(waiting).toEqual(computeGrades(onlyMissed, { byId: input.byId }));
+    });
+
+    it("without a missed exam, does exactly what replaces_lowest does", () => {
+      for (const grade of [9, 4, 2]) {
+        const input = taken({ P1: { grade: 4 }, P2: { grade: 8 } }, grade);
+        expect(computeGrades(either, input)).toEqual(computeGrades(lowest, input));
+      }
+    });
+
+    it("with two missed, covers the first; the lowest grade is not replaced too", () => {
+      const input = taken({ P1: { grade: null, missed: true }, P2: { grade: null, missed: true } }, 7);
+      const codes = computeGrades(either, input).reasons.map((reason) => [reason.code, reason.componentId]);
+      expect(codes).toContainEqual(["substitute_used", "P1"]);
+      expect(codes).toContainEqual(["missed_counts_zero", "P2"]);
+    });
+
+    it("onlyIfHigher holds for the lowest grade, and false replaces it anyway", () => {
+      const input = taken({ P1: { grade: 4 }, P2: { grade: 8 } }, 2);
+      expect(computeGrades(either, input).reasons.map((reason) => reason.code)).toContain("substitute_not_higher");
+      const always = rule({ substituteExam: { ...substituteExam, onlyIfHigher: false } });
+      expect(computeGrades(always, input).reasons.map((reason) => reason.code)).toContain("substitute_used");
+    });
+
+    it("at risk while the substitute can still replace the lowest, failed once it was used", () => {
+      const byId = { P1: { grade: 2 }, P2: { grade: 6 } };
+      expect(computeGrades(either, { byId }).status).toBe("at_risk");
+      expect(computeGrades(either, taken(byId, 1)).status).toBe("failed");
+    });
+  });
+
   it("a failing final average is at risk while the substitute can still fix it", () => {
     expect(computeGrades(lowest, grades({ P1: 7, P2: 3 })).status).toBe("at_risk");
     // Even a 10 in place of the P1 gives 4.6.

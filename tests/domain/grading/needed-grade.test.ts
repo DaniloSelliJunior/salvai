@@ -60,6 +60,14 @@ describe("neededGrade", () => {
     expect(neededGrade(withSubstitute, missed, ["P2"])).toEqual({ possible: true, grade: 4 });
   });
 
+  it("answers the same as replaces_missed when the mode also covers the lowest grade", () => {
+    const of = (mode: string) => rule({}, { substituteExam: { mode, componentIds: ["P1", "P2"] } });
+    const input = { byId: { P1: { grade: null, missed: true }, P2: { grade: 8 } } };
+    const answer = neededGrade(of("replaces_missed_or_lowest"), input, ["P1"]);
+    expect(answer).toMatchObject({ possible: true });
+    expect(answer).toEqual(neededGrade(of("replaces_missed"), input, ["P1"]));
+  });
+
   it("follows nested weights and dropped grades", () => {
     // 0.3 x 6 + 0.3 x 6 + 0.3 x (0.4 x 5 + 0.6 x n) + 0.1 x 6 >= 6
     const known = grades({ P1: 6, P2: 6, S1: 5, AP1: 6, AP2: 6, AP3: 0 });

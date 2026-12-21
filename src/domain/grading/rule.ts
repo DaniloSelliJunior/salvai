@@ -32,7 +32,9 @@ const componentSchema = z.strictObject({
 const substituteSchema = z.strictObject({
   // replaces_missed: only takes the place of an exam marked as missed.
   // replaces_lowest: takes the place of the lowest grade.
-  mode: z.enum(["replaces_missed", "replaces_lowest"]),
+  // replaces_missed_or_lowest: the missed exam, if there is one among the
+  // components; otherwise the lowest grade.
+  mode: z.enum(["replaces_missed", "replaces_lowest", "replaces_missed_or_lowest"]),
   componentIds: z.array(id).min(1), // leaves it may replace
   requiresDocument: z.boolean().default(false),
   onlyIfHigher: z.boolean().default(true), // the higher of the two grades counts
