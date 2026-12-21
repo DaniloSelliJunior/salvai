@@ -50,6 +50,13 @@
       "when": 1797861957226,
       "tag": "0006_stage3_grades_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797863085482,
+      "tag": "0007_stage3_roles_hours",
+      "breakpoints": true
     }
   ]
 }

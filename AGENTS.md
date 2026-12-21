@@ -445,9 +445,9 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | Semestre | usuário, nome, início, fim |
 | Disciplina | semestre, nome, professor (opcional), carga horária em horas de relógio, presença mínima (fração de 0 a 1), regra de média em JSON (as três opcionais; as faltas saem das aulas, seção 9) |
 | Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
-| Aula | disciplina, data, marca de presença (fui, faltei, faltei parte, não teve aula; vazia = não marcada) e horas de falta; na etapa 4, título e resumo na história |
+| Aula | disciplina, data, marca de presença (fui, faltei, faltei parte, não teve aula; vazia = não marcada), horas de falta e horas corrigidas da aula (vazias = a duração do horário); na etapa 4, título e resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
-| Avaliação | disciplina, nome, tipo (prova ou trabalho), componente pai (quando é item de um componente da regra), peso, nota máxima, nota obtida, prova perdida (sim ou não), evento |
+| Avaliação | disciplina, nome, tipo (prova ou trabalho), papel (`role`: normal, substitutiva ou complementar), chave na regra de média (`rule_key`), componente pai (quando é item de um componente da regra), peso, nota máxima, nota obtida, prova perdida (sim ou não), evento |
 | Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio |
 | Página | material, número, texto extraído (base da busca) |
 | Tópico | disciplina, tópico pai, nome, resumo, status, posição no mapa |
@@ -931,11 +931,12 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
 3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) também fica para depois.
 4. **Regra de presença** (feito em 21/12/2026), código puro em `src/domain/attendance.ts`: `lessonHours()` (duração arredondada, no mínimo 1 h) e `attendanceSummary()` (horas que podem faltar, faltadas e restantes, faltas permitidas e restantes, situação). Também devolve a frequência que o `computeGrades()` recebe. "Faltei parte" conta no máximo as horas da aula. Regras na seção 9.
+5. **Migração 0007 e ajustes do domínio** (passo 4b, 21/12/2026), com as decisões do autor, sem tela nova.
+   - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
 - **Marcas de presença podem se perder:** mudar o dia ou a validade de um horário, ou acrescentar um feriado, faz `syncTermLessons()` apagar as aulas que saem, com a marca junto. Decidir se avisa, recusa ou guarda antes de a tela de presença existir.
-- **Horas editadas por aula:** `lessons` guarda as horas de falta, mas não a duração corrigida da aula. Precisa de uma coluna nova.
 
 ## 14. Decisões tomadas
 
@@ -1041,6 +1042,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Nota abaixo do mínimo muda a situação, não a média | A média é um fato; a reprovação é outro. O estudante vê os dois, e o motivo |
 | "Quanto preciso" testa as notas com a própria `computeGrades()`, em vez de resolver a equação | Uma regra só para os dois; descarte, mínimo e substitutiva não têm fórmula simples. São no máximo 101 contas numa escala de 10 |
 | Faltas permitidas pela duração mais comum das aulas, não pela média delas | Dá um número que corresponde a uma aula de verdade; as horas restantes continuam exatas ao lado |
+| Substitutiva e complementar são avaliações normais com `role`, e a regra acha cada avaliação pela `rule_key` (o ID do componente ou do item), não pelo nome (decidido pelo autor) | Uma tabela só para todas as notas; renomear a avaliação não quebra a regra |
+| Horas corrigidas de uma aula em `lessons.hours_override` (decidido pelo autor) | Vazio segue a duração do horário; só a exceção é gravada |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |
@@ -1084,7 +1087,6 @@ Decidir com o autor antes da etapa indicada.
 | Pergunta | Etapa |
 | --- | --- |
 | Substitutiva que troca a menor nota: e se ela for menor que a nota trocada? Hoje entra assim mesmo; muitas faculdades mantêm a maior | 3 (telas) |
-| Onde guardar a nota da substitutiva e da complementar, e como ligar cada avaliação ao ID dela na regra? (`assessments` só tem o componente pai) | 3 (telas) |
 | A presença mínima existe na coluna `courses.minimum_attendance` e na regra de média: qual vale? | 3 (telas) |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |

@@ -218,6 +218,9 @@ export const lessons = sqliteTable(
     attendance: text({ enum: attendanceMarks }),
     // Hours missed, typed by the student when the mark is "partial".
     absenceHours: integer(),
+    // Length of this lesson corrected by the student, in whole clock hours.
+    // Empty = the length of the slot (lessonHours() in domain/attendance.ts).
+    hoursOverride: integer(),
   },
   (t) => [
     // The slot belongs to the same course as the lesson.
@@ -231,6 +234,7 @@ export const lessons = sqliteTable(
     check("lessons_date_format", isIsoDate(t.date)),
     check("lessons_attendance_known", sql`${t.attendance} IS NULL OR ${oneOf(t.attendance, attendanceMarks)}`),
     check("lessons_absence_hours_range", sql`${t.absenceHours} IS NULL OR ${t.absenceHours} >= 0`),
+    check("lessons_hours_override_positive", sql`${t.hoursOverride} IS NULL OR ${t.hoursOverride} > 0`),
   ],
 );
 
@@ -284,6 +288,10 @@ export const events = sqliteTable(
   ],
 );
 
+// What an assessment does in the grading rule. The substitute and the
+// complementary exam are normal assessments with another role.
+export const assessmentRoles = ["regular", "substitute", "complementary"] as const;
+
 // An exam or assignment that counts toward the grade: name, kind and weight
 // (stage 2), grade, maximum and parent component (stage 3). The date lives in
 // the linked event; an assessment without a known date has no event yet, but
@@ -317,6 +325,11 @@ export const assessments = sqliteTable(
     // The student missed this exam; only then a "replaces_missed" substitute
     // exam takes its place.
     missed: integer({ mode: "boolean" }).notNull().default(false),
+    role: text({ enum: assessmentRoles }).notNull().default("regular"),
+    // Id of this assessment in courses.grading_rule: the component, or the
+    // item of a component. The rule finds the assessment by this key, never by
+    // the name, so renaming is safe. Empty = not linked to the rule.
+    ruleKey: text(),
   },
   (t) => [
     foreignKey({
@@ -338,12 +351,18 @@ export const assessments = sqliteTable(
       foreignColumns: [events.id, events.courseId, events.kind],
     }).onDelete("restrict"),
     uniqueIndex("assessments_course_id_name_key_unique").on(t.courseId, t.nameKey),
+    // Two regular assessments cannot be the same component of the rule.
+    uniqueIndex("assessments_course_id_rule_key_unique")
+      .on(t.courseId, t.ruleKey)
+      .where(sql`${t.role} = 'regular'`),
     // One assessment per event, at most.
     uniqueIndex("assessments_event_id_unique").on(t.eventId),
     check("assessments_kind_known", oneOf(t.kind, assessmentKinds)),
     check("assessments_grade_range", sql`${t.grade} IS NULL OR ${t.grade} >= 0`),
     check("assessments_max_grade_positive", sql`${t.maxGrade} IS NULL OR ${t.maxGrade} > 0`),
     check("assessments_parent_component_filled", sql`${t.parentComponentId} IS NULL OR length(${t.parentComponentId}) > 0`),
+    check("assessments_role_known", oneOf(t.role, assessmentRoles)),
+    check("assessments_rule_key_filled", sql`${t.ruleKey} IS NULL OR length(${t.ruleKey}) > 0`),
     check("assessments_missed_boolean", sql`${t.missed} IN (0, 1)`),
     check("assessments_weight_range", sql`${t.weight} IS NULL OR (${t.weight} > 0 AND ${t.weight} <= 1)`),
     check(

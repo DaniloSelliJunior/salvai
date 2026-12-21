@@ -194,8 +194,7 @@ it("adds the stage 3 columns to a stage 2 database without touching a single row
     const rows = (table: string) => sqlite.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[];
     const before = Object.fromEntries(tables.map((table) => [table, rows(table)]));
 
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    assertMigrated(db);
+    migrate(db, { migrationsFolder: migrationsUpTo(7) });
 
     // Every old row, with every old value, plus the new columns: empty, and
     // "not missed" for the assessments.
@@ -226,6 +225,54 @@ it("adds the stage 3 columns to a stage 2 database without touching a single row
     for (const [sql, error] of refused) expect(() => run(sql)).toThrow(error);
     run("UPDATE lessons SET attendance = 'partial', absence_hours = 2 WHERE id = 'l1'");
     run("UPDATE courses SET workload_hours = 60, minimum_attendance = 0.75, grading_rule = '{}' WHERE id = 'c1'");
+  } finally {
+    db.$client.close();
+  }
+});
+
+it("adds role, rule key and corrected hours to a database with grades and attendance", () => {
+  const db = openDatabase(path.join(tempDir(), "salvai.db"));
+  try {
+    migrate(db, { migrationsFolder: migrationsUpTo(7) });
+    const sqlite = db.$client;
+    const run = (sql: string) => sqlite.prepare(sql).run();
+    run("INSERT INTO users (id, name, created_at) VALUES ('u', 'Estudante', 0)");
+    run("INSERT INTO terms (id, user_id, name, name_key, start_date, end_date, created_at) VALUES ('t', 'u', '2026/2', '2026/2', '2026-08-03', '2026-12-19', 0)");
+    run(`INSERT INTO courses (id, term_id, name, name_key, workload_hours, minimum_attendance, grading_rule, created_at) VALUES ('c1', 't', 'ES1', 'es1', 60, 0.75, '{"version":1}', 1), ('c2', 't', 'Física', 'fisica', NULL, NULL, NULL, 2)`);
+    run("INSERT INTO schedule_slots (id, term_id, course_id, weekday, start_time, end_time, created_at) VALUES ('s1', 't', 'c1', 1, '08:00', '12:00', 0)");
+    run("INSERT INTO lessons (id, course_id, slot_id, date, attendance, absence_hours, created_at) VALUES ('l1', 'c1', 's1', '2026-08-03', 'partial', 2, 0), ('l2', 'c1', 's1', '2026-08-10', 'absent', NULL, 0), ('l3', 'c1', 's1', '2026-08-17', NULL, NULL, 0)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, created_at) VALUES ('e1', 't', 'c1', 'exam', 'P1', '2026-10-02', 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, kind, weight, event_id, grade, max_grade, parent_component_id, missed, created_at) VALUES ('a1', 't', 'c1', 'P1', 'p1', 'exam', 0.3, 'e1', 7.5, 10, NULL, 0, 0), ('a2', 't', 'c1', 'P2', 'p2', 'exam', 0.3, NULL, NULL, NULL, NULL, 1, 0), ('a3', 't', 'c1', 'Sprint 1', 'sprint 1', 'assignment', 0.4, NULL, 9, NULL, 'project', 0, 0), ('a4', 't', 'c2', 'P1', 'p1', 'exam', NULL, NULL, NULL, NULL, NULL, 0, 0)");
+
+    const tables = ["users", "terms", "courses", "schedule_slots", "lessons", "events", "assessments"];
+    const rows = (table: string) => sqlite.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[];
+    const before = Object.fromEntries(tables.map((table) => [table, rows(table)]));
+
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    assertMigrated(db);
+
+    const added: Record<string, Record<string, unknown>> = {
+      assessments: { role: "regular", rule_key: null },
+      lessons: { hours_override: null },
+    };
+    for (const table of tables) {
+      expect(rows(table)).toEqual(before[table].map((row) => ({ ...row, ...added[table] })));
+    }
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(sqlite.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+
+    expect(() => run("UPDATE assessments SET role = 'extra'")).toThrow(/assessments_role_known/);
+    expect(() => run("UPDATE assessments SET rule_key = ''")).toThrow(/assessments_rule_key_filled/);
+    expect(() => run("UPDATE lessons SET hours_override = 0")).toThrow(/lessons_hours_override_positive/);
+    run("UPDATE lessons SET hours_override = 3 WHERE id = 'l1'");
+
+    // The same key in another course is fine; twice in one course is not.
+    run("UPDATE assessments SET rule_key = 'P1' WHERE id IN ('a1', 'a4')");
+    expect(() => run("UPDATE assessments SET rule_key = 'P1' WHERE id = 'a2'")).toThrow(/UNIQUE constraint failed/);
+    run("UPDATE assessments SET role = 'substitute' WHERE id = 'a2'");
+    // Renaming keeps the link.
+    run("UPDATE assessments SET name = 'Prova 1', name_key = 'prova 1' WHERE id = 'a1'");
+    expect(sqlite.prepare("SELECT rule_key FROM assessments WHERE id = 'a1'").get()).toEqual({ rule_key: "P1" });
   } finally {
     db.$client.close();
   }
