@@ -733,6 +733,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 | Classificar | arquivo + lista de disciplinas | tipo, disciplina e data da aula sugeridos |
 | Ler horário | imagem ou PDF | horários por disciplina |
 | Ler plano de ensino | PDF | avaliações (data e peso como escritos), carga horária como escrita, regra de média e faltas como texto copiado (a etapa 2 salva só provas e trabalhos; o resto fica no rascunho). Tópicos: a etapa 4 lê o plano de novo |
+| Propor regra de média | só o texto da regra copiado do plano (nunca o arquivo) | a regra como está escrita: escala, aprovação, componentes (peso, mínimo, partes, descarte), substitutiva, recuperação e uma frase sobre o que não está claro |
 | Ligar material | material + tópicos | tópicos relacionados, com página |
 | Contar a história | resumo anterior + material da aula | trecho da aula e ligação com o que veio antes |
 | Resumir tópico | trechos dos materiais | resumo com fontes |
@@ -745,6 +746,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 - Toda saída estruturada é validada com Zod. Falhou: tentar mais uma vez e depois abrir o cadastro manual.
 - Erro 429, de rede ou do servidor do provedor (500, 503) conta nas 5 tentativas, com espera crescente até no máximo 15 minutos. Erro definitivo (400, 402, 403, chave inválida) vai direto para "falhou".
 - **Exceção: limite diário.** Um 429 que diz "per day", ou que pede para esperar mais de 1 hora, primeiro passa para o próximo modelo da lista (`GEMINI_MODEL`, passo 15); quando não sobra nenhum, vai direto para "falhou", com a mensagem "O limite diário da IA acabou. Tente de novo mais tarde (em cerca de N h)." Esperas de minutos não adiantam. "Tentar de novo" continua lá.
+- **Propor regra de média** (`src/ai/grading-rule.ts`): todo valor vem como texto escrito ("30%", "3"), e quem converte é o código. O que o texto não diz vem `null`, inclusive "exige documento" e "vale no lugar de quê". O trecho vai entre `<<<TEXTO>>>` e `<<<FIM>>>`; sinais `<<<` e `>>>` que já estejam nele são retirados. O esquema tem só três níveis, para o Gemini não o recusar.
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
 - Resolver lista: duas resoluções independentes; divergência marca o item como duvidoso.
@@ -1016,6 +1018,10 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Domínio puro** (`rule-editor.ts`): estado digitado, regra, ligações e erros por campo.
    - **Gravação** da regra com as ligações numa transação só.
    - **Tela** e o botão "Editar regra" na aba Notas. Uma prova marcada como perdida que vira substitutiva volta a mostrar o campo da nota.
+
+10. **"Propor regra com IA"** (seções 7.6, 9 e 11), sem migração.
+   - **Pedido só de texto:** `AiProvider` aceita um arquivo ou um texto.
+   - **Fluxo** `src/ai/grading-rule.ts`: instruções, esquema e conferência. O provedor de demonstração responde com a regra do próprio plano de demonstração.
 
 **Pendências para os passos 5 a 9 (telas),** além das perguntas da seção 15:
 - **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).

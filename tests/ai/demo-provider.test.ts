@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DemoAiProvider, knownCourseNames } from "@/ai/demo-provider";
+import { parseGradingRuleResponse, requestGradingRule } from "@/ai/grading-rule";
+import { DemoAiProvider, demoSyllabusReply, knownCourseNames } from "@/ai/demo-provider";
 import { AiError } from "@/ai/provider";
 import { parseScheduleResponse, scheduleInstructions, requestSchedule } from "@/ai/schedule";
 import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
@@ -49,6 +50,15 @@ describe("DemoAiProvider", () => {
       [null, null, ["missing_field"]],
     ]);
     expect(draft.newCourses.map((course) => course.name)).toEqual(["Física Experimental"]);
+  });
+
+  it("answers 'Propor regra' with the rule of its own plan", async () => {
+    const plan = JSON.parse(demoSyllabusReply(new Date())).gradingRule.text as string;
+    const parsed = parseGradingRuleResponse(await requestGradingRule(new DemoAiProvider(() => new Date(), 0), { text: plan }));
+    if (!parsed.ok) throw new Error(parsed.message);
+    expect(parsed.data.components.map((c) => `${c.weightText} × ${c.name}`).join(" + ")).toBe("0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho");
+    expect(plan).toContain("0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho");
+    expect(plan).toContain(parsed.data.passingText);
   });
 
   it("reads the course names back from the schedule instructions", () => {

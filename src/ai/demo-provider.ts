@@ -3,7 +3,7 @@ import { AiError } from "./provider";
 
 // Provider for MANUAL tests on the author's computer (AI_PROVIDER=fake in
 // .env; AGENTS.md, stage 2, step 10). It never calls a network: it answers
-// "Ler horário" and "Ler plano" with a fixed, synthetic reading that has good
+// "Ler horário", "Ler plano" and "Propor regra com IA" with a fixed, synthetic reading that has good
 // items and items with [!], so the review screen can be tried without a real
 // AI. Automated tests use FakeAiProvider (fake-provider.ts), which is scripted.
 //
@@ -64,6 +64,26 @@ export function demoSyllabusReply(today: Date): string {
   });
 }
 
+// The rule written in demoSyllabusReply(), as the model would copy it.
+export function demoGradingRuleReply(): string {
+  const component = (name: string, weightText: string) => ({
+    name,
+    weightText,
+    minimumText: null,
+    aggregationText: null,
+    dropLowestText: null,
+    items: [],
+  });
+  return JSON.stringify({
+    scaleText: null,
+    passingText: "6,0",
+    components: [component("P1", "0,3"), component("P2", "0,3"), component("Trabalho", "0,4")],
+    substitute: null,
+    recovery: null,
+    notes: "O texto não diz a escala das notas.",
+  });
+}
+
 export function demoScheduleReply(courseNames: string[], isPdf: boolean): string {
   const known = courseNames[0] ?? "Cálculo I";
   const page = isPdf ? 1 : null;
@@ -114,6 +134,7 @@ export class DemoAiProvider implements AiProvider {
     const properties = (request.responseSchema?.properties ?? {}) as Record<string, unknown>;
     if ("slots" in properties)
       return demoScheduleReply(knownCourseNames(request.instructions), request.file?.mimeType === "application/pdf");
+    if ("components" in properties) return demoGradingRuleReply();
     return demoSyllabusReply(this.today());
   }
 }
