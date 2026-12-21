@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 3 feitos ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 4 feitos ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -531,6 +531,9 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Unidade: hora de relógio.** Cada aula conta como 60 min por hora, mesmo que a faculdade use aula de 50 min. A hora de cada aula é a duração do horário cadastrado (08:00–12:00 = 4 h), arredondada para a hora inteira mais próxima (meia hora arredonda para cima: 3 h 30 min = 4 h; 3 h 20 min = 3 h), e pode ser editada aula a aula. **Sem campo de minutos por hora-aula** (decidido com o autor).
 - **Conta:** horas que podem faltar = (1 − presença mínima) × carga horária; faltas permitidas = piso(horas que podem faltar ÷ horas de cada aula). A tela mostra as horas que restam e o equivalente em aulas.
 - **Exemplo:** 60 h e presença mínima de 75% → 15 h podem faltar; com aulas de 4 h, 3 faltas.
+- **Horas de cada aula, na conta de faltas permitidas:** a duração mais comum entre as aulas da disciplina, sem as "não teve aula"; no empate, a maior, que promete menos faltas.
+- **Situação:** `ok`; `at_limit` (ainda dentro do limite, mas mais uma aula típica o estoura); `exceeded`. Faltar exatamente o limite ainda é estar dentro.
+- **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
 - A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
 ## 10. Diagramas UML
@@ -926,6 +929,12 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Pendente para as telas:** hoje a revisão não mostra a carga horária lida nem o `[!]` dela, e ela é gravada mesmo assim ao confirmar. Isso fica em falta com os princípios 1 e 2 até a tela ganhar o campo editável.
    - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
 3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) também fica para depois.
+4. **Regra de presença** (feito em 21/12/2026), código puro em `src/domain/attendance.ts`: `lessonHours()` (duração arredondada, no mínimo 1 h) e `attendanceSummary()` (horas que podem faltar, faltadas e restantes, faltas permitidas e restantes, situação). Também devolve a frequência que o `computeGrades()` recebe. "Faltei parte" conta no máximo as horas da aula. Regras na seção 9.
+
+**Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
+- **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
+- **Marcas de presença podem se perder:** mudar o dia ou a validade de um horário, ou acrescentar um feriado, faz `syncTermLessons()` apagar as aulas que saem, com a marca junto. Decidir se avisa, recusa ou guarda antes de a tela de presença existir.
+- **Horas editadas por aula:** `lessons` guarda as horas de falta, mas não a duração corrigida da aula. Precisa de uma coluna nova.
 
 ## 14. Decisões tomadas
 
@@ -1030,6 +1039,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Componente pai da avaliação como texto (o ID na regra), sem chave estrangeira | Os componentes ficam no JSON da regra, e um grupo ("Trabalhos") não é uma avaliação; o código confere o ID |
 | Nota abaixo do mínimo muda a situação, não a média | A média é um fato; a reprovação é outro. O estudante vê os dois, e o motivo |
 | "Quanto preciso" testa as notas com a própria `computeGrades()`, em vez de resolver a equação | Uma regra só para os dois; descarte, mínimo e substitutiva não têm fórmula simples. São no máximo 101 contas numa escala de 10 |
+| Faltas permitidas pela duração mais comum das aulas, não pela média delas | Dá um número que corresponde a uma aula de verdade; as horas restantes continuam exatas ao lado |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |

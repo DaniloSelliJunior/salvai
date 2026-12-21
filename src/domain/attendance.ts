@@ -1,0 +1,91 @@
+import { round2 } from "./grading/compute-grades";
+
+// Attendance of a course, counted in hours over the lessons of the schedule
+// (AGENTS.md, section 9). Pure: no database, no clock, never the AI.
+//
+// Everything is in clock hours. Arriving late is not an absence, so it has no
+// mark. Holidays have no lesson, and "no_class" never changes the workload or
+// the limit: both come from the course, not from adding up the lessons.
+
+export type MarkedLesson = { hours: number } & (
+  | { mark: "attended" | "absent" | "no_class" | null } // null = not marked yet
+  | { mark: "partial"; absenceHours: number }
+);
+
+export type AttendanceSummary =
+  | { known: false; missing: ("workloadHours" | "minimumAttendance")[] }
+  | {
+      known: true;
+      allowedHours: number; // (1 - minimum attendance) x workload
+      missedHours: number;
+      hoursLeft: number; // never below 0
+      typicalLessonHours: number | null; // null without lessons
+      allowedAbsences: number | null; // whole lessons, by the typical length
+      absencesLeft: number | null;
+      // at_limit: within the limit, but one more typical lesson goes over it.
+      situation: "ok" | "at_limit" | "exceeded";
+      // Fraction of the workload if nothing else is missed: what
+      // computeGrades() receives.
+      attendance: number;
+    };
+
+// Length of a lesson in whole clock hours, half an hour up, at least 1.
+// Times are "HH:MM" with the end after the start, as the schedule keeps them.
+export function lessonHours(start: string, end: string): number {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  return Math.max(1, Math.round((minutes(end) - minutes(start)) / 60));
+}
+
+// The most common length. In a tie, the longest: it promises fewer absences.
+function typicalHours(lessons: readonly MarkedLesson[]): number | null {
+  const counts = new Map<number, number>();
+  for (const lesson of lessons) {
+    if (lesson.mark !== "no_class" && lesson.hours > 0) counts.set(lesson.hours, (counts.get(lesson.hours) ?? 0) + 1);
+  }
+  const [typical] = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  return typical?.[0] ?? null;
+}
+
+function hoursMissed(lesson: MarkedLesson): number {
+  if (lesson.mark === "absent") return lesson.hours;
+  if (lesson.mark === "partial") return Math.min(lesson.absenceHours, lesson.hours);
+  return 0;
+}
+
+export function attendanceSummary({
+  workloadHours,
+  minimumAttendance,
+  lessons,
+}: {
+  workloadHours: number | null;
+  minimumAttendance: number | null;
+  lessons: readonly MarkedLesson[];
+}): AttendanceSummary {
+  if (workloadHours === null || minimumAttendance === null) {
+    const missing: ("workloadHours" | "minimumAttendance")[] = [];
+    if (workloadHours === null) missing.push("workloadHours");
+    if (minimumAttendance === null) missing.push("minimumAttendance");
+    return { known: false, missing };
+  }
+
+  // Rounded before the floor: (1 - 0.9) x 60 is 5.999999999999998 in binary.
+  const allowedHours = round2((1 - minimumAttendance) * workloadHours);
+  const missedHours = round2(lessons.reduce((total, lesson) => total + hoursMissed(lesson), 0));
+  const hoursLeft = Math.max(0, round2(allowedHours - missedHours));
+  const typicalLessonHours = typicalHours(lessons);
+  const wholeLessons = (hours: number) => (typicalLessonHours === null ? null : Math.floor(hours / typicalLessonHours));
+  const absencesLeft = wholeLessons(hoursLeft);
+
+  return {
+    known: true,
+    allowedHours,
+    missedHours,
+    hoursLeft,
+    typicalLessonHours,
+    allowedAbsences: wholeLessons(allowedHours),
+    absencesLeft,
+    situation:
+      missedHours > allowedHours ? "exceeded" : hoursLeft === 0 || absencesLeft === 0 ? "at_limit" : "ok",
+    attendance: Math.max(0, 1 - missedHours / workloadHours),
+  };
+}
