@@ -356,6 +356,14 @@ Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendár
 - Disciplina de outro usuário, de outro semestre ou inexistente responde 404 nas três rotas: o layout confere, e cada página confere de novo, porque o Next não refaz o layout ao trocar de aba.
 - No menu lateral, a disciplina continua marcada nas três abas.
 
+**Visão geral** é um painel. Nada é calculado nela: os números e as frases são os mesmos das outras abas (`courseAttendance()`, `buildGradesView()`). De cima para baixo:
+
+1. O aviso verde depois de confirmar uma leitura (`ConfirmedNotice`), quando houver.
+2. **"Aula de hoje":** só as aulas desta disciplina na data de hoje, cada uma com dia, horário, horas, "Falta marcar" e os quatro botões da presença ("Faltei parte" abre o mesmo campo das horas). Sem aula: "Sem aula hoje." e a próxima (data e horário). Embaixo, "N aulas anteriores sem marca. Elas não contam como falta." e o link "Marcar na aba Presença"; as de hoje não entram nesse N, porque já estão ali.
+3. **Dois cartões** lado a lado (empilhados no celular): a média no cartão azul de destaque (média, pontos, situação por extenso com ícone, "quanto preciso" e "Ver notas") e **"Presença"** em branco (situação, barra, "Faltou X h de Y h permitidas." e "Ver presença"). Sem notas: "Ainda sem notas"; avaliações sem nenhum peso: "Ainda sem média"; sem carga horária ou presença mínima, a frase do que falta.
+4. **"Próximas avaliações":** até 3, de hoje em diante, por data (`nextAssessments()`), com a etiqueta da disciplina, o dia da semana, a data e o peso. Nenhuma: "Nenhuma avaliação com data pela frente." e "Ver notas".
+5. **Horário** (`#horario`) e **Materiais** (`#materiais`). O envio fica no cabeçalho, que está sempre logo acima.
+
 ### 7.5 Calendário
 
 ```
@@ -976,6 +984,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Carga horária e presença mínima** (`AttendanceSettings`): o formulário usa a `saveAttendanceSettingsAction()` do passo 5.
 8. **Abas da disciplina** (seção 7.4).
    - **Layout compartilhado e rota Presença:** o cabeçalho saiu das páginas para o `layout.tsx` da disciplina, com a barra de abas; o cartão "Presença" passou, sem mudar, da tela Notas para a rota `.../attendance`. `courseAttendance()` (`src/domain/attendance-view.ts`) junta o resumo, a visão do cartão e o que o `computeGrades()` recebe, para as páginas não repetirem a montagem. Testes das rotas em `tests/app/`.
+   - **Visão geral como painel:** cartões em `src/components/courses/` (`TodayLessons`, `AverageCard`, `AttendanceOverview`, `NextAssessments`). Os botões de presença saíram do `LessonItem` para `lesson-marks.tsx` (`useLessonMark()`, `MarkButtons`, `PartialHours`), usados na aba Presença e em "Aula de hoje". `buildTodayView()` monta o cartão de hoje e tira do `unmarkedPastLessons` as aulas de hoje.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
@@ -1094,6 +1103,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
 | Disciplina em abas, e cada aba é uma rota com um layout comum (decidido pelo autor) | Notas e presença são listas longas; numa página só, uma empurrava a outra. Com rotas, recarregar e voltar funcionam sem estado no navegador |
+| Na Visão geral, presença só da aula de hoje; as anteriores são marcadas na aba Presença (decidido pelo autor) | É o que se faz todo dia, em um clique; a lista inteira ali voltaria a empurrar o resto |
 | Presença em aba própria, não no fim da tela Notas (decidido pelo autor) | A lista de aulas é longa (dezenas de linhas) e ficava escondida embaixo das notas |
 | Borda de controle com pelo menos 3:1 (`border-strong` `#7B8798`, degrau `control-edge` `#5B6678`) e texto secundário a 9,8:1 (`graphite-2`) (decidido pelo autor) | A borda antiga (`#E2DCD2`) tinha 1,4:1: botões e campos sumiam no branco. 3:1 é o mínimo da WCAG para a forma de um controle |
 | Texto apagado por cor (`faded`), não por opacidade | Com 30% a 50% de opacidade o número do dia ficava abaixo de 4,5:1; uma cor própria tem contraste conhecido. No exemplo do campo, evita que "Sala 12" pareça já preenchido |
@@ -1175,7 +1185,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `surface` | `#FFFFFF` | fundo da página e dos cartões (`background`) |
 | `paper` | `#FAF8F5` | preenchimentos suaves: passar o mouse, quadrado dos ícones, trilho da barra (`muted`) |
 | `graphite` | `#1E293B` | texto e **fundo do menu lateral** (`sidebar`); em nenhum outro fundo |
-| `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre e a média na tela Notas |
+| `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre e a média nas abas Visão geral e Notas |
 | `on-solid` | `#FFFFFF` | texto, ícones e barra sobre cor sólida (selo da disciplina, cartão `feature`); transparências com o mesmo token (`bg-on-solid/15`). Nunca `white` escrito à mão |
 | `highlight` (`primary`) | `#F59E0B` | botão principal; o degrau dele é `highlight-edge` (`#C2700A`) |
 | `highlight-soft` | `#FEF3C7` | fundo de "confira isto" (leitura incerta da IA, regra padrão em uso) e das situações "Em andamento" e "Em risco" |
@@ -1248,7 +1258,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido (a palavra "Semestre" em `sidebar-foreground`: em `sidebar-muted` dava 4,47:1 sobre o cartão); "Hoje" e "Calendário" com ícone em quadrado ("Hoje" desativado por enquanto; "Calendário" abre a lista por semana do semestre do menu); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
-- **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). São a aba "Visão geral"; as notas e a presença têm as suas (barra de abas logo abaixo do cabeçalho, seção 7.4).
+- **Disciplina:** selo grande ao lado do título. A Visão geral começa pelos cartões do painel, brancos com degrau e só o da média em azul (seção 7.4), e segue com as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). As notas e a presença têm abas próprias (barra logo abaixo do cabeçalho).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta mostra o estado da última leitura da IA (passo 9 da etapa 2); no celular, ela mostra só o ícone, e o texto fica para o leitor de tela. Leitura que falhou ganha, embaixo da linha, a mensagem e o botão "Cadastrar à mão".
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`), na pose do assunto (`apontando` ou `estudando`, tabela acima). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`, que também aceita o botão da ação), e também onde a tela já mostra outro Toni.
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).

@@ -94,18 +94,27 @@ export function AttendanceCard({
   );
 }
 
-function Usage({ usage }: { usage: AttendanceUsage }) {
+// The situation in words and how much of the limit is used; also on the
+// overview. The sentence that comes after it says the same as the bar.
+export function UsageBar({ usage }: { usage: AttendanceUsage }) {
   const { variant, icon, badge, bar } = SITUATION[usage.situation];
   return (
-    <div className="grid gap-3">
+    <>
       <Badge variant={variant} className={badge}>
         {icon}
         {usage.label}
       </Badge>
-      {/* The sentence below says the same in words. */}
       <div aria-hidden className="h-4 overflow-hidden rounded-full border-2 border-border bg-muted">
         <div className={cn("h-full rounded-full", bar)} style={{ width: `${usage.usedPercent}%` }} />
       </div>
+    </>
+  );
+}
+
+function Usage({ usage }: { usage: AttendanceUsage }) {
+  return (
+    <div className="grid gap-3">
+      <UsageBar usage={usage} />
       <p className="text-[15px] font-semibold tabular-nums">{usage.sentence}</p>
       <details className="text-sm">
         <summary className={cn(SUMMARY, "text-link")}>

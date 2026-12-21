@@ -4,7 +4,7 @@ import type { GradesSummary as Summary } from "@/domain/grading/grades-view";
 import { GRADE_STATUS_LABELS } from "@/domain/grading/status-labels";
 
 // The color never says it alone: icon and the whole label go with it.
-const STATUS: Record<Summary["status"], { variant: "uncertain" | "ok" | "risk"; icon: React.ReactNode; className?: string }> = {
+export const GRADE_STATUS_STYLE: Record<Summary["status"], { variant: "uncertain" | "ok" | "risk"; icon: React.ReactNode; className?: string }> = {
   in_progress: { variant: "uncertain", icon: <Hourglass aria-hidden /> },
   at_risk: { variant: "uncertain", icon: <TriangleAlert aria-hidden />, className: "border-highlight-edge" },
   passed: { variant: "ok", icon: <CircleCheck aria-hidden /> },
@@ -16,7 +16,7 @@ const STATUS: Record<Summary["status"], { variant: "uncertain" | "ok" | "risk"; 
 // The two cards on top of "Notas": the average on the one solid highlight
 // card of the screen, and the situation with its reasons.
 export function GradesSummary({ summary }: { summary: Summary | null }) {
-  const status = summary && STATUS[summary.status];
+  const status = summary && GRADE_STATUS_STYLE[summary.status];
   return (
     <div className="grid gap-5 lg:grid-cols-12">
       <section

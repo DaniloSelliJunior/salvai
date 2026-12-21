@@ -67,6 +67,14 @@ export function averageText(average: number, passingGrade: number): string {
   return gradeText(short >= passingGrade === round2(average) >= passingGrade ? short : average);
 }
 
+// The next assessments with a date, today included, the soonest first.
+export function nextAssessments<T extends { date: string | null }>(assessments: readonly T[], today: string, limit = 3) {
+  return assessments
+    .filter((assessment): assessment is T & { date: string } => assessment.date !== null && assessment.date >= today)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .slice(0, limit);
+}
+
 export function buildGradesView(
   rule: GradingRule | null,
   assessments: readonly ViewAssessment[],

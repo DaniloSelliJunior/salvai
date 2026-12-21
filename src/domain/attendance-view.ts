@@ -25,6 +25,7 @@ export type AttendanceUsage = {
   situation: AttendanceSituation;
   label: string;
   sentence: string;
+  shortSentence: string; // the same numbers, for the overview
   usedPercent: number; // 0 to 100, for the bar
   calculation: string[]; // "Ver conta", one line each
 };
@@ -46,17 +47,17 @@ const number = (value: number) => value.toLocaleString("pt-BR", { maximumFractio
 const hours = (value: number) => `${number(value)} h`;
 const percent = (fraction: number) => `${number(fraction * 100)}%`;
 
-// The summary and the view of a course at once, and what computeGrades()
-// needs from them.
+// What the tabs of a course show of its attendance, from one summary, and what
+// computeGrades() needs from it.
 export function courseAttendance(
   course: { workloadHours: number | null; minimumAttendance: number | null; lessons: readonly CourseLesson[] },
   today: string,
-): { summary: AttendanceSummary; view: AttendanceView; input: AttendanceInput } {
+): { view: AttendanceView; today: TodayView; input: AttendanceInput } {
   const { workloadHours, minimumAttendance, lessons } = course;
   const summary = attendanceSummary({ workloadHours, minimumAttendance, lessons, today });
   return {
-    summary,
     view: buildAttendanceView({ summary, lessons, today, workloadHours, minimumAttendance }),
+    today: buildTodayView(summary, lessons, today),
     input: { attended: summary.known ? summary.attendance : null, minimum: minimumAttendance },
   };
 }
@@ -74,12 +75,7 @@ export function buildAttendanceView({
   workloadHours: number | null;
   minimumAttendance: number | null;
 }): AttendanceView {
-  const perDay = new Map<string, number>();
-  for (const { date } of lessons) perDay.set(date, (perDay.get(date) ?? 0) + 1);
-  const sorted = [...lessons].sort((a, b) => (a.date + a.startTime < b.date + b.startTime ? -1 : 1));
-  const rows = (keep: (lesson: CourseLesson) => boolean) =>
-    sorted.filter(keep).map((lesson) => toRow(lesson, (perDay.get(lesson.date) ?? 0) > 1));
-
+  const rows = rowsOf(lessons);
   const unmarked = summary.unmarkedPastLessons;
   return {
     usage: summary.known ? toUsage(summary, workloadHours ?? 0, minimumAttendance ?? 0) : null,
@@ -92,6 +88,40 @@ export function buildAttendanceView({
           : `${unmarked} aulas sem marca. Elas não contam como falta.`,
     past: rows((lesson) => lesson.date <= today).reverse(),
     upcoming: rows((lesson) => lesson.date > today),
+  };
+}
+
+// The rows of the lessons kept, in order of date and time.
+function rowsOf(lessons: readonly CourseLesson[]) {
+  const perDay = new Map<string, number>();
+  for (const { date } of lessons) perDay.set(date, (perDay.get(date) ?? 0) + 1);
+  const sorted = [...lessons].sort((a, b) => (a.date + a.startTime < b.date + b.startTime ? -1 : 1));
+  return (keep: (lesson: CourseLesson) => boolean): LessonRow[] =>
+    sorted.filter(keep).map((lesson) => toRow(lesson, (perDay.get(lesson.date) ?? 0) > 1));
+}
+
+export type TodayView = {
+  lessons: LessonRow[]; // of today, by time; usually none, one or two
+  next: LessonRow | null; // the first lesson after today
+  unmarkedText: string | null; // lessons before today without a mark
+};
+
+// "Aula de hoje", on the overview. The lessons before today without a mark
+// are the ones attendanceSummary() counted, minus today's, which are right
+// there with their own buttons.
+export function buildTodayView(summary: AttendanceSummary, lessons: readonly CourseLesson[], today: string): TodayView {
+  const rows = rowsOf(lessons);
+  const ofToday = rows((lesson) => lesson.date === today);
+  const earlier = summary.unmarkedPastLessons - ofToday.filter((lesson) => lesson.mark === null).length;
+  return {
+    lessons: ofToday,
+    next: rows((lesson) => lesson.date > today)[0] ?? null,
+    unmarkedText:
+      earlier === 0
+        ? null
+        : earlier === 1
+          ? "1 aula anterior sem marca. Ela não conta como falta."
+          : `${earlier} aulas anteriores sem marca. Elas não contam como falta.`,
   };
 }
 
@@ -135,6 +165,7 @@ function toUsage(
     situation,
     label: ATTENDANCE_LABELS[situation],
     sentence: `Você faltou ${hours(missedHours)} de ${hours(allowedHours)} permitidas. ${whatIsLeft(summary)}`,
+    shortSentence: `Faltou ${hours(missedHours)} de ${hours(allowedHours)} permitidas.`,
     usedPercent: missedHours === 0 ? 0 : Math.min(100, Math.round((missedHours / allowedHours) * 100)),
     calculation,
   };
