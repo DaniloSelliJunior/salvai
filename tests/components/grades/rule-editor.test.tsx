@@ -235,12 +235,12 @@ describe("recovery", () => {
     show({ minimumAttendance: 0.7 });
     expect(screen.queryByLabelText("De")).toBeNull();
     await click(toggle(RECOVERY));
-    expect([field("De").value, field("Até").value, field("Se passar na recuperação, a média vira").value]).toEqual(["3,0", "5,9", "6,0"]);
+    expect([field("De").value, field("Até").value, field("Se passar na recuperação, a média vira").value]).toEqual(["3,0", "5,99", "6,0"]);
     expect(document.body.textContent).toContain("Hoje: 70%");
     await click(toggle(ATTENDANCE));
     await submit();
     expect(save.mock.calls[0][1].rule.complementary).toEqual({
-      ifAverageBetween: [3, 5.9], minimumAttendance: 0.7, onPass: { setAverageTo: 6 }, onFail: "keep",
+      ifAverageBetween: [3, 5.99], minimumAttendance: 0.7, onPass: { setAverageTo: 6 }, onFail: "keep",
     });
   });
 

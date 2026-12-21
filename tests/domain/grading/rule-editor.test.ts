@@ -100,7 +100,7 @@ describe("from the rule to the form and back", () => {
 
   it("starts from the default rule with each component linked to its assessment", () => {
     const { list, state } = halves();
-    expect(state).toMatchObject({ scale: "10", passingGrade: "6,0", substitute: { on: false }, complementary: { on: false, from: "3,0", to: "5,9", setAverageTo: "6,0" } });
+    expect(state).toMatchObject({ scale: "10", passingGrade: "6,0", substitute: { on: false }, complementary: { on: false, from: "3,0", to: "5,99", setAverageTo: "6,0" } });
     expect(state.components.map((c) => [c.id, c.name, c.weight, c.items[0].assessmentId])).toEqual([["p1", "P1", "50", "p1"], ["p2", "P2", "50", "p2"]]);
     expect(outsideAssessments(state, list).map((a) => a.name)).toEqual(["P3", "T1"]);
     expect(saved(state, list).links).toEqual({ leafLinks: { p1: "p1", p2: "p2" }, substituteAssessmentId: null, complementaryAssessmentId: null });
@@ -228,7 +228,7 @@ describe("substitute and recovery", () => {
   it("saves the recovery, with the attendance of the course only when required", () => {
     const { list, state } = halves();
     const plain = saved(withRecovery(state), list);
-    expect(plain.rule.complementary).toEqual({ ifAverageBetween: [3, 5.9], onPass: { setAverageTo: 6 }, onFail: "keep" });
+    expect(plain.rule.complementary).toEqual({ ifAverageBetween: [3, 5.99], onPass: { setAverageTo: 6 }, onFail: "keep" });
     expect(plain.links.complementaryAssessmentId).toBeNull();
     const required = withRecovery(state, { requiresAttendance: true });
     expect(saved(required, list, 0.7).rule.complementary?.minimumAttendance).toBe(0.7);

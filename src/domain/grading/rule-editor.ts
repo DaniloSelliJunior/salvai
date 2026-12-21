@@ -150,11 +150,12 @@ export function initialEditorState({
       requiresDocument: substitute?.requiresDocument ?? false,
     },
     // The range and the average are only a suggestion until the switch is on.
+    // 5.99 and not 5.9: averages are compared with 2 decimals.
     complementary: {
       on: complementary !== undefined,
       assessmentId: withRole("complementary"),
       from: gradeFieldText(complementary?.ifAverageBetween[0] ?? 3),
-      to: gradeFieldText(complementary?.ifAverageBetween[1] ?? 5.9),
+      to: gradeFieldText(complementary?.ifAverageBetween[1] ?? 5.99),
       setAverageTo: gradeFieldText(complementary?.onPass.setAverageTo ?? 6),
       requiresAttendance: complementary?.minimumAttendance !== undefined,
       savedAttendance: complementary?.minimumAttendance ?? null,
