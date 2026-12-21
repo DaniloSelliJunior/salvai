@@ -39,7 +39,7 @@ function syllabusJob(workloadText: string | null = null) {
   const { s, term, calc } = setup();
   const material = s.material(term.id, calc.id);
   const draft = buildSyllabusDraft(
-    { courseName: "Cálculo I", professor: null, workloadText, assessments: [], gradingRule: null, absenceLimit: null },
+    { courseName: "Cálculo I", professor: null, workloadText, workloadPage: null, assessments: [], gradingRule: null, absenceLimit: null },
     { term, courses: [calc], materialCourseId: calc.id },
   );
   return { s, term, calc, material, jobId: awaiting(material.id, "syllabus", draft) };
@@ -68,44 +68,44 @@ describe("confirmReading: syllabus", () => {
   describe("workload read from the plan", () => {
     const workload = (id: string) => db.select().from(courses).where(eq(courses.id, id)).get()!.workloadHours;
 
-    it("fills the course when it has none", () => {
+    it("fills the course when it has none, with what the student left in the field", () => {
       const { s, calc, jobId } = syllabusJob("60 horas-aula");
-      confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] });
-      expect(workload(calc.id)).toBe(60);
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "72", items: [p1] });
+      expect(workload(calc.id)).toBe(72);
     });
 
     it("never overwrites what the course already has", () => {
       const { s, calc, jobId } = syllabusJob("60 h");
       db.update(courses).set({ workloadHours: 72 }).where(eq(courses.id, calc.id)).run();
-      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] }).ok).toBe(true);
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: [p1] }).ok).toBe(true);
       expect(workload(calc.id)).toBe(72);
     });
 
     it("goes to the course chosen in the review, and only to it", () => {
       const { s, term, calc, jobId } = syllabusJob("60 h");
       const other = s.course(term.id, "Física");
-      confirmReading(db, s.userId, jobId, { courseId: other.id, items: [p1] });
+      confirmReading(db, s.userId, jobId, { courseId: other.id, workload: "60", items: [p1] });
       expect([workload(calc.id), workload(other.id)]).toEqual([null, 60]);
     });
 
-    it.each(["4 créditos", null])("stays empty when read as %j, and the rest is saved", (text) => {
-      const { s, calc, jobId } = syllabusJob(text);
-      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] }).ok).toBe(true);
+    it("stays empty when the student clears the field, even if the plan had one", () => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "", items: [p1] }).ok).toBe(true);
       expect(workload(calc.id)).toBeNull();
+    });
+
+    it.each(["60,5", "0", "abc", "99999"])("refuses %j and saves nothing at all", (text) => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: text, items: [p1] });
+      expect(result).toMatchObject({ ok: false, reason: "invalid", form: expect.stringContaining("carga horária") });
+      expect([workload(calc.id), count(assessments), jobStatus(jobId)]).toEqual([null, 0, "awaiting_review"]);
     });
 
     it("is not saved by a refused confirmation nor by a discarded reading", () => {
       const { s, calc, jobId } = syllabusJob("60 h");
-      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, date: "2026-02-31" }] }).ok).toBe(false);
+      const payload = { courseId: calc.id, workload: "60", items: [{ ...p1, date: "2026-02-31" }] };
+      expect(confirmReading(db, s.userId, jobId, payload).ok).toBe(false);
       discardReading(db, s.userId, jobId);
-      expect(workload(calc.id)).toBeNull();
-    });
-
-    it("confirms a draft saved before the workload existed", () => {
-      const { s, calc, jobId } = syllabusJob("60 h");
-      const old = { ...(db.select().from(aiJobs).where(eq(aiJobs.id, jobId)).get()!.draft as object), workload: undefined };
-      db.update(aiJobs).set({ draft: old }).where(eq(aiJobs.id, jobId)).run();
-      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] }).ok).toBe(true);
       expect(workload(calc.id)).toBeNull();
     });
   });

@@ -36,15 +36,17 @@ export type SyllabusDraft = {
 };
 
 // The workload as read and in whole hours; both null when the plan has none.
-export type WorkloadDraft = { text: string | null; hours: number | null; flags: DraftFlag[] };
+// `page` is missing in a draft saved before the review showed it.
+export type WorkloadDraft = { text: string | null; hours: number | null; page?: number | null; flags: DraftFlag[] };
 
-function readWorkload(text: string | null): WorkloadDraft {
-  if (text === null) return { text, hours: null, flags: [] };
+function readWorkload(text: string | null, page: number | null): WorkloadDraft {
+  if (text === null) return { text, hours: null, page: null, flags: [] };
   const reading = parseWorkloadText(text);
-  if (reading.kind === "workload") return { text, hours: reading.hours, flags: [] };
+  if (reading.kind === "workload") return { text, hours: reading.hours, page, flags: [] };
   return {
     text,
     hours: null,
+    page,
     flags: [{ code: "workload_unrecognized", message: `Carga horária não reconhecida: "${text}". Preencha à mão, em horas.` }],
   };
 }
@@ -180,7 +182,7 @@ export function buildSyllabusDraft(response: SyllabusResponse, context: Syllabus
     listFlags,
     gradingRule: literal(response.gradingRule),
     absenceLimit: literal(response.absenceLimit),
-    workload: readWorkload(response.workloadText),
+    workload: readWorkload(response.workloadText, response.workloadPage),
   };
 }
 

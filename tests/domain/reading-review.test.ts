@@ -11,7 +11,9 @@ import {
   reviewSyllabus,
   scheduleConfirmation,
   scheduleReviewItems,
+  reviewWorkload,
   syllabusConfirmation,
+  workloadReviewState,
   syllabusReviewItems,
 } from "@/domain/reading-review";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
@@ -40,6 +42,7 @@ function syllabus(list: Record<string, unknown>[]) {
       courseName: "Cálculo I",
       professor: null,
       workloadText: null,
+      workloadPage: null,
       assessments: list.map(assessment) as never,
       gradingRule: null,
       absenceLimit: null,
@@ -59,8 +62,9 @@ describe("reviewSyllabus", () => {
     expect(result.pendingCount).toBe(0);
     expect(result.canConfirm).toBe(true);
     expect(result.weightsWarning).toBeNull();
-    expect(syllabusConfirmation(result, CALC)).toEqual({
+    expect(syllabusConfirmation(result, CALC, " 60 ")).toEqual({
       courseId: CALC,
+      workload: "60",
       items: [
         { name: "P1", kind: "exam", date: "2026-10-02", weight: "30", page: 2 },
         { name: "P2", kind: "exam", date: "2026-11-06", weight: "70", page: 2 },
@@ -79,7 +83,7 @@ describe("reviewSyllabus", () => {
     expect(accepted.items[0].pending).toBe(false);
     expect(accepted.canConfirm).toBe(true);
     // Saved empty: no date, no weight.
-    expect(syllabusConfirmation(accepted, CALC).items[0]).toMatchObject({ date: "", weight: "" });
+    expect(syllabusConfirmation(accepted, CALC, "").items[0]).toMatchObject({ date: "", weight: "" });
   });
 
   it("blocks a date outside the term: no 'Está certo assim', never dropped", () => {
@@ -115,7 +119,7 @@ describe("reviewSyllabus", () => {
     expect(result.items[0].acceptable).toBe(true);
     expect(result.canConfirm).toBe(true);
     // Saved without a date, so without an event.
-    expect(syllabusConfirmation(result, CALC).items[0]).toMatchObject({ date: "" });
+    expect(syllabusConfirmation(result, CALC, "").items[0]).toMatchObject({ date: "" });
   });
 
   it("compares names like the manual entry: no difference of case, accents or spaces", () => {
@@ -147,7 +151,7 @@ describe("reviewSyllabus", () => {
     expect(result.items[1].pending).toBe(false);
     expect(result.includedCount).toBe(1);
     expect(result.weightsWarning).toBe("Os pesos somam 30%, não 100%.");
-    expect(syllabusConfirmation(result, CALC).items).toHaveLength(1);
+    expect(syllabusConfirmation(result, CALC, "").items).toHaveLength(1);
   });
 
   it("warns, without blocking, when the weights do not add up to 100%", () => {
@@ -271,10 +275,41 @@ describe("reviewSchedule", () => {
   });
 });
 
+describe("reviewWorkload", () => {
+  const unread = { text: "4 créditos", page: 1, flags: [{ code: "workload_unrecognized" as const, message: "?" }], value: "", accepted: false };
+  const read = { text: "60 h", page: 1, flags: [], value: "60", accepted: false };
+
+  it("blocks an unrecognized text until hours are typed or it is accepted empty", () => {
+    expect(reviewWorkload(unread, null).pending).toBe(true);
+    expect(reviewWorkload({ ...unread, accepted: true }, null).pending).toBe(false);
+    expect(reviewWorkload({ ...unread, value: "60" }, null)).toEqual({ flags: [], error: null, pending: false, kept: null });
+  });
+
+  it.each(["60,5", "0", "-1", "sessenta", "2001"])("blocks %j, which is not whole hours", (value) => {
+    expect(reviewWorkload({ ...read, value }, null)).toMatchObject({ pending: true, error: expect.stringContaining("número inteiro") });
+  });
+
+  it("never blocks when the course already has a workload, and says when it differs", () => {
+    expect(reviewWorkload(read, 45)).toMatchObject({ pending: false, kept: { hours: 45, differs: true } });
+    expect(reviewWorkload(read, 60).kept).toEqual({ hours: 60, differs: false });
+    expect(reviewWorkload(unread, 60)).toMatchObject({ pending: false, kept: { differs: true } });
+    expect(reviewWorkload({ ...unread, text: null, flags: [] }, 60).kept?.differs).toBe(false);
+  });
+
+  it("opens a draft saved before the workload existed as an empty field", () => {
+    const old = buildSyllabusDraft(
+      { courseName: null, professor: null, workloadText: "60 h", workloadPage: 2, assessments: [], gradingRule: null, absenceLimit: null },
+      { term, courses, materialCourseId: null },
+    );
+    expect(workloadReviewState(old)).toEqual({ text: "60 h", page: 2, flags: [], value: "60", accepted: false });
+    expect(workloadReviewState({ ...old, workload: undefined })).toEqual({ text: null, page: null, flags: [], value: "", accepted: false });
+  });
+});
+
 describe("readingDraft", () => {
   it("opens a draft of this version and of the same flow, and nothing else", () => {
     const draft = buildSyllabusDraft(
-      { courseName: null, professor: null, workloadText: null, assessments: [], gradingRule: null, absenceLimit: null },
+      { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: null, absenceLimit: null },
       { term, courses, materialCourseId: null },
     );
     expect(readingDraft("syllabus", draft)).toBe(draft);

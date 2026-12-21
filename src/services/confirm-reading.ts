@@ -8,7 +8,7 @@ import { assessments, courses, scheduleSlots } from "../db/schema";
 import { nameFields, nameKey } from "../domain/name-key";
 import { CREATE_COURSE, readingDraft, slotCourseKey } from "../domain/reading-review";
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
-import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema } from "../domain/schemas";
+import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema, workloadHoursText } from "../domain/schemas";
 
 // Confirms the review of an AI reading (AGENTS.md, stage 2, step 10). The
 // browser sends the items the student kept; nothing in it is trusted. Every
@@ -31,6 +31,7 @@ export type ConfirmResult =
 
 const syllabusPayload = z.object({
   courseId: z.string(),
+  workload: z.string().default(""),
   items: z
     .array(
       z.object({
@@ -126,6 +127,9 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
     .get();
   if (!course) throw new Refused(invalid({}, "Escolha uma disciplina deste semestre."));
 
+  const workload = workloadHoursText.safeParse(parsed.data.workload);
+  if (!workload.success) throw new Refused(invalid({}, firstIssue(workload.error)));
+
   const errors: Record<number, string> = {};
   const inputs: AssessmentInput[] = [];
   const schema = assessmentSchema(term);
@@ -156,16 +160,15 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
   inputs.forEach((input, index) =>
     insertAssessmentIn(tx, course, input, { materialId: material.id, page: items[index].page }),
   );
-  saveWorkload(tx, course.id, job.draft);
+  saveWorkload(tx, course.id, workload.data);
   return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count: inputs.length };
 }
 
-// The workload read from the plan (stage 3, step 2), from the draft saved by
-// the processor, never from the browser. Only fills an empty field: what the
-// student typed, or an earlier plan set, stays.
-function saveWorkload(tx: Tx, courseId: string, draft: unknown) {
-  const hours = readingDraft("syllabus", draft)?.workload?.hours;
-  if (typeof hours !== "number" || !Number.isInteger(hours) || hours <= 0) return;
+// The workload the student saw (and could correct) in the review. Only fills
+// an empty field: what the student typed before, or an earlier plan set,
+// stays, and the screen says so.
+function saveWorkload(tx: Tx, courseId: string, hours: number | null) {
+  if (hours === null) return;
   tx.update(courses)
     .set({ workloadHours: hours })
     .where(and(eq(courses.id, courseId), isNull(courses.workloadHours)))

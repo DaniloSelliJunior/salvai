@@ -540,7 +540,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta.
 - **Mudança que apagaria marcas de presença avisa e pede confirmação, não recusa** (decidido com o autor). Mudar um horário ou acrescentar um feriado tira aulas, e a marca iria junto. A gravação conta antes, na mesma transação, quantas aulas marcadas sairiam (`countMarkedLessonsLostBySlotChange()` e `countMarkedLessonsLostByHoliday()`, `src/db/lost-marks.ts`; regra pura `countLostMarks()`). Se houver alguma, nada muda e a ação responde `{ needsConfirmation: true, lostMarks: N }`; o mesmo formulário com `confirmLostMarks=true` aplica.
 - **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
-- A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
+- A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`, e a página em `workloadPage`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
 ## 10. Diagramas UML
 
@@ -930,9 +930,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 2. **Carga horária na leitura do plano** (feito em 21/12/2026), sem mudar a tela de revisão.
    - **Resposta da IA:** `workloadText` (`src/ai/syllabus.ts`), o texto como está escrito ("60 h", "60 horas-aula", "4 créditos"), ou `null`. As instruções proíbem somar, converter ou calcular pelas aulas da semana ou pelo limite de faltas. O esquema enviado ao Gemini continua só com o formato.
    - **`parseWorkloadText()`** (`src/domain/transcribed-values.ts`): aceita um número inteiro seguido de "h", "hs", "hora(s)", com ou sem "-aula", "/aula" ou "/a", e com ou sem "Carga horária (total):" antes. Hora-aula conta como hora cheia (seção 9). Recusa créditos, "60" solto, horas por semana, somas, faixas e número quebrado.
-   - **Rascunho:** campo `workload` (`text`, `hours`, `flags`), com `[!]` `workload_unrecognized` quando o texto não é reconhecido; plano sem carga horária fica vazio, sem `[!]`. O campo é opcional no tipo e `DRAFT_SCHEMA_VERSION` não mudou, para as leituras que já esperam revisão continuarem abrindo.
-   - **Confirmar** grava `courses.workload_hours` na mesma transação, com o valor do rascunho guardado (nunca do navegador), na disciplina escolhida na revisão e **só se ela ainda não tiver carga horária**.
-   - **Pendente para as telas:** hoje a revisão não mostra a carga horária lida nem o `[!]` dela, e ela é gravada mesmo assim ao confirmar. Isso fica em falta com os princípios 1 e 2 até a tela ganhar o campo editável.
+   - **Rascunho:** campo `workload` (`text`, `hours`, `page`, `flags`), com `[!]` `workload_unrecognized` quando o texto não é reconhecido; plano sem carga horária fica vazio, sem `[!]`. O campo é opcional no tipo e `DRAFT_SCHEMA_VERSION` não mudou, para as leituras que já esperam revisão continuarem abrindo.
+   - **Confirmar** grava `courses.workload_hours` na mesma transação, com o valor que o estudante deixou no campo da revisão (validado de novo no servidor), na disciplina escolhida na revisão e **só se ela ainda não tiver carga horária**.
    - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
 3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) também fica para depois.
 4. **Regra de presença** (feito em 21/12/2026), código puro em `src/domain/attendance.ts`: `lessonHours()` (duração arredondada, no mínimo 1 h) e `attendanceSummary()` (horas que podem faltar, faltadas e restantes, faltas permitidas e restantes, situação). Também devolve a frequência que o `computeGrades()` recebe. "Faltei parte" conta no máximo as horas da aula. Regras na seção 9.
@@ -945,9 +944,9 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Migração `0008_stage3_drop_parent_component`:** remove `assessments.parent_component_id`, com `ALTER TABLE ... DROP COLUMN` (o `drizzle-kit` queria recriar a tabela). Funciona porque o único `CHECK` que cita a coluna é o dela mesma. Testada num banco com notas.
    - **Dados e ações:** `findCourseGrades()` (`src/db/grades.ts`) traz avaliações, regra (salva ou padrão), presença mínima, carga horária, aulas e o texto da regra copiado do plano (da última leitura confirmada que gerou avaliação na disciplina). `toGrades()` monta a entrada do `computeGrades()`. Uma regra salva que esta versão não lê vira `savedRuleInvalid`, nunca é escondida.
    - **Gravações** (`src/actions/grades.ts`): nota (0 até a máxima da avaliação ou, sem ela, a escala da regra; vírgula ou ponto; vazio limpa), prova perdida (só prova normal; a nota que existia fica guardada e volta ao desmarcar), regra de média e carga horária com presença mínima. Cada uma confere o dono na mesma transação.
+   - **Carga horária na revisão do plano:** caixa própria entre o estado e as avaliações (`WorkloadReview`, regra em `reviewWorkload()`), com o texto copiado, a página (`workloadPage`, pedida à IA desde este passo; leitura antiga não tem) e o campo em horas inteiras. Texto não reconhecido é `[!]`, conta em "N itens para conferir" e bloqueia até digitar as horas ou escolher "Deixar sem carga horária". Se a disciplina já tem carga horária, não há campo: a caixa diz que ela fica, e avisa quando é diferente da do plano.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
-- **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
 - **Tela de presença:** marcar as aulas (falta a ação) e editar carga horária e presença mínima (a ação existe).
 - **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
@@ -1051,7 +1050,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Uma leitura aberta por material, garantida por índice único parcial | Dois cliques em "Ler plano" não gastam a cota duas vezes |
 | Toda data validada por `toDayNumber()` antes de entrar no banco | O `CHECK` só confere o formato `YYYY-MM-DD` e aceitaria 31/02 |
 | `term_id` com chaves compostas em horários e avaliações, como em eventos | O arquivo de origem e a disciplina ficam no mesmo semestre por garantia do banco, não só do código |
-| Carga horária do plano só preenche campo vazio | O que o estudante digitou vale mais que a leitura, e um segundo plano não troca o valor em silêncio |
+| Carga horária do plano só preenche campo vazio; se a disciplina já tem outra, a revisão diz que ela fica | O que o estudante digitou vale mais que a leitura, e um segundo plano não troca o valor em silêncio |
 | Sem coluna de componente pai na avaliação: a `rule_key` do item basta, e a regra diz a que componente ele pertence (decidido pelo autor; a coluna `parent_component_id` saiu na migração 0008) | Duas fontes para a mesma informação acabam divergindo |
 | Nota abaixo do mínimo muda a situação, não a média | A média é um fato; a reprovação é outro. O estudante vê os dois, e o motivo |
 | "Quanto preciso" testa as notas com a própria `computeGrades()`, em vez de resolver a equação | Uma regra só para os dois; descarte, mínimo e substitutiva não têm fórmula simples. São no máximo 101 contas numa escala de 10 |

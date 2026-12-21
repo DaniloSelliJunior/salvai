@@ -14,7 +14,7 @@ const assessment = (name: string, kind: string | null, dateText: string | null, 
   page,
 });
 const plan = (assessments: unknown[], gradingRule: object | null = null, absenceLimit: object | null = null, workloadText: string | null = null) =>
-  textReply(JSON.stringify({ courseName: null, professor: null, workloadText, assessments, gradingRule, absenceLimit }));
+  textReply(JSON.stringify({ courseName: null, professor: null, workloadText, workloadPage: null, assessments, gradingRule, absenceLimit }));
 
 // What a perfect reading of each synthetic file looks like.
 const PERFECT = {

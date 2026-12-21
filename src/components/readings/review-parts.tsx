@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import type { DraftFlag } from "@/domain/draft-flag";
 import type { ItemStatus } from "@/domain/reading-review";
 import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -143,6 +144,29 @@ export function ReviewStatus({ pendingCount, warning }: { pendingCount: number; 
   );
 }
 
+// The [!] marks, one line each, in the "confira isto" yellow until the
+// student accepts them.
+export function FlagList({ flags, accepted, className }: { flags: DraftFlag[]; accepted: boolean; className?: string }) {
+  return (
+    <ul className={cn("grid gap-1.5", className)} aria-label="Marcas [!] deste item">
+      {flags.map((flag) => (
+        <li
+          key={flag.code + flag.message}
+          className={cn(
+            "flex items-start gap-2 rounded-[10px] border px-2.5 py-1.5 text-sm",
+            accepted ? "border-border text-muted-foreground" : "border-highlight-edge bg-surface",
+          )}
+        >
+          <span className="font-bold" aria-hidden>
+            [!]
+          </span>
+          <span className="min-w-0 break-words">{flag.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // One review item: the "incluir" box, the content, the [!] marks and the
 // button that opens the form inside the item. Yellow ("confira isto") while
 // it still needs the student; dimmed when left out.
@@ -216,22 +240,7 @@ export function ReviewItem({
       </div>
 
       {flagged && included && (
-        <ul className="grid gap-1.5 sm:pl-[44px]" aria-label="Marcas [!] deste item">
-          {status.flags.map((flag) => (
-            <li
-              key={flag.code + flag.message}
-              className={cn(
-                "flex items-start gap-2 rounded-[10px] border px-2.5 py-1.5 text-sm",
-                acceptedByStudent ? "border-border text-muted-foreground" : "border-highlight-edge bg-surface",
-              )}
-            >
-              <span className="font-bold" aria-hidden>
-                [!]
-              </span>
-              <span className="min-w-0 break-words">{flag.message}</span>
-            </li>
-          ))}
-        </ul>
+        <FlagList flags={status.flags} accepted={acceptedByStudent} className="sm:pl-[44px]" />
       )}
       {acceptedByStudent && (
         <Badge variant="ok" className="sm:ml-[44px]">

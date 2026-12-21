@@ -16,7 +16,9 @@ import {
   assessmentCorrectionErrors,
   assessmentFormValues,
   correctAssessment,
+  type WorkloadReviewState,
   reviewSyllabus,
+  reviewWorkload,
   syllabusConfirmation,
 } from "@/domain/reading-review";
 import type { AssessmentKind } from "@/domain/schemas";
@@ -31,6 +33,7 @@ import {
   ReviewStatus,
   failureMessage,
 } from "./review-parts";
+import { WorkloadReview } from "./workload-review";
 
 const KIND_LABEL: Record<AssessmentKind, string> = { exam: "Prova", assignment: "Trabalho" };
 const KIND_ITEMS = [
@@ -52,18 +55,21 @@ export function SyllabusReview({
   initialCourseId,
   courseFlags,
   initialItems,
+  initialWorkload,
 }: {
   jobId: string;
   file: ReviewFile;
   term: TermPeriod;
-  courses: { id: string; name: string }[];
+  courses: { id: string; name: string; workloadHours: number | null }[];
   // name_keys of the assessments each course already has.
   takenNames: Record<string, string[]>;
   initialCourseId: string | null;
   courseFlags: DraftFlag[];
   initialItems: SyllabusReviewItem[];
+  initialWorkload: WorkloadReviewState;
 }) {
   const [items, setItems] = useState(initialItems);
+  const [workload, setWorkload] = useState(initialWorkload);
   const [courseId, setCourseId] = useState<string | null>(initialCourseId);
   const [editing, setEditing] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof AssessmentCorrection, string>>>({});
@@ -75,6 +81,9 @@ export function SyllabusReview({
     () => reviewSyllabus(items, { term, courseId, takenNames: courseId ? (takenNames[courseId] ?? []) : [] }),
     [items, term, courseId, takenNames],
   );
+
+  const workloadReview = reviewWorkload(workload, courses.find((course) => course.id === courseId)?.workloadHours ?? null);
+  const pendingCount = review.pendingCount + (workloadReview.pending ? 1 : 0);
 
   const update = (key: string, change: (item: SyllabusReviewItem) => SyllabusReviewItem) => {
     setItems((list) => list.map((item) => (item.key === key ? change(item) : item)));
@@ -106,14 +115,14 @@ export function SyllabusReview({
     ? "Escolha a disciplina deste plano para confirmar."
     : review.includedCount === 0
       ? "Inclua ao menos um item para confirmar."
-      : review.pendingCount > 0
-        ? `Resolva ${pluralize(review.pendingCount, "item marcado", "itens marcados")} com [!]: corrija, aceite, desmarque ou descarte.`
+      : pendingCount > 0
+        ? `Resolva ${pluralize(pendingCount, "item marcado", "itens marcados")} com [!]: corrija, aceite, desmarque ou descarte.`
         : null;
 
   async function confirm() {
     if (!courseId) return;
     const included = review.items.filter((item) => item.included);
-    const result = await confirmReadingAction(jobId, syllabusConfirmation(review, courseId));
+    const result = await confirmReadingAction(jobId, syllabusConfirmation(review, courseId, workloadReview.kept ? "" : workload.value));
     // On success the action redirects; here only a failure comes back.
     setServerError(failureMessage(result));
     if (result.reason === "invalid")
@@ -154,7 +163,9 @@ export function SyllabusReview({
         ))}
       </div>
 
-      <ReviewStatus pendingCount={review.pendingCount} warning={review.weightsWarning} />
+      <ReviewStatus pendingCount={pendingCount} warning={review.weightsWarning} />
+
+      <WorkloadReview file={file} state={workload} review={workloadReview} onChange={setWorkload} onShowPage={setPage} />
 
       {review.items.length === 0 ? (
         <p className="rounded-[20px] border-2 border-dashed border-border-strong px-5 py-5 text-[15px] text-muted-foreground">

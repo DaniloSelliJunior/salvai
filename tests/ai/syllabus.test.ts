@@ -84,7 +84,7 @@ describe("syllabus request", () => {
     expect(sent.instructions).toContain('Se o plano diz "peso 40% da média final", devolva "40%"');
     const properties = (sent.responseSchema as { properties: Record<string, unknown> }).properties;
     expect(Object.keys(properties).sort()).toEqual(
-      ["absenceLimit", "assessments", "courseName", "gradingRule", "professor", "workloadText"],
+      ["absenceLimit", "assessments", "courseName", "gradingRule", "professor", "workloadPage", "workloadText"],
     );
   });
 });

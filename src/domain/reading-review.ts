@@ -9,7 +9,7 @@ import {
   readSlotTimes,
   slotTimesOf,
 } from "./schedule-draft";
-import type { AssessmentKind } from "./schemas";
+import { type AssessmentKind, workloadHoursText } from "./schemas";
 import type { SlotTimes } from "./slot-conflict";
 import { type SyllabusDraft, readAssessment, weightsSumFlag } from "./syllabus-draft";
 import { parseWeightText } from "./transcribed-values";
@@ -184,16 +184,55 @@ export function assessmentFormValues(item: ReviewedAssessment): AssessmentCorrec
   };
 }
 
+// ---- Workload of the course, read from the plan (stage 3) ----
+
+// `value` is the text of the field, already filled with the hours read.
+export type WorkloadReviewState = { text: string | null; page: number | null; flags: DraftFlag[]; value: string; accepted: boolean };
+
+export function workloadReviewState(draft: SyllabusDraft): WorkloadReviewState {
+  const workload = draft.workload;
+  return {
+    text: workload?.text ?? null,
+    page: workload?.page ?? null,
+    flags: workload?.flags ?? [],
+    value: workload?.hours ? String(workload.hours) : "",
+    accepted: false,
+  };
+}
+
+export type ReviewedWorkload = {
+  flags: DraftFlag[]; // still about the field: gone once hours are typed
+  error: string | null; // typed something that is not whole hours
+  pending: boolean; // blocks "Confirmar"
+  // The course already has a workload: it stays, whatever the plan says.
+  kept: { hours: number; differs: boolean } | null;
+};
+
+export function reviewWorkload(state: WorkloadReviewState, courseHours: number | null): ReviewedWorkload {
+  const typed = workloadHoursText.safeParse(state.value);
+  const hours = typed.success ? typed.data : null;
+  // Nothing of the plan is saved in this case, so nothing here blocks.
+  if (courseHours !== null) {
+    const differs = hours === null ? state.flags.length > 0 : hours !== courseHours;
+    return { flags: [], error: null, pending: false, kept: { hours: courseHours, differs } };
+  }
+  const flags = hours === null ? state.flags : [];
+  const error = typed.success ? null : (typed.error.issues[0]?.message ?? "Valor inválido.");
+  return { flags, error, pending: error !== null || (flags.length > 0 && !state.accepted), kept: null };
+}
+
 export type SyllabusConfirmation = {
   courseId: string;
+  workload: string; // whole hours or "" (saved only if the course has none)
   items: { name: string; kind: AssessmentKind; date: string; weight: string; page: number | null }[];
 };
 
 // Only the included items, in the format of the manual entry (assessmentSchema):
 // ISO date or "", weight in % or "".
-export function syllabusConfirmation(review: SyllabusReview, courseId: string): SyllabusConfirmation {
+export function syllabusConfirmation(review: SyllabusReview, courseId: string, workload: string): SyllabusConfirmation {
   return {
     courseId,
+    workload: workload.trim(),
     items: review.items
       .filter((item) => item.included)
       .map((item) => ({

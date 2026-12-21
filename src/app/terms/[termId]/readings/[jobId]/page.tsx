@@ -17,7 +17,7 @@ import { getCurrentUser } from "@/db/users";
 import { readingScreen, readingWait } from "@/domain/ai-reading";
 import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
 import { nameKey } from "@/domain/name-key";
-import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems } from "@/domain/reading-review";
+import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems, workloadReviewState } from "@/domain/reading-review";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +43,11 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
   if (!reading || reading.term.id !== termId) notFound();
   const { job, material, term } = reading;
 
-  const courses = listTermCourses(db, term.id).map((course) => ({ id: course.id, name: course.name }));
+  const courses = listTermCourses(db, term.id).map((course) => ({
+    id: course.id,
+    name: course.name,
+    workloadHours: course.workloadHours,
+  }));
   const backHref = material.courseId ? `/terms/${term.id}/courses/${material.courseId}` : `/terms/${term.id}`;
   const period = { startDate: term.startDate, endDate: term.endDate };
   const file: ReviewFile = { id: material.id, name: material.originalName, isPdf: material.mimeType === "application/pdf" };
@@ -140,6 +144,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
             initialCourseId={draft.courseId}
             courseFlags={draft.courseFlags}
             initialItems={syllabusReviewItems(draft)}
+            initialWorkload={workloadReviewState(draft)}
           />
         ) : (
           <ScheduleReview

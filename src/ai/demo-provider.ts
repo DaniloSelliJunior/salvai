@@ -46,6 +46,7 @@ export function demoSyllabusReply(today: Date): string {
     courseName: null,
     professor: "Profa. Demonstração",
     workloadText: "60 h",
+    workloadPage: 1,
     assessments: [
       { name: "P1", kind: "exam", dateText: ddmm(daysFromToday(today, 14)), weightText: "30%", page },
       { name: "P2", kind: "exam", dateText: ddmm(daysFromToday(today, 42)), weightText: "30%", page },
