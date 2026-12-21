@@ -536,6 +536,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Situação:** `ok`; `at_limit` (ainda dentro do limite, mas mais uma aula típica o estoura); `exceeded`. Faltar exatamente o limite ainda é estar dentro.
 - **Aula sem marca não conta como falta** (decidido com o autor). O resumo devolve `unmarkedPastLessons`, quantas aulas até hoje (hoje incluído) estão sem marca, para a tela avisar; aula futura nunca entra. A data de hoje é um parâmetro.
 - **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta.
+- **Mudança que apagaria marcas de presença avisa e pede confirmação, não recusa** (decidido com o autor). Mudar um horário ou acrescentar um feriado tira aulas, e a marca iria junto. A gravação conta antes, na mesma transação, quantas aulas marcadas sairiam (`countMarkedLessonsLostBySlotChange()` e `countMarkedLessonsLostByHoliday()`, `src/db/lost-marks.ts`; regra pura `countLostMarks()`). Se houver alguma, nada muda e a ação responde `{ needsConfirmation: true, lostMarks: N }`; o mesmo formulário com `confirmLostMarks=true` aplica.
 - **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
 - A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
@@ -936,10 +937,11 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 5. **Migração 0007 e ajustes do domínio** (passo 4b, 21/12/2026), com as decisões do autor, sem tela nova.
    - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
    - **Domínio:** `substituteExam.onlyIfHigher`, presença mínima fora da regra, `unmarkedPastLessons` e `hours_override` (regras na seção 9).
+   - **Marcas que se perderiam:** o aviso vale para trocar o horário a partir de uma data, editar o horário, criar ou editar feriado e adicionar os feriados nacionais. Dentro de `src/db/`, a gravação sem confirmação lança `MarksWouldBeLostError`, o que desfaz a transação; a ação traduz. Até a tela de confirmação existir (passo com protótipo), o diálogo mostra só a frase "Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado."
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
-- **Marcas de presença podem se perder:** mudar o dia ou a validade de um horário, ou acrescentar um feriado, faz `syncTermLessons()` apagar as aulas que saem, com a marca junto. Decidir se avisa, recusa ou guarda antes de a tela de presença existir.
+- **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
 
 ## 14. Decisões tomadas
 
@@ -1050,6 +1052,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Substitutiva menor não derruba a nota: vale a maior, com `onlyIfHigher: false` para quem faz diferente (decidido pelo autor) | É a prática mais comum; a opção cobre a exceção |
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
+| Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |

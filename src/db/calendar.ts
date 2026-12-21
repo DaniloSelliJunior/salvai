@@ -5,6 +5,12 @@ import { planSlotChange, type SlotChange, type SlotChangeRefusal } from "../doma
 import { findSlotConflict } from "../domain/slot-conflict";
 import type { AgendaEntry } from "../domain/week-agenda";
 import { syncTermLessonsIn, type Tx } from "./lessons";
+import {
+  countMarkedLessonsLostByHoliday,
+  countMarkedLessonsLostBySlotChange,
+  type LostMarksOption,
+  requireNoLostMarks,
+} from "./lost-marks";
 import type { Db } from "./open";
 import { assessments, events, lessons, scheduleSlots, terms } from "./schema";
 import { isUniqueViolation } from "./terms";
@@ -13,6 +19,10 @@ import { isUniqueViolation } from "./terms";
 // and assessments. Every write that changes which lessons exist recalculates
 // them with syncTermLessonsIn() in the same transaction, so the lessons
 // never disagree with the slots and holidays.
+//
+// A write that would remove lessons with an attendance mark throws
+// MarksWouldBeLostError, and changes nothing, unless the student confirmed
+// (db/lost-marks.ts).
 //
 // Callers check ownership first (the course or term belongs to the user) and
 // pass it here; every query below is also limited to that course or term.
@@ -96,7 +106,13 @@ export function createScheduleSlot(db: Db, course: CourseRef, input: SlotInput):
 // Same conflict check as on creation, against the other slots. The lessons
 // are recalculated in the same transaction: a new weekday or validity moves
 // them; a new time or place keeps them (both come from the slot).
-export function updateScheduleSlot(db: Db, course: CourseRef, slotId: string, input: SlotInput): SlotResult {
+export function updateScheduleSlot(
+  db: Db,
+  course: CourseRef,
+  slotId: string,
+  input: SlotInput,
+  options: LostMarksOption = {},
+): SlotResult {
   return db.transaction(
     (tx): SlotResult => {
       const exists = tx
@@ -108,6 +124,7 @@ export function updateScheduleSlot(db: Db, course: CourseRef, slotId: string, in
       const conflict = slotConflict(tx, course, input, slotId);
       if (conflict) return { ok: false, reason: "conflict", conflict };
 
+      requireNoLostMarks(countMarkedLessonsLostBySlotChange(tx, course.termId, slotId, input), options);
       const slot = tx.update(scheduleSlots).set(input).where(eq(scheduleSlots.id, slotId)).returning().get();
       syncTermLessonsIn(tx, course.termId);
       return { ok: true, value: slot };
@@ -127,7 +144,13 @@ export type ReplaceSlotResult =
 // ids; its later ones go and the new slot's come in. The new slot has no
 // source file: the old file does not show it. All in one transaction: any
 // failure leaves the old slot as it was.
-export function replaceSlotFrom(db: Db, course: CourseRef, slotId: string, change: SlotChange): ReplaceSlotResult {
+export function replaceSlotFrom(
+  db: Db,
+  course: CourseRef,
+  slotId: string,
+  change: SlotChange,
+  options: LostMarksOption = {},
+): ReplaceSlotResult {
   return db.transaction(
     (tx): ReplaceSlotResult => {
       const term = tx.select().from(terms).where(eq(terms.id, course.termId)).get();
@@ -138,10 +161,12 @@ export function replaceSlotFrom(db: Db, course: CourseRef, slotId: string, chang
       const others = slots.filter((candidate) => candidate.id !== slotId);
       const plan = planSlotChange(slot, change, others, term);
       if (!plan.ok) return plan;
+      const shortened = { validUntil: plan.oldValidUntil };
+      requireNoLostMarks(countMarkedLessonsLostBySlotChange(tx, course.termId, slotId, shortened), options);
 
       const previous = tx
         .update(scheduleSlots)
-        .set({ validUntil: plan.oldValidUntil })
+        .set(shortened)
         .where(eq(scheduleSlots.id, slotId))
         .returning()
         .get();
@@ -186,9 +211,10 @@ export function listTermHolidays(db: Db, termId: string): Holiday[] {
 }
 
 // A holiday removes the lessons of that day, in every course of the term.
-export function createHoliday(db: Db, termId: string, input: HolidayInput): Holiday {
+export function createHoliday(db: Db, termId: string, input: HolidayInput, options: LostMarksOption = {}): Holiday {
   return db.transaction(
     (tx) => {
+      requireNoLostMarks(countMarkedLessonsLostByHoliday(tx, termId, [input.date]), options);
       const holiday = tx
         .insert(events)
         .values({ termId, kind: "holiday", title: input.title, date: input.date })
@@ -208,9 +234,12 @@ export function addHolidays(
   db: Db,
   termId: string,
   holidays: HolidayInput[],
+  options: LostMarksOption = {},
 ): { added: number; skipped: number } {
   return db.transaction(
     (tx) => {
+      const dates = holidays.map((holiday) => holiday.date);
+      requireNoLostMarks(countMarkedLessonsLostByHoliday(tx, termId, dates), options);
       const taken = new Set(
         tx
           .select({ date: events.date })
@@ -234,7 +263,13 @@ export function addHolidays(
 }
 
 // A new date brings back the lessons of the old day and removes the new one's.
-export function updateHoliday(db: Db, termId: string, holidayId: string, input: HolidayInput): boolean {
+export function updateHoliday(
+  db: Db,
+  termId: string,
+  holidayId: string,
+  input: HolidayInput,
+  options: LostMarksOption = {},
+): boolean {
   return db.transaction(
     (tx) => {
       const updated = tx
@@ -244,6 +279,8 @@ export function updateHoliday(db: Db, termId: string, holidayId: string, input: 
         .returning({ id: events.id })
         .get();
       if (!updated) return false;
+      // The update above is undone if this throws.
+      requireNoLostMarks(countMarkedLessonsLostByHoliday(tx, termId, [input.date], holidayId), options);
       syncTermLessonsIn(tx, termId);
       return true;
     },

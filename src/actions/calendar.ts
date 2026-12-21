@@ -22,6 +22,7 @@ import {
   updateHoliday,
   updateScheduleSlot,
 } from "@/db/calendar";
+import { type LostMarksOption, MarksWouldBeLostError } from "@/db/lost-marks";
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -40,6 +41,25 @@ const DONE: FormState = { errors: {}, done: true };
 
 function refresh() {
   revalidatePath("/", "layout");
+}
+
+// Runs a write that may erase attendance marks. Without the confirmation in
+// the form it changes nothing and answers how many would be lost. Until the
+// confirmation screen exists, the message in errors.form is what shows.
+function confirmingLostMarks(form: FormData, write: (options: LostMarksOption) => FormState): FormState {
+  try {
+    return write({ confirmLostMarks: field(form, "confirmLostMarks") === "true" });
+  } catch (error) {
+    if (!(error instanceof MarksWouldBeLostError)) throw error;
+    const { lostMarks } = error;
+    const what =
+      lostMarks === 1 ? "a marca de presença de 1 aula" : `as marcas de presença de ${lostMarks} aulas`;
+    return {
+      errors: { form: `Esta mudança apagaria ${what}. Nada foi alterado.` },
+      needsConfirmation: true,
+      lostMarks,
+    };
+  }
 }
 
 // The course and its term, only if they belong to the current user.
@@ -104,7 +124,9 @@ export async function updateSlotAction(
   if (!found || !isUuid(slotId)) return NOT_FOUND;
   const parsed = parseSlot(found.term, form);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-  return slotOutcome(updateScheduleSlot(found.db, found.course, slotId, parsed.data));
+  return confirmingLostMarks(form, (options) =>
+    slotOutcome(updateScheduleSlot(found.db, found.course, slotId, parsed.data, options)),
+  );
 }
 
 // Changes the class from a date on. The preview on the screen is not trusted:
@@ -125,10 +147,12 @@ export async function replaceSlotAction(
     location: field(form, "location"),
   });
   if (!parsed.ok) return { errors: parsed.errors };
-  const result = replaceSlotFrom(found.db, found.course, slotId, parsed.change);
-  if (!result.ok) return result.reason === "not_found" ? NOT_FOUND : { errors: { [result.field]: result.message } };
-  refresh();
-  return DONE;
+  return confirmingLostMarks(form, (options) => {
+    const result = replaceSlotFrom(found.db, found.course, slotId, parsed.change, options);
+    if (!result.ok) return result.reason === "not_found" ? NOT_FOUND : { errors: { [result.field]: result.message } };
+    refresh();
+    return DONE;
+  });
 }
 
 export async function deleteSlotAction(courseId: string, slotId: string): Promise<FormState> {
@@ -194,9 +218,11 @@ export async function createHolidayAction(termId: string, _prev: FormState, form
   const parsed = holidaySchema(found.term).safeParse({ title: field(form, "title"), date: field(form, "date") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  createHoliday(found.db, found.term.id, parsed.data);
-  refresh();
-  return DONE;
+  return confirmingLostMarks(form, (options) => {
+    createHoliday(found.db, found.term.id, parsed.data, options);
+    refresh();
+    return DONE;
+  });
 }
 
 // The student only sends the dates they checked. Titles and the list itself
@@ -210,9 +236,11 @@ export async function addNationalHolidaysAction(termId: string, _prev: FormState
     .map(({ date, title }) => ({ date, title }));
   if (holidays.length === 0) return { errors: { form: "Marque pelo menos um feriado para adicionar." } };
 
-  addHolidays(found.db, found.term.id, holidays);
-  refresh();
-  return DONE;
+  return confirmingLostMarks(form, (options) => {
+    addHolidays(found.db, found.term.id, holidays, options);
+    refresh();
+    return DONE;
+  });
 }
 
 export async function updateHolidayAction(
@@ -226,9 +254,11 @@ export async function updateHolidayAction(
   const parsed = holidaySchema(found.term).safeParse({ title: field(form, "title"), date: field(form, "date") });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  if (!updateHoliday(found.db, found.term.id, holidayId, parsed.data)) return NOT_FOUND;
-  refresh();
-  return DONE;
+  return confirmingLostMarks(form, (options) => {
+    if (!updateHoliday(found.db, found.term.id, holidayId, parsed.data, options)) return NOT_FOUND;
+    refresh();
+    return DONE;
+  });
 }
 
 export async function deleteHolidayAction(termId: string, holidayId: string): Promise<FormState> {

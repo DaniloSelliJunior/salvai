@@ -6,7 +6,14 @@ import { z } from "zod";
 import type { SaveResult } from "@/db/terms";
 import type { FieldErrors } from "@/domain/schemas";
 
-export type FormState = { errors: FieldErrors; done?: boolean };
+export type FormState = {
+  errors: FieldErrors;
+  done?: boolean;
+  // Nothing was saved: it would erase the attendance mark of `lostMarks`
+  // lessons. Sending again with confirmLostMarks=true applies it.
+  needsConfirmation?: boolean;
+  lostMarks?: number;
+};
 
 export const NOT_FOUND: FormState = { errors: { form: "Não encontrado. Recarregue a página." } };
 
