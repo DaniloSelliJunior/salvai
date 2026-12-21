@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   saveAttendanceSettingsAction,
-  saveGradingRuleAction,
+  saveGradingRuleWithLinksAction,
   setGradeAction,
   setMissedAction,
 } from "@/actions/grades";
@@ -57,6 +57,10 @@ function asSomeoneElse() {
 
 const rule = { version: 1, passingGrade: 5, scale: 20, components: [{ id: "P1", name: "P1", weight: 1 }] };
 
+const NO_LINKS = { leafLinks: {}, substituteAssessmentId: null as string | null, complementaryAssessmentId: null as string | null };
+const saveRule = (courseId: string, value: unknown, links: object = {}) =>
+  saveGradingRuleWithLinksAction(courseId, { rule: value, links: { ...NO_LINKS, ...links } });
+
 describe("setGradeAction", () => {
   it("saves with a comma or a dot and clears with an empty field", async () => {
     const { add, row } = setup();
@@ -82,7 +86,7 @@ describe("setGradeAction", () => {
     const own = add("P1", 0.4);
     const other = add("P2", 0.6);
     ctx.db.update(assessments).set({ maxGrade: 5 }).where(eq(assessments.id, own.id)).run();
-    await saveGradingRuleAction(course.id, rule);
+    await saveRule(course.id, rule);
     expect((await setGradeAction(own.id, "6")).errors.grade).toBe("Use um número de 0 a 5.");
     expect(await setGradeAction(other.id, "18")).toEqual(DONE);
   });
@@ -147,18 +151,130 @@ describe("settings of the course", () => {
 
   it("saves a valid rule and refuses an invalid one", async () => {
     const { course, load } = setup();
-    expect(await saveGradingRuleAction(course.id, rule)).toEqual(DONE);
+    expect(await saveRule(course.id, rule)).toEqual(DONE);
     expect(load()).toMatchObject({ isDefaultRule: false, rule: { scale: 20, passingGrade: 5 } });
-    expect((await saveGradingRuleAction(course.id, { ...rule, components: [] })).errors.form).toBeTruthy();
+    expect((await saveRule(course.id, { ...rule, components: [] })).errors.form).toContain("não é válida");
+    expect((await saveGradingRuleWithLinksAction(course.id, { rule, links: { leafLinks: { P1: "x" } } })).errors.form).toContain("não é válida");
     expect(load().rule).toEqual(gradingRuleSchema.parse(rule));
   });
 
   it("refuses another user's course", async () => {
     const { course } = setup();
     asSomeoneElse();
-    expect(await saveGradingRuleAction(course.id, rule)).toEqual(GONE);
+    expect(await saveRule(course.id, rule)).toEqual(GONE);
     expect(await saveAttendanceSettingsAction(course.id, { errors: {} }, form("60", "75"))).toEqual(GONE);
     expect(saved(course.id)).toMatchObject({ gradingRule: null, workloadHours: null });
+  });
+});
+
+describe("saveGradingRuleWithLinksAction", () => {
+  const two = {
+    version: 1,
+    passingGrade: 6,
+    components: [
+      { id: "A", name: "Provas", weight: 0.6 },
+      { id: "B", name: "Listas", weight: 0.4, dropLowest: 1, items: [{ id: "b1", name: "L1" }, { id: "b2", name: "L2" }] },
+    ],
+  };
+  const extra = {
+    ...two,
+    substituteExam: { mode: "replaces_missed_or_lowest", componentIds: ["A"] },
+    complementary: { ifAverageBetween: [3, 5.9], minimumAttendance: 0.75, onPass: { setAverageTo: 6 }, onFail: "keep" },
+  };
+
+  function full() {
+    const base = setup();
+    const [p1, p2, p3, p4] = ["P1", "P2", "P3", "P4"].map((name) => base.add(name, 0.2).id);
+    const [l1, l2] = ["L1", "L2"].map((name) => base.add(name, null, "assignment").id);
+    const links = (...ids: string[]) => ids.map((id) => [base.row(id).role, base.row(id).ruleKey]);
+    const attendance = (minimumAttendance: number | null) =>
+      ctx.db.update(courses).set({ minimumAttendance }).where(eq(courses.id, base.course.id)).run();
+    return { ...base, id: base.course.id, p1, p2, p3, p4, l1, l2, links, attendance, leaves: { A: p1, b1: l1, b2: l2 } };
+  }
+
+  it("saves the rule and each link, and reads them back", async () => {
+    const c = full();
+    c.attendance(0.75);
+    expect(await saveRule(c.id, extra, { leafLinks: c.leaves, substituteAssessmentId: c.p2, complementaryAssessmentId: c.p3 })).toEqual(DONE);
+    expect(c.links(c.p1, c.l1, c.l2, c.p2, c.p3, c.p4)).toEqual([
+      ["regular", "A"], ["regular", "b1"], ["regular", "b2"], ["substitute", null], ["complementary", null], ["regular", null],
+    ]);
+    expect(c.load()).toMatchObject({ isDefaultRule: false, rule: { substituteExam: { onlyIfHigher: true }, complementary: { minimumAttendance: 0.75 } } });
+  });
+
+  it("an item shows the current name of its assessment", async () => {
+    const c = full();
+    await saveRule(c.id, two, { leafLinks: c.leaves });
+    ctx.db.update(assessments).set({ name: "Lista 1" }).where(eq(assessments.id, c.l1)).run();
+    expect(c.load().rule?.components[1].items?.map((item) => item.name)).toEqual(["Lista 1", "L2"]);
+  });
+
+  it("swaps two assessments, changes the substitute and unlinks everything", async () => {
+    const c = full();
+    await saveRule(c.id, { ...two, substituteExam: extra.substituteExam }, { leafLinks: c.leaves, substituteAssessmentId: c.p2 });
+    const swapped = { A: c.p1, b1: c.l2, b2: c.l1 };
+    expect(await saveRule(c.id, { ...two, substituteExam: extra.substituteExam }, { leafLinks: swapped, substituteAssessmentId: c.p3 })).toEqual(DONE);
+    expect(c.links(c.l1, c.l2, c.p2, c.p3)).toEqual([["regular", "b2"], ["regular", "b1"], ["regular", null], ["substitute", null]]);
+    expect(await saveRule(c.id, two)).toEqual(DONE);
+    expect(c.links(c.p1, c.p2, c.p3, c.p4, c.l1, c.l2)).toEqual(Array(6).fill(["regular", null]));
+  });
+
+  it("never touches the grade, the maximum, the weight nor the missed exam", async () => {
+    const c = full();
+    await setGradeAction(c.p2, "7,5");
+    await setMissedAction(c.p1, true);
+    ctx.db.update(assessments).set({ maxGrade: 8 }).where(eq(assessments.id, c.p2)).run();
+    await saveRule(c.id, { ...two, substituteExam: extra.substituteExam }, { leafLinks: c.leaves, substituteAssessmentId: c.p2 });
+    expect(c.row(c.p2)).toMatchObject({ role: "substitute", grade: 7.5, maxGrade: 8, weight: 0.2 });
+    expect(c.row(c.p1)).toMatchObject({ role: "regular", ruleKey: "A", missed: true });
+  });
+
+  it("refuses links that do not fit, and changes nothing", async () => {
+    const c = full();
+    const other = createAssessment(ctx.db, s.course(c.term.id, "Física"), { name: "P1", kind: "exam", date: null, weight: 1 });
+    if (!other.ok) throw new Error("expected ok");
+    await saveRule(c.id, two, { leafLinks: c.leaves });
+    const before = [c.load().rule, ctx.db.select().from(assessments).all()];
+    const sub = { ...two, substituteExam: extra.substituteExam };
+    for (const [value, links, field] of [
+      [two, { leafLinks: { A: other.value.id } }, "component:A:links"],
+      [two, { leafLinks: { A: crypto.randomUUID() } }, "component:A:links"],
+      [two, { leafLinks: { ghost: c.p1 } }, "form"],
+      [two, { leafLinks: { B: c.p1 } }, "form"],
+      [two, { leafLinks: { A: c.l1, b1: c.l1 } }, "component:B:links"],
+      [two, { substituteAssessmentId: c.p2 }, "form"],
+      [sub, { leafLinks: c.leaves, substituteAssessmentId: c.p1 }, "substitute.assessment"],
+      [sub, { substituteAssessmentId: c.l1 }, "substitute.assessment"],
+    ] as const)
+      expect(Object.keys((await saveRule(c.id, value, links)).errors)).toEqual([field]);
+    expect([c.load().rule, ctx.db.select().from(assessments).all()]).toEqual(before);
+  });
+
+  it("refuses an attendance that is not the one of the course", async () => {
+    const c = full();
+    for (const minimum of [null, 0.7]) {
+      c.attendance(minimum);
+      expect((await saveRule(c.id, extra)).errors).toHaveProperty(["complementary.attendance"]);
+    }
+    expect(c.load().isDefaultRule).toBe(true);
+  });
+
+  it("undoes everything when a step fails", async () => {
+    const c = full();
+    await saveRule(c.id, two, { leafLinks: c.leaves });
+    ctx.db.run(sql.raw(`CREATE TRIGGER fail_role BEFORE UPDATE OF role ON assessments WHEN NEW.role = 'substitute' BEGIN SELECT RAISE(ABORT, 'boom'); END`));
+    await expect(
+      saveRule(c.id, { ...two, passingGrade: 5, substituteExam: extra.substituteExam }, { leafLinks: { A: c.p4 }, substituteAssessmentId: c.p2 }),
+    ).rejects.toThrow();
+    expect(c.load().rule?.passingGrade).toBe(6);
+    expect(c.links(c.p1, c.p4, c.l1)).toEqual([["regular", "A"], ["regular", null], ["regular", "b1"]]);
+  });
+
+  it("refuses another user's course", async () => {
+    const c = full();
+    asSomeoneElse();
+    expect(await saveRule(c.id, two, { leafLinks: c.leaves })).toEqual(GONE);
+    expect(c.links(c.p1)).toEqual([["regular", null]]);
   });
 });
 

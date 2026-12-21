@@ -8,13 +8,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
-import { type GradeWrite, saveAttendanceSettings, saveGradingRule, setGrade, setMissed } from "@/db/grades";
+import { type GradeWrite, saveAttendanceSettings, saveGradingRuleWithLinks, setGrade, setMissed } from "@/db/grades";
 import { getCurrentUser } from "@/db/users";
 import { gradingRuleSchema } from "@/domain/grading/rule";
 import { attendanceSettingsSchema, fieldErrors } from "@/domain/schemas";
 
 function outcome(result: GradeWrite, field = "form"): FormState {
-  if (!result.ok) return result.reason === "not_found" ? NOT_FOUND : { errors: { [field]: result.message } };
+  if (!result.ok) return result.reason === "not_found" ? NOT_FOUND : { errors: { [result.field ?? field]: result.message } };
   revalidatePath("/", "layout");
   return { errors: {}, done: true };
 }
@@ -34,12 +34,26 @@ export async function setMissedAction(assessmentId: string, missed: boolean): Pr
   return outcome(setMissed(await getDb(), user.id, assessmentId, value.data));
 }
 
-export async function saveGradingRuleAction(courseId: string, rule: unknown): Promise<FormState> {
+const assessmentId = z.uuid();
+const linksSchema = z.strictObject({
+  leafLinks: z.record(z.string().min(1).max(80), assessmentId),
+  substituteAssessmentId: assessmentId.nullable(),
+  complementaryAssessmentId: assessmentId.nullable(),
+});
+
+// From the rule editor, which shows each problem on its field before sending.
+// What fails here did not come from it, or the course changed meanwhile.
+export async function saveGradingRuleWithLinksAction(
+  courseId: string,
+  payload: { rule: unknown; links: unknown },
+): Promise<FormState> {
   if (!isUuid(courseId)) return NOT_FOUND;
-  const parsed = gradingRuleSchema.safeParse(rule);
-  if (!parsed.success) return { errors: { form: parsed.error.issues[0].message } };
+  const rule = gradingRuleSchema.safeParse(payload?.rule);
+  const links = linksSchema.safeParse(payload?.links);
+  if (!rule.success || !links.success)
+    return { errors: { form: "A regra enviada não é válida. Recarregue a página e tente de novo." } };
   const user = await getCurrentUser();
-  return outcome(saveGradingRule(await getDb(), user.id, courseId, parsed.data));
+  return outcome(saveGradingRuleWithLinks(await getDb(), user.id, courseId, rule.data, links.data));
 }
 
 export async function saveAttendanceSettingsAction(

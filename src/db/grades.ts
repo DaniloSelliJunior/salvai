@@ -3,6 +3,7 @@ import { type CourseLesson, lessonHours } from "../domain/attendance";
 import { defaultGradingRule } from "../domain/grading/default-rule";
 import { parseGradeText } from "../domain/grading/grade-text";
 import { type GradingRule, gradingRuleSchema } from "../domain/grading/rule";
+import { type RuleLinks, foreignLink, linkProblems } from "../domain/grading/rule-editor";
 import { readingDraft } from "../domain/reading-review";
 import type { AssessmentKind } from "../domain/schemas";
 import type { Tx } from "./lessons";
@@ -89,13 +90,27 @@ export function findCourseGrades(db: Db, userId: string, courseId: string): Cour
   return {
     course,
     assessments: rows,
-    rule: saved?.success ? saved.data : defaultGradingRule(rows.filter((row) => row.role === "regular")),
+    rule: saved?.success ? withCurrentNames(saved.data, rows) : defaultGradingRule(rows.filter((row) => row.role === "regular")),
     isDefaultRule,
     savedRuleInvalid: saved !== null && !saved.success,
     minimumAttendance: course.minimumAttendance,
     workloadHours: course.workloadHours,
     lessons: listLessons(db, course.id),
     planRule: findPlanRule(db, course.id),
+  };
+}
+
+// An item of a group is an assessment, and shows its current name. The rule
+// keeps the name it had when saved, for an item whose assessment was removed.
+function withCurrentNames(rule: GradingRule, rows: GradeAssessment[]): GradingRule {
+  const names = new Map(rows.flatMap((row) => (row.role === "regular" && row.ruleKey !== null ? [[row.ruleKey, row.name]] : [])));
+  return {
+    ...rule,
+    components: rule.components.map((component) =>
+      component.items
+        ? { ...component, items: component.items.map((item) => ({ ...item, name: names.get(item.id) ?? item.name })) }
+        : component,
+    ),
   };
 }
 
@@ -157,7 +172,12 @@ function findPlanRule(db: Db, courseId: string): CourseGrades["planRule"] {
 
 // ---- Writes: each one in a transaction that checks the owner first ----
 
-export type GradeWrite = { ok: true } | { ok: false; reason: "not_found" } | { ok: false; reason: "invalid"; message: string };
+// `field`: the field of the form the message is about, when it is not the
+// only one.
+export type GradeWrite =
+  | { ok: true }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "invalid"; message: string; field?: string };
 
 const DONE: GradeWrite = { ok: true };
 const NOT_FOUND: GradeWrite = { ok: false, reason: "not_found" };
@@ -205,8 +225,51 @@ export function setMissed(db: Db, userId: string, assessmentId: string, missed: 
   );
 }
 
-export function saveGradingRule(db: Db, userId: string, courseId: string, rule: GradingRule): GradeWrite {
-  return updateCourse(db, userId, courseId, { gradingRule: rule });
+// The rule and the assessment behind each part of it, all or nothing. Only
+// role and rule_key of the assessments change: grade, maximum grade and
+// missed exam stay as they are.
+export function saveGradingRuleWithLinks(
+  db: Db,
+  userId: string,
+  courseId: string,
+  rule: GradingRule,
+  links: RuleLinks,
+): GradeWrite {
+  return db.transaction(
+    (tx): GradeWrite => {
+      const course = findCourse(tx, userId, courseId);
+      if (!course) return NOT_FOUND;
+      const invalid = (message: string, field?: string): GradeWrite => ({ ok: false, reason: "invalid", message, field });
+
+      const foreign = foreignLink(rule, links);
+      if (foreign) return invalid(foreign);
+      const own = tx
+        .select({ id: assessments.id, name: assessments.name, kind: assessments.kind })
+        .from(assessments)
+        .where(eq(assessments.courseId, courseId))
+        .all();
+      const [problem] = linkProblems(rule.components, links, own);
+      if (problem) return invalid(problem.message, problem.field);
+
+      // The rule holds a copy; the course is the only source of the number.
+      const required = rule.complementary?.minimumAttendance;
+      if (required !== undefined && required !== course.minimumAttendance)
+        return invalid("A presença mínima da disciplina mudou. Recarregue a página e salve de novo.", "complementary.attendance");
+
+      tx.update(courses).set({ gradingRule: rule }).where(eq(courses.id, courseId)).run();
+      // First every link goes away, then the chosen ones come back: two
+      // assessments may swap parts, and the unique index allows no moment
+      // with the same rule_key twice.
+      tx.update(assessments).set({ role: "regular", ruleKey: null }).where(eq(assessments.courseId, courseId)).run();
+      const set = (id: string, values: Partial<typeof assessments.$inferInsert>) =>
+        tx.update(assessments).set(values).where(eq(assessments.id, id)).run();
+      for (const [leaf, id] of Object.entries(links.leafLinks)) set(id, { ruleKey: leaf });
+      if (links.substituteAssessmentId) set(links.substituteAssessmentId, { role: "substitute" });
+      if (links.complementaryAssessmentId) set(links.complementaryAssessmentId, { role: "complementary" });
+      return DONE;
+    },
+    { behavior: "immediate" },
+  );
 }
 
 export type AttendanceSettings = { workloadHours: number | null; minimumAttendance: number | null };
