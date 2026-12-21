@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "./index";
 import type { Db } from "./open";
 import { users } from "./schema";
@@ -38,4 +38,10 @@ export async function getCurrentUser(): Promise<User> {
 export function hasAcceptedAiPrivacy(db: Db, userId: string): boolean {
   const row = db.select({ at: users.aiPrivacyAcceptedAt }).from(users).where(eq(users.id, userId)).get();
   return row?.at != null;
+}
+
+// Outside an upload (which records it with the reading, insertMaterial()).
+// The first acceptance is the one that counts.
+export function acceptAiPrivacy(db: Db, userId: string, now: Date) {
+  db.update(users).set({ aiPrivacyAcceptedAt: now }).where(and(eq(users.id, userId), isNull(users.aiPrivacyAcceptedAt))).run();
 }

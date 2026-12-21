@@ -4,6 +4,7 @@ import { chooseAiProvider } from "@/ai/choose-provider";
 import { sharedDb } from "@/db";
 import { releaseAiJobsLock } from "@/db/ai-jobs";
 import { createAiProcessor } from "@/services/ai-processor";
+import { createRuleProposer, setRuleProposer } from "@/services/propose-grading-rule";
 import { getFileStorage } from "@/storage";
 
 // Starts the AI processor in the background. register() must finish, so the
@@ -41,10 +42,13 @@ export function startAiProcessor() {
         // The connection may already be closed.
       }
     });
+    // One provider for the readings and for "Propor regra com IA".
+    const provider = chooseAiProvider((message) => console.log(message));
+    setRuleProposer(createRuleProposer(provider, (message) => console.log(message)));
     const processor = createAiProcessor({
       db,
       storage: await getFileStorage(),
-      provider: chooseAiProvider((message) => console.log(message)),
+      provider,
       ownerId,
       now: () => Date.now(),
       sleep: (ms, signal) => delay(ms, undefined, { signal }).catch(() => undefined),
