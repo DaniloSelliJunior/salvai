@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   CREATE_COURSE,
+  type ExistingAssessment,
+  type Resolution,
+  appliedChanges,
   assessmentCorrectionErrors,
   assessmentFormValues,
+  clearResolutions,
   correctAssessment,
   correctSlot,
   initialCourseLinks,
@@ -52,8 +56,18 @@ function syllabus(list: Record<string, unknown>[]) {
   return syllabusReviewItems(draft);
 }
 
-const review = (items: ReturnType<typeof syllabus>, takenNames: string[] = [], courseId: string | null = CALC) =>
-  reviewSyllabus(items, { term, courseId, takenNames });
+const review = (items: ReturnType<typeof syllabus>, existing: ExistingAssessment[] = [], courseId: string | null = CALC) =>
+  reviewSyllabus(items, { term, courseId, existing });
+
+const has = (fields: Partial<ExistingAssessment> = {}): ExistingAssessment => ({
+  id: "e1",
+  name: "P1",
+  kind: "exam",
+  date: "2026-10-02",
+  weight: 0.3,
+  hasGrade: false,
+  ...fields,
+});
 
 describe("reviewSyllabus", () => {
   it("lets a clean plan be confirmed, with the weights in the format of the manual entry", () => {
@@ -66,8 +80,8 @@ describe("reviewSyllabus", () => {
       courseId: CALC,
       workload: "60",
       items: [
-        { name: "P1", kind: "exam", date: "2026-10-02", weight: "30", page: 2 },
-        { name: "P2", kind: "exam", date: "2026-11-06", weight: "70", page: 2 },
+        { name: "P1", kind: "exam", date: "2026-10-02", weight: "30", page: 2, resolution: null },
+        { name: "P2", kind: "exam", date: "2026-11-06", weight: "70", page: 2, resolution: null },
       ],
     });
   });
@@ -128,20 +142,19 @@ describe("reviewSyllabus", () => {
       ["duplicate_name"],
       ["duplicate_name"],
     ]);
-    const taken = review(syllabus([{ name: "PROVA ÚNICA" }]), ["prova unica"]).items[0];
-    expect(taken.flags.map((flag) => flag.code)).toEqual(["name_taken"]);
-    expect(taken.acceptable).toBe(false);
   });
 
-  it("blocks a name the course already has, and two equal names in the reading", () => {
+  it("blocks two equal names in the reading, also when the course has that name", () => {
     const items = syllabus([{}, { name: "p1 ", weightText: "70%" }, { name: "P2", weightText: "70%" }]);
-    const result = review(items, ["p2"]);
+    const result = review(items, [has(), has({ id: "e2", name: "p2", date: null })]);
     expect(result.items.map((item) => item.flags.map((flag) => flag.code))).toEqual([
       ["duplicate_name"],
       ["duplicate_name"],
-      ["name_taken"],
+      [],
     ]);
-    expect(result.pendingCount).toBe(3);
+    // Equal to the course's, and still blocked: the reading has two of them.
+    expect(result.items[0].match.type).toBe("same");
+    expect(result.items[0].pending).toBe(true);
   });
 
   it("leaves an excluded item out of the count, the duplicates and the weights", () => {
@@ -180,6 +193,113 @@ describe("reviewSyllabus", () => {
     const outside = review([correctAssessment(item, { name: "T1", kind: "exam", date: "2027-03-01", weight: "" })]);
     expect(outside.items[0].flags.map((flag) => flag.code)).toEqual(["date_outside_term", "weight_missing"]);
     expect(outside.items[0].pending).toBe(true);
+  });
+
+  describe("an assessment the course already has", () => {
+    const one = (fields: Record<string, unknown>, existing: ExistingAssessment, resolution: Resolution | null = null) => {
+      const [item] = syllabus([fields]);
+      const result = review([{ ...item, resolution }], [existing]);
+      return { result, item: result.items[0], sent: syllabusConfirmation(result, CALC, "").items };
+    };
+
+    it("is new when no name matches", () => {
+      const { item, result } = one({ name: "P2" }, has());
+      expect(item.match).toEqual({ type: "new" });
+      expect(result.totals).toEqual({ existing: 0, same: 0, new: 1 });
+    });
+
+    it("equal: not pending, not counted, not sent", () => {
+      const { item, result, sent } = one({}, has());
+      expect(item.match).toEqual({ type: "same", existingId: "e1" });
+      expect([item.pending, result.includedCount, result.canConfirm, sent]).toEqual([false, 0, false, []]);
+      expect(result.totals).toEqual({ existing: 0, same: 1, new: 0 });
+    });
+
+    it("links by name_key: case, accents and spaces do not matter", () => {
+      expect(one({ name: " PROVA  UNICA" }, has({ name: "Prova Única" })).item.match.type).toBe("same");
+    });
+
+    it("fills an empty date or weight without any [!]", () => {
+      const date = one({}, has({ date: null }));
+      expect(date.item.match).toEqual({
+        type: "fill",
+        existingId: "e1",
+        changes: [{ field: "date", from: null, to: "2026-10-02", kind: "fill" }],
+        weightChangesGrade: false,
+      });
+      expect([date.item.flags, date.item.pending, date.result.canConfirm]).toEqual([[], false, true]);
+      expect(one({}, has({ weight: null })).item.match).toMatchObject({
+        type: "fill",
+        changes: [{ field: "weight", from: null, to: 0.3, kind: "fill" }],
+      });
+    });
+
+    it.each([
+      ["date", { dateText: "09/10" }, { from: "2026-10-02", to: "2026-10-09" }],
+      ["weight", { weightText: "40%" }, { from: 0.3, to: 0.4 }],
+      ["kind", { kind: "assignment" }, { from: "exam", to: "assignment" }],
+    ])("a different %s blocks until the student chooses", (field, fields, values) => {
+      const open = one(fields, has());
+      expect(open.item.match).toMatchObject({ type: "conflict", changes: [{ field, ...values, kind: "differs" }] });
+      expect([open.item.flags, open.item.pending, open.result.canConfirm]).toEqual([[], true, false]);
+      for (const resolution of ["keep", "plan"] as const) {
+        const chosen = one(fields, has(), resolution);
+        expect([chosen.item.pending, chosen.result.canConfirm]).toEqual([false, true]);
+        expect(chosen.sent).toEqual([expect.objectContaining({ name: "P1", resolution })]);
+      }
+    });
+
+    it("ignores what the plan does not bring, without asking to accept it empty", () => {
+      const { item } = one({ dateText: null, weightText: null }, has());
+      expect(item.match.type).toBe("same");
+      expect([item.flags, item.pending]).toEqual([[], false]);
+      expect(one({ dateText: null, weightText: "40%" }, has()).item.match).toMatchObject({ changes: [{ field: "weight" }] });
+    });
+
+    it("keeps the other marks of what was read from the plan", () => {
+      const outside = one({ dateText: "02/10/2025" }, has(), "keep");
+      expect(outside.item.flags.map((flag) => flag.code)).toEqual(["date_outside_term"]);
+      expect(outside.item.pending).toBe(true);
+      const noKind = one({ kind: null }, has({ date: null }));
+      expect(noKind.item.flags.map((flag) => flag.code)).toEqual(["kind_missing"]);
+      expect(noKind.item.pending).toBe(true);
+    });
+
+    it("'keep' leaves what differs and still fills what is empty", () => {
+      const { item } = one({ weightText: "40%" }, has({ date: null }), "keep");
+      if (item.match.type !== "conflict") throw new Error("expected a conflict");
+      expect(appliedChanges(item.match.changes, "keep").map((change) => change.field)).toEqual(["date"]);
+      expect(appliedChanges(item.match.changes, "plan").map((change) => change.field)).toEqual(["date", "weight"]);
+    });
+
+    it("says when the weight of an assessment with a grade changes", () => {
+      const graded = has({ hasGrade: true });
+      const changes = (fields: Record<string, unknown>, existing: ExistingAssessment, resolution: Resolution | null = null) =>
+        one(fields, existing, resolution).item.match;
+      expect(changes({ weightText: "40%" }, graded)).toMatchObject({ weightChangesGrade: true });
+      expect(changes({ weightText: "40%" }, graded, "plan")).toMatchObject({ weightChangesGrade: true });
+      expect(changes({ weightText: "40%" }, graded, "keep")).toMatchObject({ weightChangesGrade: false });
+      expect(changes({}, has({ hasGrade: true, weight: null }))).toMatchObject({ weightChangesGrade: true });
+      expect(changes({ dateText: "09/10" }, graded)).toMatchObject({ weightChangesGrade: false });
+      expect(changes({ weightText: "40%" }, has())).toMatchObject({ weightChangesGrade: false });
+    });
+
+    it("another course recalculates everything, and the choices are cleared", () => {
+      const items = syllabus([{ dateText: "09/10" }]).map((item) => ({ ...item, resolution: "plan" as const }));
+      expect(review(items, [has()]).items[0].match.type).toBe("conflict");
+      const [cleared] = clearResolutions(items);
+      expect(cleared.resolution).toBeNull();
+      expect(review([cleared], [], ALGO).items[0].match.type).toBe("new");
+      expect(review([cleared], [has()]).pendingCount).toBe(1);
+    });
+
+    it("a correction asks for the choice again, about the corrected value", () => {
+      const [item] = syllabus([{ dateText: "09/10" }]);
+      const corrected = correctAssessment({ ...item, resolution: "plan" }, { name: "P1", kind: "exam", date: "2026-10-16", weight: "30" });
+      expect(corrected.resolution).toBeNull();
+      const back = correctAssessment(item, { name: "P1", kind: "exam", date: "2026-10-02", weight: "30" });
+      expect(review([back], [has()]).items[0].match.type).toBe("same");
+    });
   });
 
   it("refuses a correction with a typo instead of saving it empty", () => {

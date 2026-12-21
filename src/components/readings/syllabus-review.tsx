@@ -11,11 +11,13 @@ import type { DraftFlag } from "@/domain/draft-flag";
 import type { TermPeriod } from "@/domain/generate-lessons";
 import {
   type AssessmentCorrection,
+  type ExistingAssessment,
   type ReviewedAssessment,
   type SyllabusReviewItem,
   assessmentCorrectionErrors,
   assessmentFormValues,
   correctAssessment,
+  itemsToConfirm,
   type WorkloadReviewState,
   reviewSyllabus,
   reviewWorkload,
@@ -51,7 +53,7 @@ export function SyllabusReview({
   file,
   term,
   courses,
-  takenNames,
+  existing,
   initialCourseId,
   courseFlags,
   initialItems,
@@ -61,8 +63,8 @@ export function SyllabusReview({
   file: ReviewFile;
   term: TermPeriod;
   courses: { id: string; name: string; workloadHours: number | null }[];
-  // name_keys of the assessments each course already has.
-  takenNames: Record<string, string[]>;
+  // The assessments each course already has, by course id.
+  existing: Record<string, ExistingAssessment[]>;
   initialCourseId: string | null;
   courseFlags: DraftFlag[];
   initialItems: SyllabusReviewItem[];
@@ -78,8 +80,8 @@ export function SyllabusReview({
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
 
   const review = useMemo(
-    () => reviewSyllabus(items, { term, courseId, takenNames: courseId ? (takenNames[courseId] ?? []) : [] }),
-    [items, term, courseId, takenNames],
+    () => reviewSyllabus(items, { term, courseId, existing: courseId ? (existing[courseId] ?? []) : [] }),
+    [items, term, courseId, existing],
   );
 
   const workloadReview = reviewWorkload(workload, courses.find((course) => course.id === courseId)?.workloadHours ?? null);
@@ -121,7 +123,7 @@ export function SyllabusReview({
 
   async function confirm() {
     if (!courseId) return;
-    const included = review.items.filter((item) => item.included);
+    const included = itemsToConfirm(review.items);
     const result = await confirmReadingAction(jobId, syllabusConfirmation(review, courseId, workloadReview.kept ? "" : workload.value));
     // On success the action redirects; here only a failure comes back.
     setServerError(failureMessage(result));

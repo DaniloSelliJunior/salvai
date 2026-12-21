@@ -38,7 +38,7 @@ export function readingDraft(flow: "syllabus" | "schedule", draft: unknown): Syl
 // empty (an assessment without a date has no event). Every other mark blocks
 // until the item is corrected, left out or discarded: a date outside the
 // term or not recognized (clearing it in the form turns it into "sem data"),
-// an invalid weight, a kind not given, a repeated or taken name.
+// an invalid weight, a kind not given, a name repeated in the reading.
 const ACCEPTABLE: ReadonlySet<DraftFlagCode> = new Set<DraftFlagCode>([
   "date_missing",
   "weight_missing",
@@ -71,7 +71,13 @@ function statusOf(item: ItemState, flags: DraftFlag[]): ItemStatus {
 
 // ---- Syllabus (assessments) ----
 
+// The student's choice in a conflict with an assessment the course already
+// has, for the whole item: keep what is there or use what the plan says.
+// null = not chosen yet (nothing is preselected).
+export type Resolution = "keep" | "plan";
+
 export type SyllabusReviewItem = ItemState & {
+  resolution: Resolution | null;
   name: string;
   kind: AssessmentKind | null; // null = the AI did not say ([!], saved as exam)
   dateText: string | null; // as read, or the ISO date of a correction
@@ -84,6 +90,7 @@ export function syllabusReviewItems(draft: SyllabusDraft): SyllabusReviewItem[] 
     key: `a${index}`,
     included: true,
     accepted: false,
+    resolution: null,
     name: item.name,
     kind: item.flags.some((flag) => flag.code === "kind_missing") ? null : item.kind,
     dateText: item.dateText,
@@ -92,51 +99,143 @@ export function syllabusReviewItems(draft: SyllabusDraft): SyllabusReviewItem[] 
   }));
 }
 
+// ---- An assessment the course already has (same name_key) ----
+
+export type ExistingAssessment = {
+  id: string;
+  name: string;
+  kind: AssessmentKind;
+  date: string | null;
+  weight: number | null;
+  hasGrade: boolean;
+};
+
+export type AssessmentChange = { kind: "fill" | "differs" } & (
+  | { field: "date"; from: string | null; to: string }
+  | { field: "weight"; from: number | null; to: number }
+  | { field: "kind"; from: AssessmentKind; to: AssessmentKind }
+);
+
+export type AssessmentMatch =
+  | { type: "new" }
+  | { type: "same"; existingId: string }
+  | {
+      type: "fill" | "conflict";
+      existingId: string;
+      changes: AssessmentChange[];
+      // The assessment has a grade and its weight will change (or may, while
+      // the student has not chosen).
+      weightChangesGrade: boolean;
+    };
+
+// The weight travels as a percentage with two decimals (percentText), so a
+// finer difference is not a difference.
+const sameWeight = (a: number, b: number) => Math.round(a * 10_000) === Math.round(b * 10_000);
+
+// Compares what the plan brings with what the course has. A field the plan
+// does not bring is ignored: what is there stays. The name is never compared
+// nor changed: it is the link. The screen and the server use this same
+// function (src/services/confirm-reading.ts).
+export function matchAssessment(
+  read: { date: string | null; weight: number | null; kind: AssessmentKind | null },
+  existing: ExistingAssessment | undefined,
+  resolution: Resolution | null,
+): AssessmentMatch {
+  if (!existing) return { type: "new" };
+  const changes: AssessmentChange[] = [];
+  if (read.date !== null && read.date !== existing.date)
+    changes.push({ field: "date", from: existing.date, to: read.date, kind: existing.date === null ? "fill" : "differs" });
+  if (read.weight !== null && (existing.weight === null || !sameWeight(read.weight, existing.weight)))
+    changes.push({ field: "weight", from: existing.weight, to: read.weight, kind: existing.weight === null ? "fill" : "differs" });
+  if (read.kind !== null && read.kind !== existing.kind)
+    changes.push({ field: "kind", from: existing.kind, to: read.kind, kind: "differs" });
+  if (changes.length === 0) return { type: "same", existingId: existing.id };
+  return {
+    type: changes.some((change) => change.kind === "differs") ? "conflict" : "fill",
+    existingId: existing.id,
+    changes,
+    weightChangesGrade: existing.hasGrade && appliedChanges(changes, resolution ?? "plan").some((change) => change.field === "weight"),
+  };
+}
+
+// What is written: empty fields are always filled; a different value only
+// when the student chose the plan.
+export function appliedChanges(changes: AssessmentChange[], resolution: Resolution | null): AssessmentChange[] {
+  return changes.filter((change) => change.kind === "fill" || resolution === "plan");
+}
+
+// Marks that only say "this would be saved empty". Linked to an existing
+// assessment nothing is saved empty, so they say nothing.
+const EMPTY_MARKS: ReadonlySet<DraftFlagCode> = new Set<DraftFlagCode>(["date_missing", "weight_missing"]);
+
 export type ReviewedAssessment = SyllabusReviewItem &
-  ItemStatus & { date: string | null; weight: number | null; savedKind: AssessmentKind };
+  ItemStatus & { date: string | null; weight: number | null; savedKind: AssessmentKind; match: AssessmentMatch };
 
 export type SyllabusReview = {
   items: ReviewedAssessment[];
   pendingCount: number;
-  includedCount: number;
+  includedCount: number; // what is sent: included and not equal to the course's
+  // Every item of the list, by what it is for the course.
+  totals: { existing: number; same: number; new: number };
   weightsWarning: string | null; // not blocking
   courseMissing: boolean;
   canConfirm: boolean;
 };
 
-// `takenNames`: name_keys of the assessments the chosen course already has;
-// the database would refuse them (AGENTS.md: a name already used is a
-// blocking [!], decided with the author).
+// Included and with something to do: an item equal to the course's is never
+// sent. The same list, in the same order, as syllabusConfirmation().
+export const itemsToConfirm = (items: ReviewedAssessment[]) =>
+  items.filter((item) => item.included && item.match.type !== "same");
+
+// Another course has other assessments: the choices made do not carry over.
+export const clearResolutions = (items: SyllabusReviewItem[]): SyllabusReviewItem[] =>
+  items.map((item) => ({ ...item, resolution: null }));
+
+// `existing`: the assessments of the chosen course. An item with the name of
+// one of them updates it, only in what the student confirms (AGENTS.md,
+// section 7.3).
 export function reviewSyllabus(
   items: SyllabusReviewItem[],
-  context: { term: TermPeriod; courseId: string | null; takenNames: string[] },
+  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[] },
 ): SyllabusReview {
-  const taken = new Set(context.takenNames);
+  const byName = new Map(context.existing.map((assessment) => [nameKey(assessment.name), assessment]));
   const included = items.filter((item) => item.included);
   const counts = new Map<string, number>();
   for (const item of included) counts.set(nameKey(item.name), (counts.get(nameKey(item.name)) ?? 0) + 1);
 
   const reviewed = items.map((item): ReviewedAssessment => {
     const read = readAssessment(item, context.term);
-    const flags: DraftFlag[] = [...read.flags];
     const key = nameKey(item.name);
+    const match = matchAssessment({ ...read, kind: item.kind }, byName.get(key), item.resolution);
+    const flags = match.type === "new" ? [...read.flags] : read.flags.filter((flag) => !EMPTY_MARKS.has(flag.code));
     if (item.included && (counts.get(key) ?? 0) > 1)
       flags.push({ code: "duplicate_name", message: `Há outra avaliação chamada "${item.name}" nesta leitura.` });
-    if (taken.has(key))
-      flags.push({ code: "name_taken", message: `A disciplina já tem uma avaliação chamada "${item.name}".` });
-    return { ...item, ...statusOf(item, flags), date: read.date, weight: read.weight, savedKind: read.kind };
+    const status = statusOf(item, flags);
+    const undecided = item.included && match.type === "conflict" && item.resolution === null;
+    return {
+      ...item,
+      ...status,
+      pending: status.pending || undecided,
+      date: read.date,
+      weight: read.weight,
+      savedKind: read.kind,
+      match,
+    };
   });
 
   const pendingCount = reviewed.filter((item) => item.pending).length;
+  const includedCount = itemsToConfirm(reviewed).length;
+  const ofType = (...types: AssessmentMatch["type"][]) => reviewed.filter((item) => types.includes(item.match.type)).length;
   const courseMissing = context.courseId === null;
   const sum = weightsSumFlag(reviewed.filter((item) => item.included));
   return {
     items: reviewed,
     pendingCount,
-    includedCount: included.length,
+    includedCount,
+    totals: { existing: ofType("fill", "conflict"), same: ofType("same"), new: ofType("new") },
     weightsWarning: sum?.message ?? null,
     courseMissing,
-    canConfirm: pendingCount === 0 && !courseMissing && included.length > 0,
+    canConfirm: pendingCount === 0 && !courseMissing && includedCount > 0,
   };
 }
 
@@ -144,7 +243,8 @@ export function reviewSyllabus(
 // and the weight typed in % (empty or a number). Each value goes back
 // through readAssessment(), so the marks follow the same rule as the draft.
 // Saving counts as checking the item: the optional marks left (no date, no
-// weight) are accepted; the blocking ones stay.
+// weight) are accepted; the blocking ones stay. A choice made in a conflict
+// was about the old values, so it is asked again.
 export type AssessmentCorrection = { name: string; kind: AssessmentKind; date: string; weight: string };
 
 export function correctAssessment(item: SyllabusReviewItem, correction: AssessmentCorrection): SyllabusReviewItem {
@@ -155,6 +255,7 @@ export function correctAssessment(item: SyllabusReviewItem, correction: Assessme
     dateText: correction.date.trim() || null,
     weightText: correction.weight.trim() ? `${correction.weight.trim()}%` : null,
     accepted: true,
+    resolution: null,
   };
 }
 
@@ -224,24 +325,30 @@ export function reviewWorkload(state: WorkloadReviewState, courseHours: number |
 export type SyllabusConfirmation = {
   courseId: string;
   workload: string; // whole hours or "" (saved only if the course has none)
-  items: { name: string; kind: AssessmentKind; date: string; weight: string; page: number | null }[];
+  items: {
+    name: string;
+    kind: AssessmentKind;
+    date: string;
+    weight: string;
+    page: number | null;
+    resolution: Resolution | null; // only matters in a conflict
+  }[];
 };
 
-// Only the included items, in the format of the manual entry (assessmentSchema):
+// Only the items to confirm, in the format of the manual entry (assessmentSchema):
 // ISO date or "", weight in % or "".
 export function syllabusConfirmation(review: SyllabusReview, courseId: string, workload: string): SyllabusConfirmation {
   return {
     courseId,
     workload: workload.trim(),
-    items: review.items
-      .filter((item) => item.included)
-      .map((item) => ({
-        name: item.name,
-        kind: item.savedKind,
-        date: item.date ?? "",
-        weight: item.weight === null ? "" : percentText(item.weight),
-        page: item.page,
-      })),
+    items: itemsToConfirm(review.items).map((item) => ({
+      name: item.name,
+      kind: item.savedKind,
+      date: item.date ?? "",
+      weight: item.weight === null ? "" : percentText(item.weight),
+      page: item.page,
+      resolution: item.resolution,
+    })),
   };
 }
 

@@ -259,7 +259,7 @@ describe("assessments", () => {
     createAssessment(db, course, { name: "P2", kind: "exam", date: "2026-11-06", weight: 0.4 });
     createAssessment(db, course, { name: "P1", kind: "exam", date: "2026-10-02", weight: 0.3 });
     expect(listCourseAssessments(db, course.id)).toEqual([
-      expect.objectContaining({ name: "P1", kind: "exam", date: "2026-10-02", weight: 0.3 }),
+      expect.objectContaining({ name: "P1", kind: "exam", date: "2026-10-02", weight: 0.3, hasGrade: false }),
       expect.objectContaining({ name: "P2", kind: "exam", date: "2026-11-06", weight: 0.4 }),
       expect.objectContaining({ name: "Trabalho final", kind: "assignment", date: null, weight: null, eventId: null }),
     ]);

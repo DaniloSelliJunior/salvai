@@ -321,10 +321,11 @@ export type AssessmentRow = {
   weight: number | null;
   eventId: string | null;
   date: string | null;
+  hasGrade: boolean;
 };
 
 // Dated ones first, by date; then the ones without a date, by name.
-export function listCourseAssessments(db: Db, courseId: string): AssessmentRow[] {
+export function listCourseAssessments(db: Pick<Db, "select">, courseId: string): AssessmentRow[] {
   return db
     .select({
       id: assessments.id,
@@ -333,12 +334,14 @@ export function listCourseAssessments(db: Db, courseId: string): AssessmentRow[]
       weight: assessments.weight,
       eventId: assessments.eventId,
       date: events.date,
+      grade: assessments.grade,
     })
     .from(assessments)
     .leftJoin(events, eq(events.id, assessments.eventId))
     .where(eq(assessments.courseId, courseId))
     .orderBy(sql`${events.date} IS NULL`, asc(events.date), asc(assessments.nameKey))
-    .all();
+    .all()
+    .map(({ grade, ...row }) => ({ ...row, hasGrade: grade !== null }));
 }
 
 export type AssessmentResult =

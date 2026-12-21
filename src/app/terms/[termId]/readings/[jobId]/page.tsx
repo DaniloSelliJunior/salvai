@@ -16,7 +16,6 @@ import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { readingScreen, readingWait } from "@/domain/ai-reading";
 import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
-import { nameKey } from "@/domain/name-key";
 import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems, workloadReviewState } from "@/domain/reading-review";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -135,12 +134,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
             file={file}
             term={period}
             courses={courses}
-            takenNames={Object.fromEntries(
-              courses.map((course) => [
-                course.id,
-                listCourseAssessments(db, course.id).map((assessment) => nameKey(assessment.name)),
-              ]),
-            )}
+            existing={Object.fromEntries(courses.map((course) => [course.id, listCourseAssessments(db, course.id)]))}
             initialCourseId={draft.courseId}
             courseFlags={draft.courseFlags}
             initialItems={syllabusReviewItems(draft)}

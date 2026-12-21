@@ -20,6 +20,7 @@ const item = (key: string, values: Partial<SyllabusReviewItem>): SyllabusReviewI
   key,
   included: true,
   accepted: false,
+  resolution: null,
   name: key,
   kind: "exam",
   dateText: "15/04",
@@ -40,7 +41,7 @@ function renderReview(
       file={{ id: "m1", name: "plano.pdf", isPdf }}
       term={term}
       courses={[{ id: "c1", name: "Cálculo I", workloadHours: courseHours }]}
-      takenNames={{ c1: [] }}
+      existing={{ c1: [] }}
       initialCourseId="c1"
       courseFlags={[]}
       initialItems={items}
@@ -85,8 +86,8 @@ describe("SyllabusReview", () => {
       courseId: "c1",
       workload: "",
       items: [
-        { name: "P1", kind: "exam", date: "2027-04-15", weight: "30", page: 2 },
-        { name: "T1", kind: "assignment", date: "2027-04-15", weight: "", page: 2 },
+        { name: "P1", kind: "exam", date: "2027-04-15", weight: "30", page: 2, resolution: null },
+        { name: "T1", kind: "assignment", date: "2027-04-15", weight: "", page: 2, resolution: null },
       ],
     });
   });
