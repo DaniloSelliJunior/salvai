@@ -95,6 +95,7 @@ const assessment = (fields: Record<string, unknown>) => ({
 const syllabus = (fields: Record<string, unknown>) => ({
   courseName: "Cálculo I",
   professor: "Ana Souza",
+  workloadText: "60 horas-aula",
   assessments: [],
   gradingRule: { text: "Média = 0,3·P1 + 0,4·P2 + 0,3·T1. Aprovado com média 6,0.", page: 3 },
   absenceLimit: { text: "Frequência mínima de 75%.", page: 3 },

@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 pronta no código, falta conferir com um semestre real. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento, ainda sem telas. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
 
 ## O que a primeira versão vai fazer
 
@@ -31,6 +31,8 @@ cp .env.example .env       # configuração local (pasta dos dados, limite de en
 npm run db:migrate         # cria o banco em data/salvai.db
 npm run dev                # abre em http://127.0.0.1:3000
 ```
+
+Depois de um `git pull` que traga migração, rode `npm run db:migrate` de novo (o app avisa se faltar).
 
 Para a versão otimizada: `npm run build` e depois `npm start`. Testes: `npm test`. A lista completa de comandos está na seção 6 do [AGENTS.md](AGENTS.md).
 
@@ -71,7 +73,7 @@ O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deix
 
 ## Medir a leitura (`npm run ai:measure`)
 
-Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (nenhum dado real): um plano com um projeto de 4 sprints que pesam dentro dele, um plano sem datas, um plano com carga horária e frequência no texto e a imagem de um horário semanal.
+Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (nenhum dado real): um plano com um projeto de 4 sprints que pesam dentro dele, um plano sem datas, um plano com carga horária e frequência no texto (confere se as 60 horas não são trocadas por outro número) e a imagem de um horário semanal.
 
 1. Com a chave no `.env` e `AI_PROVIDER=gemini` (ou `AI_PROVIDER=gemini npm run ai:measure`), rode `npm run ai:measure`. São **quatro pedidos reais**, um por arquivo (com uma lista de modelos, cada troca é mais uma chamada).
 2. Para cada arquivo aparecem o modelo que respondeu (e os tentados antes), o tempo e uma linha por conferência: **certo** ou **ERRADO**, com o que a IA leu e o que era esperado. No fim, os totais.

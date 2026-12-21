@@ -28,6 +28,7 @@ export type Category =
   | "item solto"
   | "item a mais"
   | "texto copiado"
+  | "carga horária"
   | "horário lido"
   | "fim"
   | "local"
@@ -159,6 +160,21 @@ export function scoreSyllabus(draft: SyllabusDraft, testCase: SyllabusCase): Pic
       });
     }
   }
+
+  // Hours in the plan that are not the workload (each class, the absence
+  // limit) must not be taken for it; a plan without one must give none.
+  const hours = draft.workload?.hours ?? null;
+  const readAs = draft.workload?.text == null ? "não lida" : `lida como "${draft.workload.text}"`;
+  const hoursText = (value: number | null) => (value === null ? "vazia" : `${value} h`);
+  const workloadOk =
+    hours === expected.workloadHours && (expected.workloadHours !== null || draft.workload?.text == null);
+  checks.push({
+    category: "carga horária",
+    ok: workloadOk,
+    text: workloadOk
+      ? `carga horária: ${hoursText(hours)}`
+      : `carga horária: ${hoursText(hours)} (${readAs}), esperada ${hoursText(expected.workloadHours)}`,
+  });
 
   const notes = expected.notes.map(({ field, label, contains }) => {
     const text = draft[field]?.text ?? "";

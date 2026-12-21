@@ -2,7 +2,7 @@ import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
 
 // Values the AI copies as they are written in the file (times, dates,
-// weights), turned into data only when the text is unambiguous. Anything
+// weights, workload), turned into data only when the text is unambiguous. Anything
 // else stays unrecognized, and the draft marks [!] with the original text in
 // view (AGENTS.md, stage 2, step 6).
 
@@ -83,4 +83,18 @@ export function parseWeightText(text: string): WeightReading {
   if (!(result > 0 && result <= 1)) return { kind: "invalid" };
   // 0.125 stays 0.125 instead of 0.12500000000000003.
   return { kind: "weight", fraction: Math.round(result * 1e6) / 1e6 };
+}
+
+export type WorkloadReading = { kind: "workload"; hours: number } | { kind: "unrecognized" };
+
+// The workload of a course in whole hours: "60 h", "60h", "60 horas", "60
+// horas-aula" ("hora/aula" and "h/a" too), with or without "carga horária
+// (total)" before. An hora-aula counts as a full clock hour (AGENTS.md,
+// section 9, "Presença"). Credits ("4 créditos"), a bare "60", hours per week
+// and sums ("40 h + 20 h") depend on the rest of the plan: not recognized.
+const WORKLOAD = /^(?:carga\s+hor[áa]ria(?:\s+total)?\s*:?\s*)?(\d{1,4})\s*(?:horas?|hs?)(?:\s*[-\u2010-\u2013/\s]\s*a(?:ulas?)?)?\.?$/i;
+
+export function parseWorkloadText(text: string): WorkloadReading {
+  const hours = Number(WORKLOAD.exec(text.trim())?.[1] ?? 0);
+  return hours > 0 ? { kind: "workload", hours } : { kind: "unrecognized" };
 }

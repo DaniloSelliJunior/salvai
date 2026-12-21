@@ -3,7 +3,7 @@ import { DRAFT_SCHEMA_VERSION, type DraftFlag, brDate, percentText } from "./dra
 import type { TermPeriod } from "./generate-lessons";
 import { nameKey } from "./name-key";
 import type { AssessmentKind } from "./schemas";
-import { parseDateText, parseWeightText } from "./transcribed-values";
+import { parseDateText, parseWeightText, parseWorkloadText } from "./transcribed-values";
 
 // "Ler plano" draft: exams and assignments with ISO dates and weights as
 // fractions, only when the text is unambiguous; [!] set by the code. A date
@@ -31,7 +31,23 @@ export type SyllabusDraft = {
   // Kept for stage 3 as copied text with the page (section 8).
   gradingRule: LiteralText | null;
   absenceLimit: LiteralText | null;
+  // Stage 3, step 2. Missing in a draft saved before it.
+  workload?: WorkloadDraft;
 };
+
+// The workload as read and in whole hours; both null when the plan has none.
+export type WorkloadDraft = { text: string | null; hours: number | null; flags: DraftFlag[] };
+
+function readWorkload(text: string | null): WorkloadDraft {
+  if (text === null) return { text, hours: null, flags: [] };
+  const reading = parseWorkloadText(text);
+  if (reading.kind === "workload") return { text, hours: reading.hours, flags: [] };
+  return {
+    text,
+    hours: null,
+    flags: [{ code: "workload_unrecognized", message: `Carga horária não reconhecida: "${text}". Preencha à mão, em horas.` }],
+  };
+}
 
 // At most LITERAL_TEXT_MAX characters; a longer text is cut, with [!].
 export type LiteralText = { text: string; page: number | null; flags: DraftFlag[] };
@@ -164,6 +180,7 @@ export function buildSyllabusDraft(response: SyllabusResponse, context: Syllabus
     listFlags,
     gradingRule: literal(response.gradingRule),
     absenceLimit: literal(response.absenceLimit),
+    workload: readWorkload(response.workloadText),
   };
 }
 

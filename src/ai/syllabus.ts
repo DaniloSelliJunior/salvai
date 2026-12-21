@@ -8,6 +8,8 @@ import { type ParsedResponse, parseAiResponse, responseJsonSchema } from "./resp
 // into ISO dates and fractions only when that is unambiguous, and marks [!]
 // otherwise (src/domain/syllabus-draft.ts).
 //
+// The workload also comes as written and becomes hours in the draft (stage 3).
+//
 // Stage 2 saves only exams and assignments. The grading rule and the absence
 // limit are kept as literal text in the draft for stage 3. Topics are not read
 // now: no screen uses them, and a longer answer raises the chance of a cut
@@ -43,6 +45,7 @@ export const syllabusAssessmentResponseSchema = z.object({
 export const syllabusResponseSchema = z.object({
   courseName: optionalText(120),
   professor: optionalText(120),
+  workloadText: optionalText(60), // "60 h", "60 horas-aula", "4 créditos"
   assessments: z.array(syllabusAssessmentResponseSchema).max(40),
   gradingRule: literalSchema,
   absenceLimit: literalSchema,
@@ -55,6 +58,7 @@ export function syllabusInstructions(): string {
   return `Você lê o plano de ensino de uma disciplina de um estudante brasileiro e transcreve as avaliações.
 
 - courseName e professor: nome da disciplina e do professor, como aparecem no plano.
+- workloadText: a carga horária total da disciplina, só o valor com a unidade, como está escrito: "60 h", "60 horas-aula", "4 créditos". Não converta, não some e não calcule (nem a partir das aulas por semana ou do limite de faltas); se não está escrita, null.
 - assessments: cada prova ou trabalho avaliado, um item:
   - Etapas, sprints, entregas parciais ou partes de um mesmo trabalho NÃO são avaliações separadas: liste só o trabalho (por exemplo, "Projeto integrador"). Os pesos das etapas ficam apenas no texto de gradingRule.
   - name: nome como está no plano ("P1", "Trabalho final").

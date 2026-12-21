@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { closeReadingIn, findUserReading } from "../db/ai-jobs";
 import { insertAssessmentIn, insertSlotIn } from "../db/calendar";
@@ -156,7 +156,20 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
   inputs.forEach((input, index) =>
     insertAssessmentIn(tx, course, input, { materialId: material.id, page: items[index].page }),
   );
+  saveWorkload(tx, course.id, job.draft);
   return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count: inputs.length };
+}
+
+// The workload read from the plan (stage 3, step 2), from the draft saved by
+// the processor, never from the browser. Only fills an empty field: what the
+// student typed, or an earlier plan set, stays.
+function saveWorkload(tx: Tx, courseId: string, draft: unknown) {
+  const hours = readingDraft("syllabus", draft)?.workload?.hours;
+  if (typeof hours !== "number" || !Number.isInteger(hours) || hours <= 0) return;
+  tx.update(courses)
+    .set({ workloadHours: hours })
+    .where(and(eq(courses.id, courseId), isNull(courses.workloadHours)))
+    .run();
 }
 
 function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknown): ConfirmResult {

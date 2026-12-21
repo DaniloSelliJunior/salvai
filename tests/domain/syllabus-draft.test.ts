@@ -40,6 +40,17 @@ describe("buildSyllabusDraft", () => {
       flags: [],
     });
     expect(draft.absenceLimit?.text).toBe("Frequência mínima de 75%.");
+    expect(draft.workload).toEqual({ text: "60 horas-aula", hours: 60, flags: [] });
+  });
+
+  it("keeps the workload empty when the plan has none, and marks one it cannot read", async () => {
+    expect((await draftFrom(syllabusReplies.missingField)).workload).toEqual({ text: null, hours: null, flags: [] });
+    const credits = await draftFrom(JSON.stringify({ ...JSON.parse(syllabusReplies.good), workloadText: "4 créditos" }));
+    expect(credits.workload).toEqual({
+      text: "4 créditos",
+      hours: null,
+      flags: [{ code: "workload_unrecognized", message: 'Carga horária não reconhecida: "4 créditos". Preencha à mão, em horas.' }],
+    });
   });
 
   it("does not produce a draft from broken JSON", async () => {

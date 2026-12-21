@@ -39,6 +39,7 @@ function syllabus(list: Record<string, unknown>[]) {
     {
       courseName: "Cálculo I",
       professor: null,
+      workloadText: null,
       assessments: list.map(assessment) as never,
       gradingRule: null,
       absenceLimit: null,
@@ -273,7 +274,7 @@ describe("reviewSchedule", () => {
 describe("readingDraft", () => {
   it("opens a draft of this version and of the same flow, and nothing else", () => {
     const draft = buildSyllabusDraft(
-      { courseName: null, professor: null, assessments: [], gradingRule: null, absenceLimit: null },
+      { courseName: null, professor: null, workloadText: null, assessments: [], gradingRule: null, absenceLimit: null },
       { term, courses, materialCourseId: null },
     );
     expect(readingDraft("syllabus", draft)).toBe(draft);

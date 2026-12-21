@@ -13,8 +13,8 @@ const assessment = (name: string, kind: string | null, dateText: string | null, 
   weightText,
   page,
 });
-const plan = (assessments: unknown[], gradingRule: object | null = null, absenceLimit: object | null = null) =>
-  textReply(JSON.stringify({ courseName: null, professor: null, assessments, gradingRule, absenceLimit }));
+const plan = (assessments: unknown[], gradingRule: object | null = null, absenceLimit: object | null = null, workloadText: string | null = null) =>
+  textReply(JSON.stringify({ courseName: null, professor: null, workloadText, assessments, gradingRule, absenceLimit }));
 
 // What a perfect reading of each synthetic file looks like.
 const PERFECT = {
@@ -39,6 +39,7 @@ const PERFECT = {
     [assessment("P1", "exam", "16/10/2026", "40%", 2), assessment("P2", "exam", "11/12/2026", "60%", 2)],
     { text: "Média final = 0,4 x P1 + 0,6 x P2.", page: 2 },
     { text: "A frequência mínima é de 75% da carga horária. O estudante que faltar a mais de 15 horas...", page: 1 },
+    "60 horas",
   ),
   "horario-semanal": textReply(
     JSON.stringify({
@@ -72,7 +73,8 @@ describe("npm run ai:measure (fake providers only)", () => {
     const total = results.flatMap((result) => result.checks).length;
     expect(output).toContain(`conferências certas: ${total} de ${total}`);
     expect(output).toContain("tempo: 1,5 s");
-    expect(output).toContain("(só informação) carga horária (60 horas) junto do limite: não");
+    expect(output).toContain("certo   carga horária: 60 h");
+    expect(output).toContain("carga horária: 3 de 3");
     expect(output).toContain("(só informação) limite em horas (15 horas) junto do limite: sim");
     // The same requests as the app: the PDF or the image, and the course names.
     expect(provider.requests.map((request) => request.file.mimeType)).toEqual([
@@ -123,6 +125,14 @@ describe("npm run ai:measure (fake providers only)", () => {
     expect(output).toContain('ERRADO  "Prova final" lido a mais (não está no gabarito)');
     expect(output).toContain("sem data no plano: 2 de 3");
     expect(results[0].checks.some((check) => check.text === "regra de média: não foi copiada")).toBe(true);
+  });
+
+  it("flags a workload taken from another number, not read, or invented", async () => {
+    const wrong = async (only: "carga-horaria" | "sem-datas", workloadText: string | null) =>
+      (await run([plan([], null, null, workloadText)], { only })).output;
+    expect(await wrong("carga-horaria", "4 horas")).toContain('ERRADO  carga horária: 4 h (lida como "4 horas"), esperada 60 h');
+    expect(await wrong("carga-horaria", null)).toContain("ERRADO  carga horária: vazia (não lida), esperada 60 h");
+    expect(await wrong("sem-datas", "72 h")).toContain('ERRADO  carga horária: 72 h (lida como "72 h"), esperada vazia');
   });
 
   it("checks each slot of the timetable: missing, extra, end, place and the course link", async () => {

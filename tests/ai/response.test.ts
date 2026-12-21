@@ -69,7 +69,7 @@ describe("JSON Schema sent to the AI", () => {
     expect(parseAiResponse(scheduleResponseSchema, JSON.stringify({ slots: [slot] }))).toEqual({ ok: true, data: { slots: [slot] } });
 
     const assessment = { name: "P1", kind: null, dateText: null, weightText: null, page: null };
-    const answer = { courseName: null, professor: null, assessments: [assessment], gradingRule: null, absenceLimit: null };
+    const answer = { courseName: null, professor: null, workloadText: null, assessments: [assessment], gradingRule: null, absenceLimit: null };
     expect(parseAiResponse(syllabusResponseSchema, JSON.stringify(answer))).toEqual({ ok: true, data: answer });
     const wrong = { ...answer, assessments: [{ ...assessment, kind: "quiz" }] };
     expect(parseAiResponse(syllabusResponseSchema, JSON.stringify(wrong)).ok).toBe(false);

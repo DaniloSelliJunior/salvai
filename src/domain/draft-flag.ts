@@ -20,7 +20,8 @@ export type DraftFlagCode =
   | "weights_sum"
   | "course_mismatch"
   | "course_unmatched"
-  | "text_truncated";
+  | "text_truncated"
+  | "workload_unrecognized";
 
 export type DraftFlag = { code: DraftFlagCode; message: string };
 

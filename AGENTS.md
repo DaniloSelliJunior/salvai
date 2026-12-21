@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passo 1 feito ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 e 2 feitos ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -520,7 +520,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Unidade: hora de relógio.** Cada aula conta como 60 min por hora, mesmo que a faculdade use aula de 50 min. A hora de cada aula é a duração do horário cadastrado (08:00–12:00 = 4 h), arredondada para a hora inteira mais próxima (meia hora arredonda para cima: 3 h 30 min = 4 h; 3 h 20 min = 3 h), e pode ser editada aula a aula. **Sem campo de minutos por hora-aula** (decidido com o autor).
 - **Conta:** horas que podem faltar = (1 − presença mínima) × carga horária; faltas permitidas = piso(horas que podem faltar ÷ horas de cada aula). A tela mostra as horas que restam e o equivalente em aulas.
 - **Exemplo:** 60 h e presença mínima de 75% → 15 h podem faltar; com aulas de 4 h, 3 faltas.
-- Hoje, a leitura do plano (etapa 2) guarda só o texto do limite de faltas (`absenceLimit`), sem a carga horária: a etapa 3 precisa pedir a carga horária também.
+- A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
 ## 10. Diagramas UML
 
@@ -657,7 +657,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 | --- | --- | --- |
 | Classificar | arquivo + lista de disciplinas | tipo, disciplina e data da aula sugeridos |
 | Ler horário | imagem ou PDF | horários por disciplina |
-| Ler plano de ensino | PDF | avaliações (data e peso como escritos), regra de média e faltas como texto copiado (a etapa 2 salva só provas e trabalhos; o resto fica no rascunho). Tópicos: a etapa 4 lê o plano de novo |
+| Ler plano de ensino | PDF | avaliações (data e peso como escritos), carga horária como escrita, regra de média e faltas como texto copiado (a etapa 2 salva só provas e trabalhos; o resto fica no rascunho). Tópicos: a etapa 4 lê o plano de novo |
 | Ligar material | material + tópicos | tópicos relacionados, com página |
 | Contar a história | resumo anterior + material da aula | trecho da aula e ligação com o que veio antes |
 | Resumir tópico | trechos dos materiais | resumo com fontes |
@@ -678,7 +678,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 ### Como medir
 
-Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). **Resultado em 20/12/2026, só com o `gemini-helium`:** 68 de 68 conferências certas, com arquivos sintéticos (detalhes no fim da etapa 2, seção 13). Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
+Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). **Resultado em 20/12/2026, só com o `gemini-helium`:** 68 de 68 conferências certas, com arquivos sintéticos (detalhes no fim da etapa 2, seção 13). Desde o passo 2 da etapa 3 são 71 conferências (entrou a carga horária), **ainda não medidas com um modelo de verdade**. Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
 
 ## 12. Memória e RAG
 
@@ -862,7 +862,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Arquivos** (`src/ai/measure-cases.ts`), gerados pelo código a cada execução, sem nenhum dado real (nomes "Exemplo" e "Fulano"), no semestre fixo de 03/08/2026 a 18/12/2026:
      - **Pesos aninhados** (`pesos-aninhados`): P1 e P2 de 30% e um projeto de 40% com 4 sprints, cada uma com data e peso **dentro do projeto**. Certo: três avaliações; cada sprint lida como avaliação é "item solto". O projeto pode ficar sem data ou com a da última entrega.
      - **Sem datas** (`sem-datas`): P1, P2 e lista com peso e "data a definir", com o período do semestre escrito no cabeçalho. Qualquer data no rascunho é "data inventada".
-     - **Carga horária** (`carga-horaria`): "60 horas", "75%" e "15 horas" no texto da página 1, as provas na página 2. Confere o limite de faltas copiado e as páginas; a carga horária junto do texto copiado é "só informação", porque o esquema de hoje não a pede (seção 9, "Presença").
+     - **Carga horária** (`carga-horaria`): "60 horas", "75%" e "15 horas" no texto da página 1, as provas na página 2. Confere o limite de faltas copiado e as páginas; desde a etapa 3, também a carga horária (60 h), que não pode ser confundida com as "4 horas" de cada aula nem com as "15 horas" do limite.
      - **Horário semanal** (`horario-semanal`, PNG): grade de segunda a sexta em letras maiúsculas sem acento, como num print do sistema da faculdade, com duas disciplinas que o semestre já tem ("Cálculo I" e "Algoritmos e Programação", ligadas por `name_key`), uma nova ("Física Experimental") e uma aula que termina às 17:20.
    - **O que é conferido:** no plano, cada avaliação do gabarito (lida, data, peso, tipo e página), itens soltos, itens a mais e os trechos copiados (regra de média e limite de faltas, com a página); no horário, cada aula (lida pela disciplina, dia e início; fim, local e ligação com a disciplina existente ou nova) e aulas a mais. A disciplina é comparada por `nameKey()`, como no app.
    - **Arquivos sintéticos sem biblioteca** (`src/ai/synthetic-files.ts`): `textPdf()` escreve um PDF de várias páginas com Helvetica e `WinAnsiEncoding` (acentos do português; caractere fora do Latin-1 é recusado) e `GrayCanvas` desenha um PNG em tons de cinza com uma fonte de pixels 5×7 própria (maiúsculas sem acento, algarismos e `: - . /`). O `ai:check` passou a usar os mesmos geradores. Os testes conferem a tabela de referências do PDF, o PNG e que cada data e peso do gabarito está escrito no arquivo.
@@ -907,6 +907,13 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **`assessments`:** `grade` (0 ou mais), `max_grade` (maior que 0; vazia = a escala da regra), `missed` (prova perdida, padrão não) e `parent_component_id`, o ID do componente da regra de que a avaliação é item (a sprint dentro do projeto). Vazio = a avaliação é um componente. É texto, sem chave estrangeira, porque os componentes ficam no JSON da regra e um grupo como "Trabalhos" não é uma avaliação: conferir o ID é do código.
    - **`lessons`:** `attendance` (`attended`, `absent`, `partial`, `no_class`; vazia = não marcada) e `absence_hours` (inteiro, 0 ou mais).
    - **SQL editado à mão:** o gerado recriava as três tabelas (seção 4, "Conferir toda migração que recria tabela"). O teste aplica a migração num banco da etapa 2 com horários, aulas, avaliações, eventos e leitura aberta, e compara todas as linhas antes e depois.
+2. **Carga horária na leitura do plano** (feito em 21/12/2026), sem mudar a tela de revisão.
+   - **Resposta da IA:** `workloadText` (`src/ai/syllabus.ts`), o texto como está escrito ("60 h", "60 horas-aula", "4 créditos"), ou `null`. As instruções proíbem somar, converter ou calcular pelas aulas da semana ou pelo limite de faltas. O esquema enviado ao Gemini continua só com o formato.
+   - **`parseWorkloadText()`** (`src/domain/transcribed-values.ts`): aceita um número inteiro seguido de "h", "hs", "hora(s)", com ou sem "-aula", "/aula" ou "/a", e com ou sem "Carga horária (total):" antes. Hora-aula conta como hora cheia (seção 9). Recusa créditos, "60" solto, horas por semana, somas, faixas e número quebrado.
+   - **Rascunho:** campo `workload` (`text`, `hours`, `flags`), com `[!]` `workload_unrecognized` quando o texto não é reconhecido; plano sem carga horária fica vazio, sem `[!]`. O campo é opcional no tipo e `DRAFT_SCHEMA_VERSION` não mudou, para as leituras que já esperam revisão continuarem abrindo.
+   - **Confirmar** grava `courses.workload_hours` na mesma transação, com o valor do rascunho guardado (nunca do navegador), na disciplina escolhida na revisão e **só se ela ainda não tiver carga horária**.
+   - **Pendente para as telas:** hoje a revisão não mostra a carga horária lida nem o `[!]` dela, e ela é gravada mesmo assim ao confirmar. Isso fica em falta com os princípios 1 e 2 até a tela ganhar o campo editável.
+   - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
 
 ## 14. Decisões tomadas
 
@@ -1007,6 +1014,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Uma leitura aberta por material, garantida por índice único parcial | Dois cliques em "Ler plano" não gastam a cota duas vezes |
 | Toda data validada por `toDayNumber()` antes de entrar no banco | O `CHECK` só confere o formato `YYYY-MM-DD` e aceitaria 31/02 |
 | `term_id` com chaves compostas em horários e avaliações, como em eventos | O arquivo de origem e a disciplina ficam no mesmo semestre por garantia do banco, não só do código |
+| Carga horária do plano só preenche campo vazio | O que o estudante digitou vale mais que a leitura, e um segundo plano não troca o valor em silêncio |
 | Componente pai da avaliação como texto (o ID na regra), sem chave estrangeira | Os componentes ficam no JSON da regra, e um grupo ("Trabalhos") não é uma avaliação; o código confere o ID |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |

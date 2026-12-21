@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDateText, parseTimeText, parseWeightText } from "@/domain/transcribed-values";
+import { parseDateText, parseTimeText, parseWeightText, parseWorkloadText } from "@/domain/transcribed-values";
 
 const term = { startDate: "2026-08-03", endDate: "2026-12-11" };
 const crossing = { startDate: "2026-11-02", endDate: "2027-02-26" };
@@ -100,4 +100,37 @@ describe("parseWeightText", () => {
   ])("does not recognize %s", (text) =>
     expect(parseWeightText(text)).toEqual({ kind: "unrecognized" }),
   );
+});
+
+describe("parseWorkloadText", () => {
+  it.each([
+    ["60 h", 60],
+    ["60h", 60],
+    [" 60 hs ", 60],
+    ["60 horas", 60],
+    ["60 HORAS", 60],
+    ["60 horas-aula", 60],
+    ["72 horas/aula", 72],
+    ["60 horas aula", 60],
+    ["60 h/a", 60],
+    ["120 hora-aula", 120],
+    ["Carga horária: 60 h", 60],
+    ["carga horaria total: 60 horas", 60],
+  ])("reads %s as %i hours", (text, hours) => expect(parseWorkloadText(text)).toEqual({ kind: "workload", hours }));
+
+  it.each([
+    "60",
+    "4 créditos",
+    "4 créditos (60 h)",
+    "60 h semanais",
+    "4 h por semana",
+    "40 h + 20 h",
+    "60 a 72 horas",
+    "67,5 h",
+    "0 h",
+    "-60 h",
+    "sessenta horas",
+    "60 min",
+    "",
+  ])("does not recognize %j", (text) => expect(parseWorkloadText(text)).toEqual({ kind: "unrecognized" }));
 });

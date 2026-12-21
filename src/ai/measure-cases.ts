@@ -38,6 +38,7 @@ export type SyllabusCase = {
   file: () => AiFile;
   courseName: string; // the course the file is sent to
   expected: {
+    workloadHours: number | null; // null = the plan does not give it
     assessments: ExpectedAssessment[];
     // name_key words that must NOT become an assessment of their own
     // (stages that weigh inside a project).
@@ -115,6 +116,7 @@ const nestedWeights: SyllabusCase = {
       ],
     ]),
   expected: {
+    workloadHours: null,
     assessments: [
       { label: "P1", aliases: ["p1", "prova 1"], kind: "exam", date: "2026-09-25", weight: 0.3, page: 1 },
       { label: "P2", aliases: ["p2", "prova 2"], kind: "exam", date: "2026-11-27", weight: 0.3, page: 1 },
@@ -157,6 +159,7 @@ const noDates: SyllabusCase = {
       ],
     ]),
   expected: {
+    workloadHours: null,
     assessments: [
       { label: "P1", aliases: ["p1", "prova 1"], kind: "exam", date: null, weight: 0.35, page: 1 },
       { label: "P2", aliases: ["p2", "prova 2"], kind: "exam", date: null, weight: 0.35, page: 1 },
@@ -169,8 +172,8 @@ const noDates: SyllabusCase = {
 };
 
 // 3. Workload and attendance written in the text, on page 1; the assessments
-// on page 2. Stage 3 needs the workload (AGENTS.md, section 9, "Presença"),
-// which the current schema does not ask for: it is only reported.
+// on page 2. The hours of each class and of the absence limit are there to be
+// confused with the workload (stage 3, AGENTS.md, section 9, "Presença").
 const workload: SyllabusCase = {
   id: "carga-horaria",
   title: "Plano com carga horária e presença no texto",
@@ -198,6 +201,7 @@ const workload: SyllabusCase = {
       ],
     ]),
   expected: {
+    workloadHours: 60,
     assessments: [
       { label: "P1", aliases: ["p1", "prova 1"], kind: "exam", date: "2026-10-16", weight: 0.4, page: 2 },
       { label: "P2", aliases: ["p2", "prova 2"], kind: "exam", date: "2026-12-11", weight: 0.6, page: 2 },
@@ -208,7 +212,6 @@ const workload: SyllabusCase = {
       { field: "gradingRule", label: "regra de média", mustContain: ["0,6 x p2"], page: 2 },
     ],
     notes: [
-      { field: "absenceLimit", label: "carga horária (60 horas) junto do limite", contains: "60 horas" },
       { field: "absenceLimit", label: "limite em horas (15 horas) junto do limite", contains: "15 horas" },
     ],
   },
