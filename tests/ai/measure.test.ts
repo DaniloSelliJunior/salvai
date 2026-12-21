@@ -172,7 +172,7 @@ describe("npm run ai:measure (fake providers only)", () => {
     const output = lines.join("\n");
     expect(output).toContain("FALHOU: a chamada falhou: rate_limit");
     expect(output).toContain("FALHOU: A resposta da IA não é um JSON válido.");
-    expect(output).toContain("arquivos que falharam: pesos-aninhados, sem-datas");
+    expect(output).toContain("casos que falharam: pesos-aninhados, sem-datas");
     expect(results.filter((result) => result.failure === null)).toHaveLength(2);
   });
 
@@ -186,7 +186,7 @@ describe("npm run ai:measure (fake providers only)", () => {
     expect(output).toContain("Parado: O limite diário da IA acabou. Tente de novo mais tarde (em cerca de 12 h).");
     expect(output).toContain("Não rodaram (nada foi medido neles): sem-datas, carga-horaria, horario-semanal.");
     expect(output).not.toContain("FALHOU");
-    expect(output).not.toContain("arquivos que falharam");
+    expect(output).not.toContain("casos que falharam");
   });
 
   it("says which model answered each file, and which were tried before it", async () => {

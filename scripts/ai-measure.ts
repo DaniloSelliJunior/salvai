@@ -6,15 +6,18 @@
 //
 //   npm run ai:measure                          all the cases
 //   npm run ai:measure -- --only sem-datas      one case
+//   npm run ai:measure -- --regras              the text cases of "Propor regra com IA" (five calls)
 //   npm run ai:measure -- --save-files pasta    also writes the files, to look at them
 //
-// It never prints the key; what it prints was read from synthetic files.
+// --regras goes with --only; without it, those cases never run, so the usual
+// measurement spends the same calls as before. It never prints the key; what it prints was read from synthetic files.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseAiProvider } from "../src/ai/choose-provider";
 import { runMeasure } from "../src/ai/measure";
 import { MEASURE_CASES } from "../src/ai/measure-cases";
+import { RULE_CASES } from "../src/ai/measure-rules";
 import { UnconfiguredAiProvider } from "../src/ai/unconfigured-provider";
 import { loadEnvFiles } from "./load-env";
 
@@ -44,9 +47,11 @@ async function main() {
     return;
   }
   const only = option("--only");
-  const count = only ? 1 : MEASURE_CASES.length;
-  console.log(`Medindo a leitura: ${count} arquivo(s) sintético(s), uma chamada cada.`);
-  const results = await runMeasure(provider, (line) => console.log(line), { only });
+  const rules = process.argv.includes("--regras");
+  const cases = rules ? RULE_CASES : MEASURE_CASES;
+  const count = only ? 1 : cases.length;
+  console.log(`Medindo a ${rules ? "proposta da regra" : "leitura"}: ${count} ${rules ? "texto" : "arquivo"}(s) sintético(s), uma chamada cada.`);
+  const results = await runMeasure(provider, (line) => console.log(line), { only, cases });
   process.exitCode = results.length > 0 && results.every((result) => !result.failure) ? 0 : 1;
 }
 

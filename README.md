@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: cada disciplina tem as abas Visão geral, Notas (média, situação e quanto falta) e Presença (aula a aula); o editor de regras vem depois. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: cada disciplina tem as abas Visão geral, Notas (média, situação e quanto falta) e Presença (aula a aula); o editor da regra de média aceita uma proposta da IA, que só vale depois de conferida e salva. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
 
 ## O que a primeira versão vai fazer
 
@@ -81,6 +81,7 @@ Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (ne
 4. Um arquivo que deu 429 ou 503 (em todos os modelos da lista) aparece como "FALHOU": rode de novo só ele, com `npm run ai:measure -- --only <nome>` (os nomes aparecem entre colchetes).
    - Se a cota do dia acabou (no plano grátis, 20 pedidos por dia no `gemini-3.8-flash`), a medição para e diz em quantas horas tentar. Cada leitura do app gasta pelo menos 1 pedido, e a medição gasta 4: não rode a medição no mesmo dia em que for ler arquivos de verdade.
 5. Para abrir os arquivos que a IA leu: `npm run ai:measure -- --save-files /tmp/salvai-casos`.
+6. Para medir o botão "Propor regra com IA": `npm run ai:measure -- --regras`. São **mais cinco pedidos**, só de texto (cinco regras de média inventadas), e por isso ficam fora da medição normal. No caso `regra-ausente` o texto não traz regra: qualquer valor é inventado.
 
 ## Testar a revisão da leitura sem IA (`AI_PROVIDER=fake`)
 

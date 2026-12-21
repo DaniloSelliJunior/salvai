@@ -2,7 +2,9 @@ import { brDate } from "@/domain/draft-flag";
 import { nameKey } from "@/domain/name-key";
 import { type ScheduleDraft, buildScheduleDraft } from "@/domain/schedule-draft";
 import { type SyllabusDraft, buildSyllabusDraft } from "@/domain/syllabus-draft";
+import { parseGradingRuleResponse, requestGradingRule } from "./grading-rule";
 import { MEASURE_CASES, MEASURE_TERM, type MeasureCase, type ScheduleCase, type SyllabusCase } from "./measure-cases";
+import { type RuleCase, scoreRule } from "./measure-rules";
 import { AiDailyLimitError, AiError, type AiModelAttempt, type AiProvider, describeAttempt } from "./provider";
 import { dailyLimitMessage } from "@/domain/ai-retry";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
@@ -13,7 +15,8 @@ import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 // instructions and schema, the Zod check and the draft normalization), and
 // compares the draft with the answer key. It prints the time, one line per
 // check and the totals. Run by hand by the author: with Gemini it spends one
-// call of the quota per file. The tests never call it with a real provider.
+// call of the quota per file. With `-- --regras` it runs the text cases of
+// measure-rules.ts instead ("Propor regra com IA"). The tests never call it with a real provider.
 //
 // What is read from the synthetic files can be printed (nothing in them is
 // real); the key never is, and it never reaches this code.
@@ -32,7 +35,16 @@ export type Category =
   | "horário lido"
   | "fim"
   | "local"
-  | "disciplina";
+  | "disciplina"
+  | "escala"
+  | "aprovação"
+  | "componente"
+  | "nota mínima"
+  | "grupo"
+  | "parte"
+  | "descarte"
+  | "substitutiva"
+  | "recuperação";
 
 export type Check = { category: Category; ok: boolean; text: string };
 
@@ -253,30 +265,38 @@ const courseId = (index: number) => `curso-${index + 1}`;
 
 async function measureCase(
   provider: AiProvider,
-  testCase: MeasureCase,
+  testCase: MeasureCase | RuleCase,
   now: () => number,
   onAttempt: (attempt: AiModelAttempt) => void,
 ): Promise<CaseResult> {
   const base = { id: testCase.id, title: testCase.title };
-  const file = testCase.file();
+  const send = () => {
+    if (testCase.flow === "rule") return requestGradingRule(provider, { text: testCase.text, onAttempt });
+    const file = testCase.file();
+    return testCase.flow === "schedule"
+      ? requestSchedule(provider, { file, courseNames: testCase.courseNames, onAttempt })
+      : requestSyllabus(provider, { file, onAttempt });
+  };
   const started = now();
   let text: string;
   try {
-    text =
-      testCase.flow === "schedule"
-        ? await requestSchedule(provider, { file, courseNames: testCase.courseNames, onAttempt })
-        : await requestSyllabus(provider, { file, onAttempt });
+    text = await send();
   } catch (error) {
     const ms = now() - started;
     if (error instanceof AiDailyLimitError) throw new DailyLimitReached(error.retryAfterMs ?? null);
     if (!(error instanceof AiError)) return { ...base, ms, failure: "erro inesperado", checks: [], notes: [] };
     const status = error.httpStatus ? ` (HTTP ${error.httpStatus})` : "";
-    // The provider's explanation is fine here: the files are synthetic.
+    // The provider's explanation is fine here: what was sent is synthetic.
     const detail = error.detail ? `. Google: ${error.detail}` : "";
     return { ...base, ms, failure: `a chamada falhou: ${error.kind}${status}${detail}`, checks: [], notes: [] };
   }
   const ms = now() - started;
 
+  if (testCase.flow === "rule") {
+    const parsed = parseGradingRuleResponse(text);
+    if (!parsed.ok) return { ...base, ms, failure: parsed.message, checks: [], notes: [] };
+    return { ...base, ms, failure: null, ...scoreRule(parsed.data, testCase) };
+  }
   if (testCase.flow === "schedule") {
     const parsed = parseScheduleResponse(text);
     if (!parsed.ok) return { ...base, ms, failure: parsed.message, checks: [], notes: [] };
@@ -306,10 +326,10 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 export async function runMeasure(
   provider: AiProvider,
   print: (line: string) => void,
-  options: { only?: string; cases?: MeasureCase[]; now?: () => number } = {},
+  options: { only?: string; cases?: (MeasureCase | RuleCase)[]; now?: () => number } = {},
 ): Promise<CaseResult[]> {
   const now = options.now ?? (() => performance.now());
-  const all = options.cases ?? MEASURE_CASES;
+  const all: (MeasureCase | RuleCase)[] = options.cases ?? MEASURE_CASES;
   const cases = options.only ? all.filter((testCase) => testCase.id === options.only) : all;
   if (cases.length === 0) {
     print(`Nenhum caso com o nome "${options.only}". Casos: ${all.map((testCase) => testCase.id).join(", ")}.`);
@@ -364,7 +384,7 @@ export async function runMeasure(
     else print(`  ${category}: ${right} de ${inCategory.length}`);
   }
   const failed = results.filter((result) => result.failure);
-  if (failed.length > 0) print(`  arquivos que falharam: ${failed.map((result) => result.id).join(", ")}`);
+  if (failed.length > 0) print(`  casos que falharam: ${failed.map((result) => result.id).join(", ")}`);
   const total = checks.length;
   print(`  conferências certas: ${checks.filter((check) => check.ok).length} de ${total}`);
   print(`  tempo total: ${seconds(results.reduce((sum, result) => sum + result.ms, 0))}`);

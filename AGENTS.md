@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas e editor da regra de média prontos; falta a leitura da regra do plano pela IA e "Simular nota" ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas, editor da regra de média e "Propor regra com IA" prontos; falta "Simular nota" ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -132,7 +132,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 - **Conferido em 10/12/2026 e de novo em 20/12/2026, no passo 11** (documentação em `aistudio.google.com/docs`; os endereços antigos `ai.google.dev/gemini-api/docs` redirecionam para lá). Conferir de novo antes de mexer no provedor:
   - SDK `@google/genai` 3.9.0 (no passo 11, instalado o 3.12.0; o que mudou está no item "Revisto em 20/12/2026", abaixo), exige Node 22 ou mais novo (o projeto já usa 22). O pacote antigo `@google/generative-ai` está descontinuado. O SDK recomenda a Interactions API (`ai.interactions.create()`) para código novo. A página da Interactions API diz que ela está **estável (GA) desde junho de 2026**; o `generateContent` passou a ser chamado de legado, mas continua suportado.
   - Modelos estáveis com camada gratuita: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` e `gemini-3.1-flash-lite`. O modelo fica numa variável (`GEMINI_MODEL`, padrão `gemini-3.8-flash`), para trocar sem mexer no código; desde o passo 15, ela aceita uma lista na ordem de preferência, com troca automática (item "Lista de modelos", abaixo). Os limites gratuitos (pedidos por minuto e por dia) não estão na documentação: aparecem no painel do AI Studio do projeto. A cota diária zera à meia-noite do horário do Pacífico (madrugada no Brasil). **Medido pelo autor em 20/12/2026:** 20 pedidos por dia no `gemini-3.8-flash` (o 429 dizia "limit: 20 requests per day").
-  - **Conta da cota diária:** cada clique em "Propor regra com IA" gasta 1 chamada, sem nova tentativa; cada leitura gasta 1, mais 1 se a resposta vier fora do formato (e cada nova tentativa depois de um erro de rede ou servidor pode gastar mais uma); o `ai:check` gasta 4 e o `ai:measure` 4. Com uma lista de modelos (passo 15), cada troca é mais uma chamada, mas na cota do outro modelo: a cota é por modelo. Com 20 por dia, **evitar rodar o `ai:measure` (ou o `ai:check`) e leituras reais no mesmo dia.**
+  - **Conta da cota diária:** cada clique em "Propor regra com IA" gasta 1 chamada, sem nova tentativa; cada leitura gasta 1, mais 1 se a resposta vier fora do formato (e cada nova tentativa depois de um erro de rede ou servidor pode gastar mais uma); o `ai:check` gasta 4, o `ai:measure` 4 e o `ai:measure -- --regras` 5. Com uma lista de modelos (passo 15), cada troca é mais uma chamada, mas na cota do outro modelo: a cota é por modelo. Com 20 por dia, **evitar rodar o `ai:measure` (ou o `ai:check`) e leituras reais no mesmo dia.**
   - PDF: até 1.000 páginas e 50 MB. Imagens: JPEG, PNG e WebP aceitos. Pedido com arquivo embutido (base64): no máximo 20 MB no total, e o base64 aumenta o arquivo em um terço; acima disso, só pela Files API (gratuita, guarda o arquivo por 48 horas, esperar o estado `ACTIVE` antes de usar). **A etapa 2 não usa a Files API:** a leitura com IA aceita arquivos de até 14 MB, embutidos no pedido (14 MB viram uns 18,7 MB em base64, sobrando espaço para as instruções e o esquema). Acima disso, a tela diz "grande demais para leitura automática; cadastre à mão". A Files API entra quando fizer falta.
   - Saída estruturada: JSON Schema (um subconjunto), gerado do Zod por `z.toJSONSchema`. Vai só o formato, sem limites: limites demais fazem a API recusar o pedido com 400 (confirmado em 20/12/2026, passo 11 da seção 13). O Zod confere os limites na resposta.
   - Erros: 429 (limite), 500 e 503 pedem nova tentativa com espera crescente e um pouco de aleatoriedade; 400, 402 e 403 não devem ser repetidos. A documentação não promete um tempo de espera na resposta do 429. Na prática, a mensagem traz "Please retry in 11h4m11s" e, no limite diário, "per day" (passo 14).
@@ -264,7 +264,7 @@ Requisitos: Node 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` s
 | `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
 | `npm run lint` | Confere o código com o ESLint |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, o modelo que respondeu e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota (mais uma por troca de modelo); os testes automáticos nunca o rodam |
-| `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
+| `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --regras` troca os arquivos pelos cinco textos de regra de média ("Propor regra com IA", cinco chamadas); `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
 | `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
 
 - Se o app disser que faltam migrações, rode `npm run db:migrate`.
@@ -564,6 +564,7 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
   - **Ligação só por nome idêntico** (`nameKey()`), e cada avaliação uma vez. "Lista 1" e "Lista 2" para o componente "Listas" são só citadas no "Confira" (mesmo começo, também no singular). Plano que divide um trabalho em partes, com uma avaliação só para o trabalho todo: liga o trabalho e avisa que entra uma nota só.
   - **Substitutiva e recuperação** aparecem só se o texto as cita. O que ele não diz (modo, documento, faixa, presença) não vem escolhido. A presença só é exigida se a disciplina tem presença mínima.
   - `remainingFlags()` tira o "Confira" do campo que mudou.
+  - **A medição (`--regras`) passa por esta mesma função,** sem avaliações: mede o que a IA leu, não a ligação, que é do código.
 - **Substitutiva:** `replaces_missed` só entra no lugar de uma prova marcada como perdida (uma prova só: a primeira perdida na ordem da regra; as outras contam zero); `replaces_lowest` entra no lugar da menor nota; `replaces_missed_or_lowest` entra no lugar da prova perdida, se houver uma entre os componentes citados, e senão no lugar da menor nota (decidido com o autor). **Vale a maior das duas** (`onlyIfHigher`, padrão `true`, decidido com o autor); com `false`, a substitutiva entra mesmo sendo menor. Prova perdida sem substitutiva que a cubra conta zero; com ela, fica pendente.
 - **Complementar** (nas telas, sempre "Recuperação"; `complementary` é só o nome no código e no banco): só com todas as notas lançadas, a média dentro da faixa (as duas pontas incluídas) e a frequência atendida. Nota igual ou maior que a de aprovação leva a média a `setAverageTo`; abaixo disso, a média continua a de antes.
 - **`computeGrades()`** devolve a média parcial (só do que já tem nota, e a tela diz isso), os pontos acumulados (soma de peso × nota), quanto do peso já tem nota, a média final (só com todas as notas), a situação, os motivos e os mínimos pendentes. Pesos que não somam 100% não quebram: a média segue a proporção, com um aviso nos motivos.
@@ -757,6 +758,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 - **Exceção: limite diário.** Um 429 que diz "per day", ou que pede para esperar mais de 1 hora, primeiro passa para o próximo modelo da lista (`GEMINI_MODEL`, passo 15); quando não sobra nenhum, vai direto para "falhou", com a mensagem "O limite diário da IA acabou. Tente de novo mais tarde (em cerca de N h)." Esperas de minutos não adiantam. "Tentar de novo" continua lá.
 - **Propor regra de média** (`src/ai/grading-rule.ts`): todo valor vem como texto escrito ("30%", "3"), e quem converte é o código. O que o texto não diz vem `null`, inclusive "exige documento" e "vale no lugar de quê". O trecho vai entre `<<<TEXTO>>>` e `<<<FIM>>>`; sinais `<<<` e `>>>` que já estejam nele são retirados. O esquema tem só três níveis, para o Gemini não o recusar.
 - **Erros da proposta:** as frases fixas de `ai-retry.ts` para falta de provedor, chave recusada, limite diário e pedido recusado; "A IA não respondeu agora. Tente de novo em alguns minutos." para rede, servidor e limite por minuto; "A IA respondeu fora do formato. Tente de novo ou monte a regra à mão.".
+- **Medição da proposta** (`ai:measure -- --regras`): média ponderada, grupo com descarte, substitutiva com atestado, recuperação com faixa e um texto sem regra. O que o texto não diz só está certo se veio `null`. A frase `notes` aparece no relatório, mas não conta: as instruções a pedem quando algo não está claro.
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
 - Resolver lista: duas resoluções independentes; divergência marca o item como duvidoso.
@@ -765,7 +767,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 ### Como medir
 
-Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). **Resultado em 20/12/2026, só com o `gemini-helium`:** 68 de 68 conferências certas, com arquivos sintéticos (detalhes no fim da etapa 2, seção 13). Desde o passo 2 da etapa 3 são 71 conferências (entrou a carga horária), **ainda não medidas com um modelo de verdade**. Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
+Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). **Resultado em 20/12/2026, só com o `gemini-helium`:** 68 de 68 conferências certas, com arquivos sintéticos (detalhes no fim da etapa 2, seção 13). Desde o passo 2 da etapa 3 são 71 conferências (entrou a carga horária), **ainda não medidas com um modelo de verdade**. A proposta da regra é medida à parte, com `--regras` (cinco textos inventados, `src/ai/measure-rules.ts`), **também ainda sem medição real**. Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
 
 ## 12. Memória e RAG
 
@@ -1000,7 +1002,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Rascunho:** campo `workload` (`text`, `hours`, `page`, `flags`), com `[!]` `workload_unrecognized` quando o texto não é reconhecido; plano sem carga horária fica vazio, sem `[!]`. O campo é opcional no tipo e `DRAFT_SCHEMA_VERSION` não mudou, para as leituras que já esperam revisão continuarem abrindo.
    - **Confirmar** grava `courses.workload_hours` na mesma transação, com o valor que o estudante deixou no campo da revisão (validado de novo no servidor), na disciplina escolhida na revisão e **só se ela ainda não tiver carga horária**.
    - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
-3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) também fica para depois.
+3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) é o item 10.
 4. **Regra de presença** (feito em 21/12/2026), código puro em `src/domain/attendance.ts`: `lessonHours()` (duração arredondada, no mínimo 1 h) e `attendanceSummary()` (horas que podem faltar, faltadas e restantes, faltas permitidas e restantes, situação). Também devolve a frequência que o `computeGrades()` recebe. "Faltei parte" conta no máximo as horas da aula. Regras na seção 9.
 5. **Migração 0007 e ajustes do domínio** (passo 4b, 21/12/2026), com as decisões do autor, sem tela nova.
    - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
@@ -1036,10 +1038,10 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Ação** `proposeGradingRuleAction(courseId)` (`src/actions/rule-proposal.ts`): recebe só a disciplina, lê o texto no banco (`findCourseGrades().planRule`), confere o dono e faz **uma** chamada, com limite de 60 s, sem fila, sem `ai_jobs` e sem nova tentativa. Devolve a resposta conferida pelo Zod; a conversão é no navegador, porque depende do que está na tela. Nada é gravado; o log leva só o modelo e o resultado.
    - **O mesmo provedor das leituras** (`src/services/propose-grading-rule.ts`): o `instrumentation-node.ts` cria um provedor só, e a ação o alcança por uma função em `globalThis`, como o `wakeAiProcessor()`. A função devolve dados simples, e não o provedor: as classes de erro são compiladas nos dois pacotes, e um `instanceof` entre eles falharia. Assim a memória dos modelos sem cota vale para os dois. **Mudou isso, reinicie o `npm run dev`.**
    - **Tela:** `PlanText` (texto, botão e perguntas), `ProposalNotice` e a etiqueta "Confira" em `fields.tsx`. O aviso de privacidade do envio virou um componente comum, `AiPrivacyDialog`.
+   - **Medição:** `ai:measure -- --regras`, com o gabarito em `src/ai/measure-rules.ts` (seção 11). Não foi rodada com um modelo de verdade.
    - **Aviso de privacidade:** sem o aceite, a ação responde `privacy_required`, e a tela mostra o aviso e o grava com `acceptAiPrivacyAction()` antes de pedir de novo. É raro: quem tem o texto da regra já fez uma leitura.
 
 **Pendências para os passos 5 a 9 (telas),** além das perguntas da seção 15:
-- **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
 - **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
 
@@ -1208,6 +1210,11 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Presença em hora de relógio, com a duração da aula arredondada para a hora inteira e editável; sem minutos por hora-aula | Simples de entender e de conferir; quem tem aula de 50 min corrige a aula à mão |
 | `src/app/error.tsx` com o `tonto`, sem mostrar o erro | Em produção o Next só manda um código; o motivo fica no terminal, e a página diz isso |
 | `AI_PROVIDER=fake` liga um provedor de demonstração, só para teste manual local | Dá para usar e mostrar a tela de revisão antes do provedor real, sem chave nem internet; os testes automáticos seguem com o provedor programado |
+| Proposta da regra: uma tentativa só, sem fila | O estudante está na tela esperando, e cada chamada gasta a cota do dia; ele decide se tenta de novo |
+| Proposta da regra só com o texto já copiado do plano, sem o arquivo | Pedido menor, menos dado enviado ao Google, e a IA não precisa ler o PDF de novo |
+| A proposta liga avaliação a componente só por nome idêntico | Uma ligação errada mudaria a média sem ninguém notar; o parecido vira "Confira" |
+| A proposta preenche o editor e nunca é gravada sozinha | Princípio 1: só "Salvar regra" grava, pela mesma ação de sempre |
+| Casos de regra do `ai:measure` atrás de `--regras` | A medição normal continua gastando 4 chamadas das 20 do dia |
 
 ## 15. Em aberto
 
@@ -1226,6 +1233,12 @@ Decidir com o autor antes da etapa indicada.
 **Limite conhecido:** a origem (arquivo e página) é uma só por avaliação e acompanha a data; um peso trocado pelo plano não guarda de que arquivo veio.
 
 **Limite conhecido:** o aviso "Os pesos somam X%, não 100%." da revisão soma só os itens da leitura. Não considera as avaliações que a disciplina já tem e que o plano não cita.
+
+**Limite conhecido:** a proposta da regra não liga sozinha uma avaliação com nome diferente do componente ("Prova 1" e "P1"): o estudante liga no editor.
+
+**Limite conhecido:** a proposta da regra usa só o texto copiado do plano (até 1.500 caracteres), não o arquivo. O que a leitura do plano não copiou, ela não vê.
+
+**Limite conhecido:** o Next roda uma Server Function por vez em cada aba; salvar a regra enquanto a IA ainda responde espera a resposta (até 60 s).
 
 ### Ideias registradas
 
