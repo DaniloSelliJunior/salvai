@@ -22,6 +22,7 @@ export default async function CourseGradesPage({ params }: PageProps<"/terms/[te
     <PageBody>
       <CourseGrades
         courseId={courseId}
+        gradesHref={`/terms/${termId}/courses/${courseId}/grades`}
         term={{ startDate: term.startDate, endDate: term.endDate }}
         assessments={found.assessments}
         rule={found.rule}

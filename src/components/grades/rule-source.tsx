@@ -1,20 +1,34 @@
-import { BookOpen, Info, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, CircleCheck, Info, Pencil, TriangleAlert } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-const NOTICE =
+export type PlanRuleText = { text: string; page: number | null; materialId: string };
+
+// Soft yellow, "check this".
+export const NOTICE =
   "flex items-start gap-2 rounded-[14px] border border-highlight-edge bg-highlight-soft px-4 py-3 text-[15px] [&>svg]:mt-0.5 [&>svg]:size-[18px] [&>svg]:shrink-0";
 const LONG = 240;
 
 // Where the rule in use comes from: the default one is announced, never
-// passed off as the plan's; and the text copied from the plan, as text.
+// passed off as the plan's; "Editar regra" opens the editor; and the text copied from the plan, as text.
 export function RuleSource({
   isDefaultRule,
   savedRuleInvalid,
   planRule,
+  editHref,
 }: {
   isDefaultRule: boolean;
   savedRuleInvalid: boolean;
-  planRule: { text: string; page: number | null; materialId: string } | null;
+  planRule: PlanRuleText | null;
+  editHref: string;
 }) {
+  const edit = (
+    <Link href={editHref} className={cn(buttonVariants({ variant: "outline" }))}>
+      <Pencil aria-hidden />
+      Editar regra
+    </Link>
+  );
   return (
     <div className="grid gap-3">
       {savedRuleInvalid && (
@@ -23,20 +37,29 @@ export function RuleSource({
           <span className="min-w-0">A regra salva desta disciplina não pôde ser lida. A conta usa a regra padrão, e a regra salva não foi apagada.</span>
         </p>
       )}
-      {isDefaultRule && (
-        <p className={NOTICE}>
+      {isDefaultRule ? (
+        <div className={`${NOTICE} max-sm:flex-wrap sm:items-center`}>
           <Info aria-hidden />
-          <span className="min-w-0">
+          <p className="min-w-56 flex-1">
             Regra padrão: média ponderada das avaliações, aprovação com 6,0. O plano de ensino pode ter outras regras.
-          </span>
-        </p>
+          </p>
+          {edit}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-[15px] font-semibold">
+            <CircleCheck className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+            Regra salva
+          </p>
+          {edit}
+        </div>
       )}
       {planRule && <PlanRule {...planRule} />}
     </div>
   );
 }
 
-function PlanRule({ text, page, materialId }: { text: string; page: number | null; materialId: string }) {
+function PlanRule({ text, page, materialId }: PlanRuleText) {
   const source = page !== null && (
     <>
       {" "}

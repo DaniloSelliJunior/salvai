@@ -4,7 +4,7 @@ import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
 import { AssessmentActions } from "@/components/grades/assessment-actions";
 import { GradesSummary } from "@/components/grades/grades-summary";
 import { GradesTable } from "@/components/grades/grades-table";
-import { RuleSource } from "@/components/grades/rule-source";
+import { type PlanRuleText, RuleSource } from "@/components/grades/rule-source";
 import { EmptyState } from "@/components/layout/empty-state";
 import { SectionTitle } from "@/components/layout/page-header";
 import type { AttendanceInput } from "@/domain/grading/compute-grades";
@@ -24,6 +24,7 @@ export function weightSummary(assessments: readonly { weight: number | null }[])
 // The content of the "Notas" screen of a course (AGENTS.md, section 7.6).
 export function CourseGrades({
   courseId,
+  gradesHref,
   term,
   assessments,
   rule,
@@ -33,12 +34,13 @@ export function CourseGrades({
   attendance,
 }: {
   courseId: string;
+  gradesHref: string;
   term: { startDate: string; endDate: string };
   assessments: ViewAssessment[];
   rule: GradingRule | null;
   isDefaultRule: boolean;
   savedRuleInvalid: boolean;
-  planRule: { text: string; page: number | null; materialId: string } | null;
+  planRule: PlanRuleText | null;
   attendance: AttendanceInput;
 }) {
   const add = <AssessmentDialog action={createAssessmentAction.bind(null, courseId)} term={term} />;
@@ -53,6 +55,8 @@ export function CourseGrades({
     );
 
   const byId = new Map(assessments.map((assessment) => [assessment.id, assessment]));
+  // The weights in use: with a saved rule, the ones of its components.
+  const weighed = rule && !isDefaultRule ? rule.components : assessments;
   const view = buildGradesView(rule, assessments, isDefaultRule, attendance);
   return (
     <>
@@ -60,7 +64,7 @@ export function CourseGrades({
       <section id="avaliacoes" className="grid scroll-mt-6 gap-4">
         <SectionTitle
           icon={<ClipboardCheck />}
-          description={["A nota é salva ao sair do campo.", weightSummary(assessments)].filter(Boolean).join(" ")}
+          description={["A nota é salva ao sair do campo.", weightSummary(weighed)].filter(Boolean).join(" ")}
           action={add}
         >
           Avaliações
@@ -69,7 +73,7 @@ export function CourseGrades({
           groups={view.groups}
           actions={(id) => <AssessmentActions courseId={courseId} term={term} assessment={byId.get(id)!} />}
         />
-        <RuleSource isDefaultRule={isDefaultRule} savedRuleInvalid={savedRuleInvalid} planRule={planRule} />
+        <RuleSource isDefaultRule={isDefaultRule} savedRuleInvalid={savedRuleInvalid} planRule={planRule} editHref={`${gradesHref}/rule`} />
       </section>
     </>
   );

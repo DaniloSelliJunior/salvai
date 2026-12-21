@@ -38,12 +38,13 @@ export function CourseTabs({ courseHref }: { courseHref: string }) {
       <nav ref={bar} aria-label="Abas da disciplina" className="relative flex gap-2 overflow-x-auto px-6 py-1">
         {TABS.map(({ path, text, Icon }) => {
           const href = `${courseHref}${path}`;
-          const current = pathname === href;
+          // A page inside a tab (the rule editor, in "Notas") keeps it current.
+          const current = pathname === href || (path !== "" && pathname.startsWith(`${href}/`));
           return (
             <Link
               key={text}
               href={href}
-              aria-current={current ? "page" : undefined}
+              aria-current={pathname === href ? "page" : current ? "true" : undefined}
               className={choiceStyle(current, "h-11 shrink-0 gap-2 px-4 whitespace-nowrap")}
             >
               {current ? <Check className="size-[18px]" aria-hidden /> : <Icon className="size-[18px]" aria-hidden />}

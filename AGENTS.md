@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, regras prontas (passos 1 a 4b) e telas de notas e de presença prontas (passo 5, parte 1, e passo 6); falta o editor de regras ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas e editor da regra de média prontos; falta a leitura da regra do plano pela IA e "Simular nota" ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -360,7 +360,7 @@ Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendár
 ```
 
 - **Cabeçalho e barra de abas num layout só** (`src/app/terms/[termId]/courses/[courseId]/layout.tsx`): selo, nome, professor, "Renomear" e "Enviar arquivo", e logo abaixo a barra (`CourseTabs`, `src/components/courses/course-tabs.tsx`).
-- **Cada aba é uma rota:** "Visão geral" (`/terms/[termId]/courses/[courseId]`), "Notas" (`.../grades`, seção 7.6) e "Presença" (`.../attendance`, seção 7.6). Recarregar, voltar e abrir em nova aba do navegador funcionam. **Só aparecem abas que existem:** Mapa mental, Chat e prática e História entram na barra quando forem construídas.
+- **Cada aba é uma rota:** "Visão geral" (`/terms/[termId]/courses/[courseId]`), "Notas" (`.../grades`, seção 7.6) e "Presença" (`.../attendance`, seção 7.6). Recarregar, voltar e abrir em nova aba do navegador funcionam. **Só aparecem abas que existem:** Mapa mental, Chat e prática e História entram na barra quando forem construídas. Uma página dentro de uma aba (o editor da regra, `.../grades/rule`) mantém a aba marcada, com `aria-current="true"`.
 - **Visual:** o de um grupo de opções (`choiceStyle()`, seção 16); a aba atual em azul, com "certo" no lugar do ícone e `aria-current="page"`. No celular, a barra rola para o lado dentro dela, e a aba atual fica à vista.
 - Disciplina de outro usuário, de outro semestre ou inexistente responde 404 nas três rotas: o layout confere, e cada página confere de novo, porque o Next não refaz o layout ao trocar de aba.
 - No menu lateral, a disciplina continua marcada nas três abas.
@@ -407,16 +407,23 @@ Trabalhos       30%             (média de T1, T2, T3)
 Regras: substitutiva troca a menor prova; aprovação >= 6,0
 
 Média parcial: 6,9     Para passar, em T2 e T3: média >= X
-[Editar regras]  [Simular nota]
+[Editar regra]  [Simular nota]
 ```
 
 Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[termId]/courses/[courseId]/grades`, a aba "Notas" da disciplina (seção 7.4):
 
 - **Cartão azul:** "Média parcial (só o que já tem nota)" com 1 casa e "Já vale X pontos de 10 · faltam A e B" (o "de 10" é a soma dos pesos × a escala: pesos que somam 60% dão "de 6"). Com tudo lançado, "Média final". Quando 1 casa faria a média parecer do outro lado da aprovação (5,96 viraria "6,0"), mostra 2 casas.
 - **Cartão "Situação":** etiqueta com ícone e rótulo por extenso, o motivo (`gradeExplanation()`), a frase do "quanto preciso" (neutra) e "Ver conta", um `<details>` com a fórmula e os números usados. Nada diz quem fez a conta.
-- **Avaliações** (Componente, Peso, Nota, Data): **é aqui que elas são cadastradas, editadas e apagadas.** Ao lado do título, "Adicionar avaliação"; embaixo dele, "Os pesos somam X%."; no fim de cada linha, o lápis e a lixeira (no celular, no canto do cartão), com os diálogos e as ações de sempre (`AssessmentDialog`, `DeleteButton`). Mudar a data ou o peso refaz a média e o "quanto preciso" na hora, e a nota digitada fica. Selo "mín. 4,0", grupo com a nota parcial e os itens recuados. O que a regra não pesa continua à vista, com o motivo ("Fora da média: falta o peso."), e parte da regra sem avaliação cadastrada também. A nota é um campo na linha, salva ao sair ou com Enter, só se mudou; erro ao lado do campo. "Marcar prova perdida" aparece só em prova normal; marcada, o campo dá lugar à etiqueta e a "Desfazer".
-- **Embaixo:** o aviso da regra padrão, ou de regra salva que não pôde ser lida, e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
-- **"Editar regras" e "Simular nota" não aparecem** até existirem. Sem avaliações, só o estado vazio compacto, com o botão "Adicionar avaliação", que abre o diálogo ali mesmo.
+- **Avaliações** (Componente, Peso, Nota, Data): **é aqui que elas são cadastradas, editadas e apagadas.** Ao lado do título, "Adicionar avaliação"; embaixo dele, "Os pesos somam X%." (com regra salva, os pesos dos componentes dela; na regra padrão, os das avaliações); no fim de cada linha, o lápis e a lixeira (no celular, no canto do cartão), com os diálogos e as ações de sempre (`AssessmentDialog`, `DeleteButton`). Mudar a data ou o peso refaz a média e o "quanto preciso" na hora, e a nota digitada fica. Selo "mín. 4,0", grupo com a nota parcial e os itens recuados. O que a regra não pesa continua à vista, com o motivo ("Fora da média: falta o peso."), e parte da regra sem avaliação cadastrada também. A nota é um campo na linha, salva ao sair ou com Enter, só se mudou; erro ao lado do campo. "Marcar prova perdida" aparece só em prova normal; marcada, o campo dá lugar à etiqueta e a "Desfazer".
+- **Embaixo:** o aviso da regra padrão (ou "Regra salva", quando há uma), com o botão "Editar regra"; o aviso de regra salva que não pôde ser lida; e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
+- **Editor da regra** (`.../grades/rule`, protótipo aprovado pelo autor; componentes em `src/components/grades/rule-editor/`, regra em `rule-editor.ts`, seção 9). Tudo fica na tela até "Salvar regra", que volta para Notas; "Cancelar" e "Voltar para Notas" não salvam nada. Cartões, de cima para baixo:
+  - **"O que o plano diz"** (bege, só se houver texto copiado): o texto, sempre como texto, e a etiqueta "p. N".
+  - **"Geral":** nota máxima e média para aprovar; a presença mínima é só citada, porque fica na aba Presença.
+  - **"Componentes da média":** "Pesos somam N%" (diferente de 100% avisa, não bloqueia) e, por componente, nome, peso, nota mínima ("sem mínimo" até tocar) e as avaliações ligadas em etiquetas, com "x" e "Ligar avaliação". Com duas ou mais: "Média simples" ou "Média ponderada" (um peso por item) e "Descartar a menor nota" (quantas). Embaixo, "Avaliações fora da regra: …".
+  - **"Prova substitutiva" e "Recuperação":** desligadas por padrão; o interruptor abre os campos. Modo e componentes da substitutiva não vêm escolhidos. A faixa 3,0 a 5,9 e a média 6,0 da recuperação são só sugestão. Não há campo de porcentagem de presença: "Exige a presença mínima da disciplina" copia a da disciplina, e a tela avisa quando ela mudou depois de salvar.
+  - **Erros** ao lado do campo na primeira tentativa de salvar (o foco vai para o primeiro) e somem conforme são corrigidos; o que o servidor recusa aparece no topo ou no campo, e nada do que foi digitado se perde.
+- **O peso da avaliação e o peso na regra podem ser diferentes.** Com regra salva, só o do componente conta na média. O da avaliação (`assessments.weight`) continua guardado e aparece no calendário, na Visão geral, na revisão do plano e nas linhas "fora da média"; o editor não o altera.
+- **"Simular nota" não aparece** até existir. Sem avaliações, só o estado vazio compacto, com o botão "Adicionar avaliação", que abre o diálogo ali mesmo.
 - **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
 - **Presença** (passo 6): cartão próprio, na aba "Presença" (`/terms/[termId]/courses/[courseId]/attendance`); até as abas existirem, ficava no fim desta tela.
   - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta e o formulário abaixo, já aberto; as aulas continuam podendo ser marcadas.
@@ -1004,8 +1011,13 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Visão geral como painel:** cartões em `src/components/courses/` (`TodayLessons`, `AverageCard`, `AttendanceOverview`, `NextAssessments`). Os botões de presença saíram do `LessonItem` para `lesson-marks.tsx` (`useLessonMark()`, `MarkButtons`, `PartialHours`), usados na aba Presença e em "Aula de hoje". `buildTodayView()` monta o cartão de hoje e tira do `unmarkedPastLessons` as aulas de hoje.
    - **Avaliações dentro da aba Notas:** a seção saiu da Visão geral e a `AssessmentList` foi removida; o lápis e a lixeira ficam em `AssessmentActions` (`src/components/grades/`). O teste `tests/app/course-grades.test.tsx` cria, edita e apaga pela página, com as ações de verdade num banco de teste.
 
-**Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
-- **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
+9. **Editor da regra de média** (seções 7.6 e 9), sem migração.
+   - **Substitutiva** com o modo `replaces_missed_or_lowest`.
+   - **Domínio puro** (`rule-editor.ts`): estado digitado, regra, ligações e erros por campo.
+   - **Gravação** da regra com as ligações numa transação só.
+   - **Tela** e o botão "Editar regra" na aba Notas. Uma prova marcada como perdida que vira substitutiva volta a mostrar o campo da nota.
+
+**Pendências para os passos 5 a 9 (telas),** além das perguntas da seção 15:
 - **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
 - **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
@@ -1118,6 +1130,10 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Faltas permitidas pela duração mais comum das aulas, não pela média delas | Dá um número que corresponde a uma aula de verdade; as horas restantes continuam exatas ao lado |
 | Substitutiva e complementar são avaliações normais com `role`, e a regra acha cada avaliação pela `rule_key` (o ID do componente ou do item), não pelo nome (decidido pelo autor) | Uma tabela só para todas as notas; renomear a avaliação não quebra a regra |
 | Horas corrigidas de uma aula em `lessons.hours_override` (decidido pelo autor) | Vazio segue a duração do horário; só a exceção é gravada |
+| Editor da regra numa página própria dentro da aba Notas, com o texto do plano no topo (decidido pelo autor) | A regra tem partes demais para um diálogo, e o estudante confere com o que o plano diz sem trocar de tela |
+| Substitutiva com um terceiro modo: a prova perdida, senão a menor nota (decidido pelo autor) | Há planos que permitem as duas coisas, e uma prova só não cabia em nenhum dos dois modos |
+| A regra guarda só IDs de folha, e a ligação fica na avaliação (`rule_key`, `role`) | Uma fonte só para a ligação; renomear ou apagar a avaliação não estraga a regra |
+| Pesos que não somam 100% avisam, mas não impedem salvar | O plano pode estar incompleto, e a média já segue a proporção |
 | Substitutiva menor não derruba a nota: vale a maior, com `onlyIfHigher: false` para quem faz diferente (decidido pelo autor) | É a prática mais comum; a opção cobre a exceção |
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
@@ -1181,6 +1197,10 @@ Decidir com o autor antes da etapa indicada.
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 
 **Resolvida:** "um segundo plano da mesma disciplina substitui o anterior ou cancela?" Nenhum dos dois: atualiza só o que o estudante confirma (seção 7.3).
+
+**Limite conhecido:** com regra salva, mudar o peso de uma avaliação (no diálogo ou ao confirmar um plano) não muda a média, porque vale o peso do componente. O aviso "O peso muda a sua média." da revisão do plano ainda aparece nesse caso.
+
+**Limite conhecido:** baixar a nota máxima da regra não confere as notas já lançadas; uma nota acima da nova escala entra na conta como está.
 
 **Limite conhecido:** a origem (arquivo e página) é uma só por avaliação e acompanha a data; um peso trocado pelo plano não guarda de que arquivo veio.
 
@@ -1246,7 +1266,9 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado" e "Aprovado".
-- **Todo controle clicável neutro tem borda firme; opção escolhida num grupo de opções fica azul** (decidido com o autor). Controle neutro: fundo branco, borda `border-strong`, degrau `control-edge` e texto grafite (`Button outline`), inclusive "Cancelar", "Editar" e "Dispensar"; nenhum aparece só como texto. Grupo de opções (marcas da presença, Semana/Mês, abas da disciplina, "Só guardar / Ler horário / Ler plano"): a escolhida com fundo `link-soft`, borda, degrau e texto `link` e o ícone `Check`; as outras, brancas. O estilo fica num lugar só, `choiceStyle()` (`src/components/forms/choice-style.ts`). Ficam sem borda própria: links azuis ("Editar horas", "Ver conta") e botões só de ícone dentro de um cartão, campo ou diálogo (lápis, setas, lixeira, calendário, fechar).
+- **Todo controle clicável neutro tem borda firme; opção escolhida num grupo de opções fica azul** (decidido com o autor). Controle neutro: fundo branco, borda `border-strong`, degrau `control-edge` e texto grafite (`Button outline`), inclusive "Cancelar", "Editar" e "Dispensar"; nenhum aparece só como texto. Grupo de opções (marcas da presença, Semana/Mês, abas da disciplina, "Só guardar / Ler horário / Ler plano", opções do editor da regra): a escolhida com fundo `link-soft`, borda, degrau e texto `link` e o ícone `Check`; as outras, brancas. O estilo fica num lugar só, `choiceStyle()` (`src/components/forms/choice-style.ts`). Ficam sem borda própria: links azuis ("Editar horas", "Ver conta") e botões só de ícone dentro de um cartão, campo ou diálogo (lápis, setas, lixeira, calendário, fechar).
+- **Interruptor** (`Switch`, `src/components/grades/rule-editor/fields.tsx`): 48 × 28 px com alvo de toque de 44 px, `role="switch"`; ligado com fundo `link-soft`, borda e botão `link`, à direita; desligado branco com borda firme, à esquerda. A posição diz o estado, não só a cor.
+- **Etiqueta de avaliação ligada:** a `neutral` de sempre, mais alta (44 px), com o "x" para desligar.
 - **Presença:** "Dentro do limite" neutro, "No limite" em amarelo suave com borda `highlight-edge` (e "Falta marcar", sem a borda), "Estourou o limite" em terracota; sempre com o texto. A barra segue a mesma cor.
 - **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.

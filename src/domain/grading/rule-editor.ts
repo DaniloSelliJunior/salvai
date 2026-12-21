@@ -69,7 +69,7 @@ export type RuleLinks = {
 type ComponentField = "name" | "weight" | "minimum" | "links" | "drop";
 export const componentField = (id: string, field: ComponentField) => `component:${id}:${field}`;
 export const itemField = (id: string) => `item:${id}:weight`;
-export type EditorErrors = Record<string, string>;
+export type EditorErrors = Partial<Record<string, string>>;
 
 // ---- Numbers as typed ----
 

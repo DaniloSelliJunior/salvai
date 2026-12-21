@@ -244,7 +244,8 @@ function rowAssessment(assessment: ViewAssessment, scale: number): RowAssessment
     id: assessment.id,
     gradeInput: gradeInputText(assessment.grade),
     max: assessment.maxGrade ?? scale,
-    missed: assessment.missed,
+    // An exam marked as missed that became the substitute has a grade again.
+    missed: assessment.missed && assessment.role === "regular",
     canBeMissed: assessment.kind === "exam" && assessment.role === "regular",
   };
 }

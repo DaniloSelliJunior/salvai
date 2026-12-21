@@ -44,6 +44,7 @@ type Props = Partial<React.ComponentProps<typeof CourseGrades>>;
 const page = (assessments: ViewAssessment[], rule: GradingRule | null, props: Props = {}) => (
   <CourseGrades
     courseId="c"
+    gradesHref="/grades"
     term={{ startDate: "2026-08-05", endDate: "2026-12-11" }}
     assessments={assessments}
     rule={rule ?? defaultGradingRule(assessments)}
@@ -198,12 +199,31 @@ describe("rule", () => {
   });
   const list = [assessment("P1"), assessment("S1", { grade: 8, kind: "assignment" }), assessment("S2", { kind: "assignment" })];
 
-  it("the default rule is announced; a saved one is not", () => {
+  it("the default rule is announced; a saved one is not; both can be edited", () => {
+    const edit = () => screen.getByRole("link", { name: "Editar regra" }).getAttribute("href");
     show([assessment("P1")]);
     expect(screen.getByText(DEFAULT_NOTICE)).toBeTruthy();
+    expect(screen.queryByText("Regra salva")).toBeNull();
+    expect(edit()).toBe("/grades/rule");
     cleanup();
     show(list, rule);
     expect(screen.queryByText(DEFAULT_NOTICE)).toBeNull();
+    expect(screen.getByText("Regra salva")).toBeTruthy();
+    expect(edit()).toBe("/grades/rule");
+  });
+
+  it("the sum of the weights is the one of the rule in use", () => {
+    const own = [assessment("P1", { weight: 0.2 }), assessment("S1", { weight: 0.1 })];
+    show(own);
+    expect(document.body.textContent).toContain("Os pesos somam 30%.");
+    cleanup();
+    show(own, rule);
+    expect(document.body.textContent).toContain("Os pesos somam 100%.");
+  });
+
+  it("an exam marked as missed that became the substitute has its grade field", () => {
+    show([...list, assessment("Sub", { role: "substitute", ruleKey: null, missed: true })], rule);
+    expect(field("Sub")).toBeTruthy();
   });
 
   it("shows the group with its partial grade, its items and the minimum of a component", () => {
