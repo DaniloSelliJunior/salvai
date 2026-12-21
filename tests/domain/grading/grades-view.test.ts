@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { computeGrades } from "@/domain/grading/compute-grades";
 import { defaultGradingRule } from "@/domain/grading/default-rule";
 import { type ViewAssessment, averageText, buildGradesView } from "@/domain/grading/grades-view";
 import { gradingRuleSchema } from "@/domain/grading/rule";
@@ -125,4 +126,45 @@ describe("buildGradesView", () => {
     list.push(assessment("G", { weight: 0.1 }));
     expect(buildGradesView(defaultGradingRule(list), list, true).summary?.pointsText).toContain("faltam B, C, D, E e mais 2");
   });
+});
+
+it('calls the complementary exam "Recuperação" in every text', () => {
+  const rule = gradingRuleSchema.parse({
+    version: 1,
+    passingGrade: 6,
+    components: [{ id: "P1", name: "P1", weight: 0.5, minimumGrade: 4 }, { id: "P2", name: "P2", weight: 0.5 }],
+    complementary: { ifAverageBetween: [3, 5.99], onPass: { setAverageTo: 6 }, onFail: "keep" },
+  });
+  const texts = (p1: number, p2: number | null, recovery: number | null) => {
+    const base = { ruleKey: null, maxGrade: null, missed: false, kind: "exam" as const, weight: null, date: null };
+    const view = buildGradesView(
+      rule,
+      [
+        { ...base, id: "a", name: "P1", role: "regular", ruleKey: "P1", grade: p1 },
+        { ...base, id: "b", name: "P2", role: "regular", ruleKey: "P2", grade: p2 },
+        { ...base, id: "c", name: "Final", role: "complementary", grade: recovery },
+      ],
+      false,
+    );
+    const reasons = computeGrades(rule, {
+      byId: { P1: { grade: p1 }, P2: { grade: p2 } },
+      complementary: { grade: recovery },
+    }).reasons.map((reason) => reason.message);
+    return [...reasons, JSON.stringify(view)].join(" ");
+  };
+  const all = {
+    passed: texts(5, 5, 7),
+    failed: texts(5, 5, 4),
+    ignored: texts(8, 8, 9),
+    canStill: texts(3, 6, null),
+    impossible: texts(0, null, null),
+  };
+  expect(all.passed).toContain("A recuperação levou a média final de 5,0 para 6,0.");
+  expect(all.passed).toContain("Depois da recuperação: 6,0");
+  expect(all.passed).toContain("Recuperação: só entra quando a regra permite.");
+  expect(all.failed).toContain("na recuperação, abaixo de 6,0");
+  expect(all.ignored).toContain("A nota da recuperação não entrou");
+  expect(all.canStill).toContain("Ainda dá para passar com a substitutiva ou a recuperação.");
+  expect(all.impossible).toContain("A recuperação não entra nesta conta.");
+  for (const text of Object.values(all)) expect(text).not.toMatch(/complementar[^y]/i);
 });

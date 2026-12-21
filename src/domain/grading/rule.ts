@@ -94,7 +94,7 @@ export const gradingRuleSchema = z
     });
     if (rule.complementary) {
       const [from, to] = rule.complementary.ifAverageBetween;
-      if (from > to) issue(["complementary", "ifAverageBetween"], "A faixa da complementar está invertida.");
+      if (from > to) issue(["complementary", "ifAverageBetween"], "A faixa da recuperação está invertida.");
       onScale(to, ["complementary", "ifAverageBetween"]);
       onScale(rule.complementary.onPass.setAverageTo, ["complementary", "onPass", "setAverageTo"]);
     }

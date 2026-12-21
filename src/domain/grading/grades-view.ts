@@ -132,7 +132,7 @@ function neededText(
   if (!needed.possible)
     return (
       `Não é possível fechar com média ${target} só com o que falta, mesmo com ${gradeInputText(rule.scale)} em tudo.` +
-      (rule.complementary ? " A complementar não entra nesta conta." : "")
+      (rule.complementary ? " A recuperação não entra nesta conta." : "")
     );
   if (needed.grade === 0) return `Qualquer nota no que falta já fecha com média ${target}.`;
   return `Para fechar com média ${target}, tirando a mesma nota em tudo que falta, você precisa de ${gradeText(needed.grade)}.`;
@@ -163,7 +163,7 @@ function calculation(rule: GradingRule, result: GradeResult): string[] {
     `Média: ${divided(terms, result.coveredWeight)} = ${exact}${shown === exact ? "" : `, que aparece como ${shown}`}`,
   );
   if (result.finalAverage !== null && result.finalAverage !== result.partialAverage)
-    lines.push(`Depois da complementar: ${gradeText(result.finalAverage)}`);
+    lines.push(`Depois da recuperação: ${gradeText(result.finalAverage)}`);
   return lines;
 }
 
@@ -258,6 +258,6 @@ function groupNote(component: GradingComponent): string {
 
 function outsideNote(assessment: ViewAssessment, isDefaultRule: boolean): string {
   if (assessment.role === "substitute") return "Substitutiva: só entra quando a regra permite.";
-  if (assessment.role === "complementary") return "Complementar: só entra quando a regra permite.";
+  if (assessment.role === "complementary") return "Recuperação: só entra quando a regra permite.";
   return isDefaultRule ? "Fora da média: falta o peso." : "Fora da média: a regra não cita esta avaliação.";
 }

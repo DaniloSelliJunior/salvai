@@ -46,7 +46,7 @@ describe("gradingRuleSchema", () => {
     const substituteExam = { mode: "replaces_missed", componentIds: ["P9"] };
     expect(messages({ ...base, substituteExam })[0]).toContain('"P9"');
     const complementary = { ifAverageBetween: [6, 5], onPass: { setAverageTo: 6 }, onFail: "keep" };
-    expect(messages({ ...base, complementary })).toEqual(["A faixa da complementar está invertida."]);
+    expect(messages({ ...base, complementary })).toEqual(["A faixa da recuperação está invertida."]);
     expect(messages({ ...base, passingGrade: 60 })).toHaveLength(1);
   });
 });

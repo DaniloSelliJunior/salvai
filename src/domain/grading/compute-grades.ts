@@ -325,19 +325,19 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
       inRange(rule, finalAverage, finalAverage) &&
       enoughAttendance(rule.complementary.minimumAttendance, attended);
     if (!allowed) {
-      reasons.push({ code: "complementary_ignored", message: "A nota da complementar não entrou: ela não se aplica a esta situação." });
+      reasons.push({ code: "complementary_ignored", message: "A nota da recuperação não entrou: ela não se aplica a esta situação." });
     } else if (passes(round2(complementaryGrade))) {
       const before = finalAverage!;
       finalAverage = round2(rule.complementary!.onPass.setAverageTo);
       fixedByComplementary = passes(finalAverage);
       reasons.push({
         code: "complementary_passed",
-        message: `A complementar levou a média final de ${gradeText(before)} para ${gradeText(finalAverage)}.`,
+        message: `A recuperação levou a média final de ${gradeText(before)} para ${gradeText(finalAverage)}.`,
       });
     } else {
       reasons.push({
         code: "complementary_failed",
-        message: `Nota ${gradeText(complementaryGrade)} na complementar, abaixo de ${gradeText(rule.passingGrade)}: a média final continua ${gradeText(finalAverage!)}.`,
+        message: `Nota ${gradeText(complementaryGrade)} na recuperação, abaixo de ${gradeText(rule.passingGrade)}: a média final continua ${gradeText(finalAverage!)}.`,
       });
     }
   }
@@ -363,7 +363,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
       });
     }
     if (canStillPass(rule, grades, attended)) {
-      reasons.push({ code: "can_recover", message: "Ainda dá para recuperar com a substitutiva ou a complementar." });
+      reasons.push({ code: "can_recover", message: "Ainda dá para passar com a substitutiva ou a recuperação." });
       return "at_risk";
     }
     return belowMinimum.length > 0 ? "failed_minimum" : "failed";
