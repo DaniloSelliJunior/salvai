@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, CircleCheck, ListChecks, Plus, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, ListChecks, Plus, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { saveGradingRuleWithLinksAction } from "@/actions/grades";
+import type { GradingRuleResponse } from "@/ai/grading-rule";
 import { FieldError } from "@/components/forms/field";
 import { ComponentRow } from "@/components/grades/rule-editor/component-row";
 import { RecoveryCard, SubstituteCard } from "@/components/grades/rule-editor/exam-cards";
 import { EditorCard, EditorField } from "@/components/grades/rule-editor/fields";
+import { PlanText } from "@/components/grades/rule-editor/plan-text";
+import { ProposalNotice } from "@/components/grades/rule-editor/proposal-notice";
 import { NOTICE, type PlanRuleText } from "@/components/grades/rule-source";
-import { SectionTitle } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { GradingRule } from "@/domain/grading/rule";
@@ -28,10 +30,18 @@ import {
   updateComponent,
   weightsSum,
 } from "@/domain/grading/rule-editor";
+import { type ProposalFlags, proposalToEditor, remainingFlags } from "@/domain/grading/rule-proposal";
 import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const newId = () => crypto.randomUUID();
+
+type Screen = {
+  state: EditorState;
+  flags: ProposalFlags; // "Confira", by field
+  // The proposal of the AI on the screen, with what was there before it.
+  proposal: { count: number; notes: string | null; previous: EditorState } | null;
+};
 
 // The form that builds the grading rule and links each assessment to it
 // (AGENTS.md, section 7.6). Everything lives here until "Salvar regra"; what
@@ -57,7 +67,9 @@ export function RuleEditor({
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [state, setState] = useState(() => initialEditorState({ rule, isDefaultRule, assessments }));
+  const [initial] = useState(() => initialEditorState({ rule, isDefaultRule, assessments }));
+  const [screen, setScreen] = useState<Screen>({ state: initial, flags: {}, proposal: null });
+  const { state, flags, proposal } = screen;
   // Field errors show up on the first try to save and then follow the typing.
   const [tries, setTries] = useState(0);
   const [refused, setRefused] = useState<EditorErrors>({}); // by the server
@@ -67,8 +79,22 @@ export function RuleEditor({
   const errors = tries > 0 && !result.ok ? result.errors : refused;
   const change = (update: (state: EditorState) => EditorState) => {
     setRefused({});
-    setState(update);
+    setScreen((now) => {
+      const next = update(now.state);
+      return { ...now, state: next, flags: remainingFlags(now.flags, now.state, next) };
+    });
   };
+  const show = (next: Screen) => {
+    setTries(0);
+    setRefused({});
+    setScreen(next);
+  };
+  // Only fills the form: "Salvar regra" is still what saves.
+  const showProposal = (response: GradingRuleResponse) =>
+    show({
+      ...proposalToEditor({ response, assessments, minimumAttendance, base: state, newId }),
+      proposal: { count: (proposal?.count ?? 0) + 1, notes: response.notes, previous: state },
+    });
 
   // Takes the student to the first problem of the form.
   useEffect(() => {
@@ -96,7 +122,8 @@ export function RuleEditor({
   const byId = new Map(assessments.map((assessment) => [assessment.id, assessment]));
   const outside = outsideAssessments(state, assessments);
   const weights = weightsSum(state);
-  const cards = { state, assessments, errors };
+  const cards = { state, assessments, errors, flags };
+  const typed = JSON.stringify(state);
 
   return (
     <form
@@ -126,7 +153,23 @@ export function RuleEditor({
         </p>
       )}
 
-      {planRule && <PlanText {...planRule} />}
+      {proposal && (
+        <ProposalNotice
+          key={proposal.count}
+          notes={proposal.notes}
+          onUndo={() => show({ state: proposal.previous, flags: {}, proposal: null })}
+        />
+      )}
+
+      {planRule && (
+        <PlanText
+          courseId={courseId}
+          planRule={planRule}
+          typed={typed}
+          asksFirst={!isDefaultRule || typed !== JSON.stringify(initial)}
+          onProposal={showProposal}
+        />
+      )}
 
       <EditorCard title="Geral" icon={<SlidersHorizontal />}>
         <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
@@ -136,6 +179,7 @@ export function RuleEditor({
             value={state.scale}
             onChange={(scale) => change((s) => ({ ...s, scale }))}
             error={errors.scale}
+            flag={flags.scale}
           />
           <EditorField
             label="Média para aprovar"
@@ -143,6 +187,7 @@ export function RuleEditor({
             value={state.passingGrade}
             onChange={(passingGrade) => change((s) => ({ ...s, passingGrade }))}
             error={errors.passingGrade}
+            flag={flags.passingGrade}
           />
         </div>
         <p className="text-sm text-muted-foreground">
@@ -169,6 +214,7 @@ export function RuleEditor({
                 assessments={byId}
                 free={outside}
                 errors={errors}
+                flags={flags}
                 onChange={(values) => change((s) => updateComponent(s, component.id, values))}
                 onLink={(assessment) => change((s) => linkAssessment(s, component.id, assessment, newId))}
                 onUnlink={(itemId) => change((s) => unlinkItem(s, component.id, itemId))}
@@ -205,35 +251,5 @@ export function RuleEditor({
         </Button>
       </div>
     </form>
-  );
-}
-
-// Copied by the AI: always plain text, never HTML nor links.
-function PlanText({ text, page, materialId }: PlanRuleText) {
-  return (
-    <section aria-label="O que o plano diz" className="grid gap-3 rounded-[20px] border-2 border-b-[5px] border-border bg-muted p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <SectionTitle icon={<BookOpen />}>O que o plano diz</SectionTitle>
-        {page !== null && (
-          <Badge
-            variant="source"
-            render={
-              <a
-                href={`/api/materials/${materialId}/file#page=${page}`}
-                target="_blank"
-                rel="noopener"
-                title={`Abrir o plano na página ${page}`}
-              />
-            }
-          >
-            p. {page}
-          </Badge>
-        )}
-      </div>
-      <p className="text-[15px] break-words whitespace-pre-line">{text}</p>
-      <p className="text-sm text-muted-foreground">
-        Texto copiado do plano pela leitura. A conta é sempre feita pelo app, com o que você confirmar abaixo.
-      </p>
-    </section>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useId } from "react";
-import { Check } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import { choiceStyle } from "@/components/forms/choice-style";
 import { FieldError } from "@/components/forms/field";
 import { SectionTitle } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -47,11 +48,50 @@ export function EditorCard({
   );
 }
 
+// ---- "Confira": a field the proposal of the AI is not sure about ----
+
+const FLAGGED = "border-highlight-edge bg-highlight-soft";
+
+// Several controls under one flag; without it, just a wrapper.
+export const flagBox = (flag: string | undefined, className?: string) =>
+  cn(className, flag && cn("rounded-[14px] border p-3", FLAGGED));
+
+// The title of a field with the word "Confira" beside it. The badge is
+// taller than the title; side by side on a wide screen, it does not push the
+// field below its neighbours.
+export function FlagTitle({ flag, children }: { flag?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      {children}
+      {flag && (
+        <Badge variant="uncertain" className="border-highlight-edge sm:-my-1.5">
+          <TriangleAlert aria-hidden />
+          Confira
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+export function FlagText({ id, flag }: { id?: string; flag?: string }) {
+  return (
+    flag && (
+      <p id={id} className="text-sm break-words">
+        {flag}
+      </p>
+    )
+  );
+}
+
+const describedBy = (id: string, error?: string, flag?: string) =>
+  [error && `${id}-error`, flag && `${id}-flag`].filter(Boolean).join(" ") || undefined;
+
 export function EditorField({
   label,
   value,
   onChange,
   error,
+  flag,
   className,
   ...input
 }: Omit<React.ComponentProps<typeof Input>, "onChange" | "value"> & {
@@ -59,20 +99,25 @@ export function EditorField({
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  flag?: string;
 }) {
   const id = useId();
   return (
     <div className={cn("grid content-start gap-2", className)}>
-      <Label htmlFor={id}>{label}</Label>
+      <FlagTitle flag={flag}>
+        <Label htmlFor={id}>{label}</Label>
+      </FlagTitle>
       <Input
         id={id}
         autoComplete="off"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={describedBy(id, error, flag)}
+        className={cn(flag && FLAGGED)}
         {...input}
       />
+      <FlagText id={`${id}-flag`} flag={flag} />
       <FieldError id={`${id}-error`} message={error} />
     </div>
   );
@@ -119,19 +164,20 @@ export function Switch({
 }
 
 // A switch with its label in the text beside it.
-export function SwitchRow({ label, hint, ...props }: React.ComponentProps<typeof Switch> & { hint?: string }) {
+export function SwitchRow({ label, hint, flag, ...props }: React.ComponentProps<typeof Switch> & { hint?: string; flag?: string }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <p className="font-semibold">{label}</p>
-        {hint && (
-          <p id={id} className="text-sm text-muted-foreground">
-            {hint}
-          </p>
-        )}
+    <div className={flagBox(flag, "flex items-start justify-between gap-4")}>
+      <div className={cn("min-w-0", flag && "grid gap-1.5")}>
+        <FlagTitle flag={flag}>
+          <p className="font-semibold">{label}</p>
+        </FlagTitle>
+        <div id={id}>
+          {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+          <FlagText flag={flag} />
+        </div>
       </div>
-      <Switch label={label} describedBy={hint ? id : undefined} {...props} />
+      <Switch label={label} describedBy={hint || flag ? id : undefined} {...props} />
     </div>
   );
 }
@@ -144,6 +190,7 @@ export function ChoiceGroup<T extends string>({
   chosen,
   onChoose,
   error,
+  flag,
   className,
 }: {
   label: string;
@@ -151,13 +198,17 @@ export function ChoiceGroup<T extends string>({
   chosen: readonly T[];
   onChoose: (value: T) => void;
   error?: string;
+  flag?: string;
   className?: string;
 }) {
   const id = useId();
   return (
-    <div className="grid gap-2">
-      <p className={GROUP_LABEL}>{label}</p>
-      <div role="group" aria-label={label} aria-describedby={error ? id : undefined} className={cn("flex flex-wrap gap-2", className)}>
+    <div className={flagBox(flag, "grid gap-2")}>
+      <FlagTitle flag={flag}>
+        <p className={GROUP_LABEL}>{label}</p>
+      </FlagTitle>
+      <FlagText id={`${id}-flag`} flag={flag} />
+      <div role="group" aria-label={label} aria-describedby={describedBy(id, error, flag)} className={cn("flex flex-wrap gap-2", className)}>
         {options.map(({ value, text }) => {
           const isChosen = chosen.includes(value);
           return (
@@ -174,7 +225,7 @@ export function ChoiceGroup<T extends string>({
           );
         })}
       </div>
-      <FieldError id={id} message={error} />
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }

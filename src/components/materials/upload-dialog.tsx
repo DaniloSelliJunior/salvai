@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, ShieldAlert, Upload, UploadCloud, X } from "lucide-react";
+import { FileText, Upload, UploadCloud, X } from "lucide-react";
+import { AiPrivacyDialog } from "@/components/forms/ai-privacy-dialog";
 import { FieldError } from "@/components/forms/field";
 import {
   AlertDialog,
@@ -315,34 +316,14 @@ export function UploadDialog({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Privacy notice of the free AI tier (AGENTS.md, section 4), before the
-          first reading. Accepting is saved with the reading, on the server. */}
-      <AlertDialog open={askPrivacy} onOpenChange={(next) => !next && setAskPrivacy(false)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="size-5 shrink-0" aria-hidden />
-              Antes da primeira leitura por IA
-            </AlertDialogTitle>
-            <AlertDialogDescription render={<div />} className="grid gap-2 text-left">
-              <p>
-                O arquivo vai para o Google, que faz a leitura (Gemini, camada gratuita). Nessa camada, o Google
-                pode usar o conteúdo para melhorar os produtos dele, e pessoas podem ler o que foi enviado.
-              </p>
-              <p>
-                Não envie dados sensíveis: recorte a matrícula e outros dados pessoais dos prints antes de enviar.
-                Este aviso aparece só uma vez.
-              </p>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Não enviar</AlertDialogCancel>
-            <AlertDialogAction disabled={pending} onClick={() => void send({ ...answers, acceptAiPrivacy: true })}>
-              Enviar para leitura
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Before the first reading. Accepting is saved with it, on the server. */}
+      <AiPrivacyDialog
+        open={askPrivacy}
+        sends="file"
+        pending={pending}
+        onCancel={() => setAskPrivacy(false)}
+        onAccept={() => void send({ ...answers, acceptAiPrivacy: true })}
+      />
     </>
   );
 }

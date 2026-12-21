@@ -2,7 +2,18 @@
 
 import { LifeBuoy, Repeat2, TriangleAlert } from "lucide-react";
 import { FieldError } from "@/components/forms/field";
-import { ChoiceGroup, EditorCard, EditorField, ExamSelect, GROUP_LABEL, Switch, SwitchRow } from "@/components/grades/rule-editor/fields";
+import {
+  ChoiceGroup,
+  EditorCard,
+  EditorField,
+  ExamSelect,
+  FlagText,
+  FlagTitle,
+  GROUP_LABEL,
+  Switch,
+  SwitchRow,
+  flagBox,
+} from "@/components/grades/rule-editor/fields";
 import { NOTICE } from "@/components/grades/rule-source";
 import {
   type EditorAssessment,
@@ -12,12 +23,14 @@ import {
   editorLeaves,
   outsideAssessments,
 } from "@/domain/grading/rule-editor";
+import type { ProposalFlags } from "@/domain/grading/rule-proposal";
 import { formatPercent } from "@/lib/format";
 
 type CardProps = {
   state: EditorState;
   assessments: readonly EditorAssessment[];
   errors: EditorErrors;
+  flags: ProposalFlags;
 };
 
 const MODES = [
@@ -37,6 +50,7 @@ export function SubstituteCard({
   state,
   assessments,
   errors,
+  flags,
   onChange,
 }: CardProps & { onChange: (values: Partial<EditorState["substitute"]>) => void }) {
   const { substitute } = state;
@@ -73,6 +87,7 @@ export function SubstituteCard({
               chosen={substitute.mode ? [substitute.mode] : []}
               onChoose={(mode) => onChange({ mode })}
               error={errors["substitute.mode"]}
+              flag={flags["substitute.mode"]}
               className="grid sm:max-w-md"
             />
             {/* Right below the third option, the one it explains. */}
@@ -92,11 +107,13 @@ export function SubstituteCard({
               })
             }
             error={errors["substitute.leaves"]}
+            flag={flags["substitute.leaves"]}
           />
           <SwitchRow
             label="Exige documento (atestado)"
             checked={substitute.requiresDocument}
             onChange={(requiresDocument) => onChange({ requiresDocument })}
+            flag={flags["substitute.document"]}
           />
           <p className="text-sm text-muted-foreground">
             A substitutiva só troca a nota se for maior. Se for igual ou menor, vale a que já estava.
@@ -111,6 +128,7 @@ export function RecoveryCard({
   state,
   assessments,
   errors,
+  flags,
   minimumAttendance,
   onChange,
 }: CardProps & {
@@ -119,6 +137,8 @@ export function RecoveryCard({
 }) {
   const { complementary } = state;
   const rangeError = errors["complementary.range"];
+  const rangeFlag = flags["complementary.range"];
+  const attendanceFlag = flags["complementary.attendance"];
   const attendanceError = errors["complementary.attendance"];
   return (
     <EditorCard
@@ -136,9 +156,16 @@ export function RecoveryCard({
             onChange={(assessmentId) => onChange({ assessmentId })}
             error={errors["complementary.assessment"]}
           />
-          <div className="grid gap-2">
-            <p className={GROUP_LABEL}>Vale se a média ficar entre</p>
-            <div role="group" aria-label="Vale se a média ficar entre" className="grid max-w-xs grid-cols-2 gap-4">
+          <div className={flagBox(rangeFlag, "grid gap-2")}>
+            <FlagTitle flag={rangeFlag}>
+              <p className={GROUP_LABEL}>Vale se a média ficar entre</p>
+            </FlagTitle>
+            <FlagText id="range-flag" flag={rangeFlag} />
+            <div
+              role="group"
+              aria-label="Vale se a média ficar entre"
+              aria-describedby={rangeFlag ? "range-flag" : undefined}
+              className="grid max-w-xs grid-cols-2 gap-4">
               <EditorField
                 label="De"
                 inputMode="decimal"
@@ -165,6 +192,7 @@ export function RecoveryCard({
             value={complementary.setAverageTo}
             onChange={(setAverageTo) => onChange({ setAverageTo })}
             error={errors["complementary.setAverageTo"]}
+            flag={flags["complementary.setAverageTo"]}
           />
           <div className="grid gap-2">
             {/* On, it can always be turned off, even if the course lost its minimum. */}
@@ -172,7 +200,7 @@ export function RecoveryCard({
               label="Exige a presença mínima da disciplina"
               hint={
                 minimumAttendance === null
-                  ? attendanceError // the same sentence, as an error below
+                  ? (attendanceError ?? attendanceFlag) // it says the same
                     ? undefined
                     : "Defina a presença mínima na aba Presença para usar isto."
                   : `Hoje: ${formatPercent(minimumAttendance)}`
@@ -180,6 +208,7 @@ export function RecoveryCard({
               checked={complementary.requiresAttendance}
               disabled={minimumAttendance === null && !complementary.requiresAttendance}
               onChange={(requiresAttendance) => onChange({ requiresAttendance })}
+              flag={attendanceFlag}
             />
             {minimumAttendance !== null && attendanceIsStale(state, minimumAttendance) && (
               <p className={NOTICE}>
