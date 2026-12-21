@@ -1,12 +1,12 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { closeReadingIn, findUserReading } from "../db/ai-jobs";
-import { insertAssessmentIn, insertSlotIn } from "../db/calendar";
+import { insertAssessmentIn, insertSlotIn, listCourseAssessments, updateAssessmentIn } from "../db/calendar";
 import { syncTermLessonsIn } from "../db/lessons";
 import type { Db } from "../db/open";
-import { assessments, courses, scheduleSlots } from "../db/schema";
+import { courses, scheduleSlots } from "../db/schema";
 import { nameFields, nameKey } from "../domain/name-key";
-import { CREATE_COURSE, readingDraft, slotCourseKey } from "../domain/reading-review";
+import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCourseKey } from "../domain/reading-review";
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
 import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema, workloadHoursText } from "../domain/schemas";
 
@@ -26,7 +26,9 @@ export type ConfirmFailure =
   | { ok: false; reason: "invalid"; form: string | null; items: Record<number, string> };
 
 export type ConfirmResult =
-  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number }
+  // `count`: created; `updated`: assessments the course already had and that
+  // changed (always 0 for a schedule).
+  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number }
   | ConfirmFailure;
 
 const syllabusPayload = z.object({
@@ -40,6 +42,8 @@ const syllabusPayload = z.object({
         date: z.string(),
         weight: z.string(),
         page: z.number().int().min(1).nullable(),
+        // Checked per item below, only when there is something to choose.
+        resolution: z.string().nullable().default(null),
       }),
     )
     .min(1)
@@ -139,29 +143,47 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
     else errors[index] = firstIssue(result.error);
   });
 
-  const taken = new Set(
-    tx
-      .select({ nameKey: assessments.nameKey })
-      .from(assessments)
-      .where(eq(assessments.courseId, course.id))
-      .all()
-      .map((row) => row.nameKey),
-  );
-  const seen = new Map<string, number>();
-  inputs.forEach((input, index) => {
-    if (!input) return;
+  // What each item means for the course is decided here, by the same function
+  // as the screen, against what the database has now: the browser only sends
+  // the values read and the student's choice.
+  const byName = new Map(listCourseAssessments(tx, course.id).map((row) => [nameKey(row.name), row]));
+  const seen = new Set<string>();
+  const plans = inputs.map((input, index) => {
     const key = nameKey(input.name);
-    if (taken.has(key)) errors[index] ??= `A disciplina já tem uma avaliação chamada "${input.name}".`;
-    else if (seen.has(key)) errors[index] ??= `Há outra avaliação chamada "${input.name}" nesta leitura.`;
-    seen.set(key, index);
+    if (seen.has(key)) errors[index] ??= `Há outra avaliação chamada "${input.name}" nesta leitura.`;
+    seen.add(key);
+    const { resolution: sent } = items[index];
+    const resolution = sent === "keep" || sent === "plan" ? sent : null;
+    const existing = byName.get(key);
+    const match = matchAssessment(input, existing, resolution);
+    if (match.type === "conflict" && resolution === null)
+      errors[index] ??= `Escolha manter ou usar o do plano em ${existing?.name ?? input.name}.`;
+    const changes = match.type === "fill" || match.type === "conflict" ? appliedChanges(match.changes, resolution) : [];
+    return { existing, changes };
   });
   if (Object.keys(errors).length > 0) throw new Refused(invalid(errors));
 
-  inputs.forEach((input, index) =>
-    insertAssessmentIn(tx, course, input, { materialId: material.id, page: items[index].page }),
-  );
+  let count = 0;
+  let updated = 0;
+  inputs.forEach((input, index) => {
+    const source = { materialId: material.id, page: items[index].page };
+    const { existing, changes } = plans[index];
+    if (!existing) {
+      insertAssessmentIn(tx, course, input, source);
+      count += 1;
+    } else if (changes.length > 0) {
+      // The name stays as the student has it. The source is where the date
+      // was read, so it only changes along with the date.
+      const next: AssessmentInput = { name: existing.name, kind: existing.kind, date: existing.date, weight: existing.weight };
+      for (const change of changes) Object.assign(next, { [change.field]: change.to });
+      const dated = changes.some((change) => change.field === "date");
+      const result = updateAssessmentIn(tx, course, existing.id, next, dated ? source : undefined);
+      if (!result.ok) throw new Error(`assessment ${existing.id} not updated: ${result.reason}`);
+      updated += 1;
+    }
+  });
   saveWorkload(tx, course.id, workload.data);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count: inputs.length };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated };
 }
 
 // The workload the student saw (and could correct) in the review. Only fills
@@ -266,7 +288,7 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
     insertSlotIn(tx, { id: created.get(key) ?? key, termId: term.id }, input, material.id);
   });
   syncTermLessonsIn(tx, term.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0 };
 }
 
 // "Descartar leitura": nothing is saved, the file stays.

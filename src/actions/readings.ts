@@ -22,7 +22,7 @@ export async function confirmReadingAction(jobId: string, payload: unknown): Pro
   const result = confirmReading(await getDb(), user.id, jobId, payload);
   if (!result.ok) return result;
   revalidatePath("/", "layout");
-  const notice = `confirmed=${result.flow}&count=${result.count}`;
+  const notice = `confirmed=${result.flow}&count=${result.count}${result.flow === "syllabus" ? `&updated=${result.updated}` : ""}`;
   redirect(
     result.flow === "schedule"
       ? `/terms/${result.termId}/calendar?${notice}`

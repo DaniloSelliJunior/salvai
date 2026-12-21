@@ -6,15 +6,20 @@ describe("confirmedMessage", () => {
     expect(confirmedMessage({ confirmed: "schedule", count: "3" })).toBe(
       "3 horários salvos da leitura. As aulas já estão no calendário.",
     );
-    expect(confirmedMessage({ confirmed: "syllabus", count: "1" })).toBe(
-      "1 avaliação salva da leitura, com a página de origem.",
-    );
+    const syllabus = (count: string, updated?: string) => confirmedMessage({ confirmed: "syllabus", count, updated });
+    expect(syllabus("1")).toBe("1 avaliação adicionada.");
+    expect(syllabus("3", "2")).toBe("3 avaliações adicionadas, 2 atualizadas.");
+    expect(syllabus("2", "1")).toBe("2 avaliações adicionadas, 1 atualizada.");
+    expect(syllabus("0", "1")).toBe("1 avaliação atualizada.");
+    expect(syllabus("0", "0")).toBe("Leitura confirmada. Nenhuma avaliação mudou.");
   });
 
   it("shows nothing for anything else in the URL", () => {
     expect(confirmedMessage({})).toBeNull();
     expect(confirmedMessage({ confirmed: "schedule", count: "0" })).toBeNull();
     expect(confirmedMessage({ confirmed: "schedule", count: "x" })).toBeNull();
+    expect(confirmedMessage({ confirmed: "syllabus", count: "1", updated: "x" })).toBeNull();
+    expect(confirmedMessage({ confirmed: "syllabus" })).toBeNull();
     expect(confirmedMessage({ confirmed: "other", count: "2" })).toBeNull();
   });
 });

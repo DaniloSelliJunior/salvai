@@ -208,7 +208,7 @@ describe("Próximas avaliações", () => {
 
 it("keeps the notice of a confirmed reading on top, and the anchors of the sections", async () => {
   const { container } = await show({ confirmed: "syllabus", count: "2" });
-  expect(container.firstElementChild!.firstElementChild!.textContent).toContain("2 avaliações salvas da leitura");
+  expect(container.firstElementChild!.firstElementChild!.textContent).toContain("2 avaliações adicionadas");
   expect(container.querySelector("#horario")).toBeTruthy();
   expect(container.querySelector("#materiais")).toBeTruthy();
 });

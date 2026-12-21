@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAiJob } from "@/db/ai-jobs";
+import { createAssessment } from "@/db/calendar";
 import type { Db } from "@/db/open";
 import { aiJobs, assessments, courses, events, lessons, scheduleSlots } from "@/db/schema";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
+import type { AssessmentInput } from "@/domain/schemas";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
 import { seed } from "../helpers/seed";
@@ -52,7 +54,7 @@ describe("confirmReading: syllabus", () => {
   it("saves the assessments, the event only when dated, the source, and completes the reading", () => {
     const { s, calc, material, jobId } = syllabusJob();
     const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1, t1] });
-    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2 });
+    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0 });
 
     const saved = db.select().from(assessments).all();
     expect(saved.map((a) => [a.name, a.kind, a.weight, a.sourceMaterialId, a.sourcePage])).toEqual([
@@ -140,43 +142,146 @@ describe("confirmReading: syllabus", () => {
     expect(jobStatus(jobId)).toBe("awaiting_review");
   });
 
-  it("compares names without case, accents or extra spaces, like the manual entry", () => {
-    const { s, calc, term, jobId } = syllabusJob();
-    db.insert(assessments)
-      .values({ termId: term.id, courseId: calc.id, name: "Prova Única", nameKey: "prova unica", kind: "exam" })
-      .run();
+  it("refuses two items with the same name, compared like the manual entry", () => {
+    const { s, calc, jobId } = syllabusJob();
     const result = confirmReading(db, s.userId, jobId, {
       courseId: calc.id,
-      items: [{ ...p1, name: "PROVA  UNICA" }, { ...t1, name: "Trabalho Final" }, { ...t1, name: "trabalho final" }],
+      items: [p1, { ...t1, name: "Trabalho Final" }, { ...t1, name: "trabalho  final" }],
     });
     expect(result).toMatchObject({
       reason: "invalid",
-      items: {
-        0: 'A disciplina já tem uma avaliação chamada "PROVA  UNICA".',
-        2: 'Há outra avaliação chamada "trabalho final" nesta leitura.',
-      },
+      items: { 2: 'Há outra avaliação chamada "trabalho  final" nesta leitura.' },
     });
-    expect(count(assessments)).toBe(1);
+    expect(count(assessments)).toBe(0);
     expect(jobStatus(jobId)).toBe("awaiting_review");
   });
 
-  it("refuses a name the course already has, and a repeated one", () => {
-    const { s, calc, term, jobId } = syllabusJob();
-    db.insert(assessments)
-      .values({ termId: term.id, courseId: calc.id, name: "P1", nameKey: "p1", kind: "exam" })
-      .run();
-    const result = confirmReading(db, s.userId, jobId, {
-      courseId: calc.id,
-      items: [p1, { ...t1 }, { ...t1, name: " t1" }],
+  describe("an assessment the course already has", () => {
+    // Everything the reading must never touch is filled.
+    const personal = { grade: 7.5, maxGrade: 10, missed: true, role: "regular" as const, ruleKey: "p1" };
+    function existing(calc: { id: string; termId: string }, input: Partial<AssessmentInput> = {}) {
+      const created = createAssessment(db, calc, { name: "p1", kind: "exam", date: null, weight: 0.3, ...input });
+      if (!created.ok) throw new Error("expected ok");
+      db.update(assessments).set(personal).where(eq(assessments.id, created.value.id)).run();
+      return created.value;
+    }
+    const saved = (id: string) => db.select().from(assessments).where(eq(assessments.id, id)).get()!;
+    const eventOf = (id: string) => db.select().from(events).where(eq(events.id, saved(id).eventId!)).get()!;
+    const everything = () => [db.select().from(assessments).all(), db.select().from(events).all(), db.select().from(courses).all()];
+
+    it("fills the empty date: event created, source written, and the rest untouched", () => {
+      const { s, calc, material, jobId } = syllabusJob();
+      const before = existing(calc);
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] })).toMatchObject({ ok: true, count: 0, updated: 1 });
+      expect(saved(before.id)).toEqual({
+        ...before,
+        ...personal,
+        eventId: expect.any(String),
+        sourceMaterialId: material.id,
+        sourcePage: 2,
+      });
+      expect(eventOf(before.id)).toMatchObject({ title: "p1", kind: "exam", date: "2026-10-02", sourceMaterialId: material.id, sourcePage: 2 });
+      expect(jobStatus(jobId)).toBe("completed");
     });
-    expect(result).toMatchObject({
-      reason: "invalid",
-      items: {
-        0: 'A disciplina já tem uma avaliação chamada "P1".',
-        2: 'Há outra avaliação chamada "t1" nesta leitura.',
-      },
+
+    it("'plan' replaces the date and moves the same event", () => {
+      const { s, calc, material, jobId } = syllabusJob();
+      const before = existing(calc, { date: "2026-09-25" });
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, resolution: "plan" }] });
+      expect(saved(before.id)).toMatchObject({ ...personal, name: "p1", eventId: before.eventId, sourceMaterialId: material.id });
+      expect(eventOf(before.id)).toMatchObject({ id: before.eventId, date: "2026-10-02", sourceMaterialId: material.id, sourcePage: 2 });
+      expect(count(events)).toBe(1);
     });
-    expect(count(assessments)).toBe(1);
+
+    it("'plan' changes the kind of the assessment and of its event", () => {
+      const { s, calc, jobId } = syllabusJob();
+      const before = existing(calc, { date: "2026-10-02" });
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, kind: "assignment", resolution: "plan" }] });
+      expect([saved(before.id).kind, eventOf(before.id).kind, eventOf(before.id).id]).toEqual(["assignment", "assignment", before.eventId]);
+    });
+
+    it("'keep' changes nothing when nothing was empty, and the reading completes", () => {
+      const { s, calc, jobId } = syllabusJob();
+      existing(calc, { date: "2026-09-25", weight: 0.4 });
+      const before = everything();
+      const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, resolution: "keep" }] });
+      expect(result).toMatchObject({ ok: true, count: 0, updated: 0 });
+      expect(everything()).toEqual(before);
+      expect(jobStatus(jobId)).toBe("completed");
+    });
+
+    it("'keep' still fills what was empty; a weight alone does not change the source", () => {
+      const { s, calc, jobId } = syllabusJob();
+      const before = existing(calc, { date: "2026-09-25", weight: null });
+      const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, resolution: "keep" }] });
+      expect(result).toMatchObject({ ok: true, updated: 1 });
+      expect(saved(before.id)).toEqual({ ...before, ...personal, weight: 0.3 });
+      expect(eventOf(before.id)).toMatchObject({ date: "2026-09-25", sourceMaterialId: null });
+    });
+
+    it.each([{}, { resolution: null }, { resolution: "both" }])("refuses a conflict without a valid choice (%j), saving nothing", (choice) => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      existing(calc, { date: "2026-09-25" });
+      const before = everything();
+      const result = confirmReading(db, s.userId, jobId, {
+        courseId: calc.id,
+        workload: "60",
+        items: [t1, { ...p1, ...choice }],
+      });
+      expect(result).toEqual({ ok: false, reason: "invalid", form: null, items: { 1: "Escolha manter ou usar o do plano em p1." } });
+      expect(everything()).toEqual(before);
+      expect(jobStatus(jobId)).toBe("awaiting_review");
+    });
+
+    it("an equal item changes nothing, whatever the browser says", () => {
+      const { s, calc, jobId } = syllabusJob();
+      existing(calc, { date: "2026-10-02" });
+      const before = everything();
+      const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, resolution: "plan" }] });
+      expect(result).toMatchObject({ ok: true, count: 0, updated: 0 });
+      expect(everything()).toEqual(before);
+    });
+
+    it("an empty date or weight never erases what is there", () => {
+      const { s, calc, jobId } = syllabusJob();
+      existing(calc, { date: "2026-10-02" });
+      const before = everything();
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [{ ...p1, date: "", weight: "", resolution: "plan" }] });
+      expect(everything()).toEqual(before);
+    });
+
+    it("only looks at the chosen course: the same name in another course or term is a new assessment", () => {
+      const { s, term, calc, jobId } = syllabusJob();
+      const physics = existing(s.course(term.id, "Física"));
+      const old = existing(s.course(s.term("2026/1", "2026-02-01", "2026-07-01").id, "Cálculo I"));
+      const before = [saved(physics.id), saved(old.id)];
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] })).toMatchObject({ count: 1, updated: 0 });
+      expect([saved(physics.id), saved(old.id)]).toEqual(before);
+    });
+
+    it("updates and creates in the same reading, and a second confirmation does nothing", () => {
+      const { s, calc, jobId } = syllabusJob();
+      existing(calc);
+      const payload = { courseId: calc.id, items: [p1, t1] };
+      expect(confirmReading(db, s.userId, jobId, payload)).toMatchObject({ ok: true, count: 1, updated: 1 });
+      const after = everything();
+      expect(confirmReading(db, s.userId, jobId, payload)).toEqual({ ok: false, reason: "not_awaiting" });
+      expect(everything()).toEqual(after);
+      expect(count(assessments)).toBe(2);
+    });
+
+    it("rolls the update back when a later item fails", () => {
+      const { s, calc, jobId } = syllabusJob();
+      existing(calc);
+      const before = everything();
+      db.$client.exec(`
+        CREATE TRIGGER fail_new BEFORE INSERT ON assessments
+        WHEN NEW.name = 'T1' BEGIN SELECT RAISE(ABORT, 'falha simulada'); END;
+      `);
+      expect(() => confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1, t1] })).toThrow(/falha simulada/);
+      expect(everything()).toEqual(before);
+      expect(jobStatus(jobId)).toBe("awaiting_review");
+    });
   });
 
   it("refuses a course from another term or one that does not exist", () => {

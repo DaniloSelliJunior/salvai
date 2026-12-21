@@ -406,6 +406,54 @@ export function createAssessment(db: Db, course: CourseRef, input: AssessmentInp
 // updated (title, kind, date) while there is one, removed when the date is
 // cleared. The key (event_id, course_id, kind) is checked after every
 // statement, so a change of kind or a removal first unlinks the event.
+// `source` is given only when the date came from a file (the AI review):
+// then the assessment and the event say so; otherwise the source stays as it
+// was. In a transaction already open: used by updateAssessment() and by the
+// AI review confirmation.
+export function updateAssessmentIn(
+  tx: Tx,
+  course: CourseRef,
+  assessmentId: string,
+  input: AssessmentInput,
+  source?: AssessmentSource,
+): AssessmentResult {
+  const current = tx
+    .select()
+    .from(assessments)
+    .where(and(eq(assessments.id, assessmentId), eq(assessments.courseId, course.id)))
+    .get();
+  if (!current) return { ok: false, reason: "not_found" };
+  const origin = source ? { sourceMaterialId: source.materialId, sourcePage: source.page } : {};
+
+  let eventId = current.eventId;
+  if (eventId && (!input.date || input.kind !== current.kind)) {
+    tx.update(assessments).set({ eventId: null }).where(eq(assessments.id, assessmentId)).run();
+  }
+  if (eventId && !input.date) {
+    tx.delete(events).where(eq(events.id, eventId)).run();
+    eventId = null;
+  } else if (eventId && input.date) {
+    tx.update(events)
+      .set({ kind: input.kind, title: input.name, date: input.date, ...origin })
+      .where(eq(events.id, eventId))
+      .run();
+  } else if (input.date) {
+    eventId = tx
+      .insert(events)
+      .values({ termId: course.termId, courseId: course.id, kind: input.kind, title: input.name, date: input.date, ...origin })
+      .returning({ id: events.id })
+      .get().id;
+  }
+
+  const assessment = tx
+    .update(assessments)
+    .set({ ...nameFields(input.name), kind: input.kind, weight: input.weight, eventId, ...origin })
+    .where(eq(assessments.id, assessmentId))
+    .returning()
+    .get();
+  return { ok: true, value: assessment };
+}
+
 export function updateAssessment(
   db: Db,
   course: CourseRef,
@@ -413,45 +461,7 @@ export function updateAssessment(
   input: AssessmentInput,
 ): AssessmentResult {
   return catchDuplicate(() =>
-    db.transaction(
-      (tx): AssessmentResult => {
-        const current = tx
-          .select()
-          .from(assessments)
-          .where(and(eq(assessments.id, assessmentId), eq(assessments.courseId, course.id)))
-          .get();
-        if (!current) return { ok: false, reason: "not_found" };
-
-        let eventId = current.eventId;
-        if (eventId && (!input.date || input.kind !== current.kind)) {
-          tx.update(assessments).set({ eventId: null }).where(eq(assessments.id, assessmentId)).run();
-        }
-        if (eventId && !input.date) {
-          tx.delete(events).where(eq(events.id, eventId)).run();
-          eventId = null;
-        } else if (eventId && input.date) {
-          tx.update(events)
-            .set({ kind: input.kind, title: input.name, date: input.date })
-            .where(eq(events.id, eventId))
-            .run();
-        } else if (input.date) {
-          eventId = tx
-            .insert(events)
-            .values({ termId: course.termId, courseId: course.id, kind: input.kind, title: input.name, date: input.date })
-            .returning({ id: events.id })
-            .get().id;
-        }
-
-        const assessment = tx
-          .update(assessments)
-          .set({ ...nameFields(input.name), kind: input.kind, weight: input.weight, eventId })
-          .where(eq(assessments.id, assessmentId))
-          .returning()
-          .get();
-        return { ok: true, value: assessment };
-      },
-      { behavior: "immediate" },
-    ),
+    db.transaction((tx) => updateAssessmentIn(tx, course, assessmentId, input), { behavior: "immediate" }),
   );
 }
 

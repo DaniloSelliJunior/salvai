@@ -3,17 +3,27 @@ import { Toni } from "@/components/brand/toni";
 import { pluralize } from "@/lib/format";
 
 // The short notice after "Confirmar" on the review screen (stage 2, step 10):
-// the action redirects with ?confirmed=schedule|syllabus&count=N. Anything
+// the action redirects with ?confirmed=schedule|syllabus&count=N (and, for a
+// plan, &updated=M: assessments the course already had). Anything
 // else in the URL shows nothing. Toni "positivo" next to it: the screen
 // showing the notice keeps its other empty states without Toni (one per screen).
 export function confirmedMessage(query: Record<string, string | string[] | undefined>): string | null {
   const count = Number(query.count);
-  if (!Number.isInteger(count) || count < 1 || count > 1000) return null;
+  const updated = Number(query.updated ?? 0);
+  if (![count, updated].every((value) => Number.isInteger(value) && value >= 0 && value <= 1000)) return null;
   if (query.confirmed === "schedule")
-    return `${pluralize(count, "horário salvo", "horários salvos")} da leitura. As aulas já estão no calendário.`;
-  if (query.confirmed === "syllabus")
-    return `${pluralize(count, "avaliação salva", "avaliações salvas")} da leitura, com a página de origem.`;
-  return null;
+    return count > 0
+      ? `${pluralize(count, "horário salvo", "horários salvos")} da leitura. As aulas já estão no calendário.`
+      : null;
+  if (query.confirmed !== "syllabus") return null;
+  // Every conflict answered with "Manter": the reading is over, nothing moved.
+  if (count === 0 && updated === 0) return "Leitura confirmada. Nenhuma avaliação mudou.";
+  return `${[
+    count > 0 && pluralize(count, "avaliação adicionada", "avaliações adicionadas"),
+    updated > 0 && (count > 0 ? pluralize(updated, "atualizada", "atualizadas") : pluralize(updated, "avaliação atualizada", "avaliações atualizadas")),
+  ]
+    .filter(Boolean)
+    .join(", ")}.`;
 }
 
 export function ConfirmedNotice({ query }: { query: Record<string, string | string[] | undefined> }) {
