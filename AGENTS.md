@@ -447,7 +447,7 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 | Horário | disciplina, dia da semana, hora inicial e final, local, válido de, válido até (vazio = até o fim do semestre) |
 | Aula | disciplina, data, marca de presença (fui, faltei, faltei parte, não teve aula; vazia = não marcada), horas de falta e horas corrigidas da aula (vazias = a duração do horário); na etapa 4, título e resumo na história |
 | Evento | semestre, disciplina (opcional, vazia em feriados), tipo (prova, trabalho, feriado, outro), data, material de origem e página |
-| Avaliação | disciplina, nome, tipo (prova ou trabalho), papel (`role`: normal, substitutiva ou complementar), chave na regra de média (`rule_key`), componente pai (quando é item de um componente da regra), peso, nota máxima, nota obtida, prova perdida (sim ou não), evento |
+| Avaliação | disciplina, nome, tipo (prova ou trabalho), papel (`role`: normal, substitutiva ou complementar), chave na regra de média (`rule_key`), peso, nota máxima, nota obtida, prova perdida (sim ou não), evento |
 | Material | semestre, disciplina (opcional), aula (opcional), nome original, tipo, tamanho, hash, data de envio |
 | Página | material, número, texto extraído (base da busca) |
 | Tópico | disciplina, tópico pai, nome, resumo, status, posição no mapa |
@@ -923,7 +923,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 
 1. **Banco** (feito em 21/12/2026): migração `0006_stage3_grades_attendance`, só com colunas novas, todas opcionais, menos `missed`.
    - **`courses`:** `workload_hours` (inteiro, maior que 0), `minimum_attendance` (0 a 1) e `grading_rule` (JSON; o banco só confere que é JSON, e o formato é do Zod).
-   - **`assessments`:** `grade` (0 ou mais), `max_grade` (maior que 0; vazia = a escala da regra), `missed` (prova perdida, padrão não) e `parent_component_id`, o ID do componente da regra de que a avaliação é item (a sprint dentro do projeto). Vazio = a avaliação é um componente. É texto, sem chave estrangeira, porque os componentes ficam no JSON da regra e um grupo como "Trabalhos" não é uma avaliação: conferir o ID é do código.
+   - **`assessments`:** `grade` (0 ou mais), `max_grade` (maior que 0; vazia = a escala da regra), `missed` (prova perdida, padrão não) e `parent_component_id` (removida depois, na 0008), o ID do componente da regra de que a avaliação é item (a sprint dentro do projeto). Vazio = a avaliação é um componente. É texto, sem chave estrangeira, porque os componentes ficam no JSON da regra e um grupo como "Trabalhos" não é uma avaliação: conferir o ID é do código.
    - **`lessons`:** `attendance` (`attended`, `absent`, `partial`, `no_class`; vazia = não marcada) e `absence_hours` (inteiro, 0 ou mais).
    - **SQL editado à mão:** o gerado recriava as três tabelas (seção 4, "Conferir toda migração que recria tabela"). O teste aplica a migração num banco da etapa 2 com horários, aulas, avaliações, eventos e leitura aberta, e compara todas as linhas antes e depois.
 2. **Carga horária na leitura do plano** (feito em 21/12/2026), sem mudar a tela de revisão.
@@ -940,11 +940,12 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Domínio:** `substituteExam.onlyIfHigher`, presença mínima fora da regra, `unmarkedPastLessons` e `hours_override` (regras na seção 9).
    - **Marcas que se perderiam:** o aviso vale para trocar o horário a partir de uma data, editar o horário, criar ou editar feriado e adicionar os feriados nacionais. Dentro de `src/db/`, a gravação sem confirmação lança `MarksWouldBeLostError`, o que desfaz a transação; a ação traduz. Até a tela de confirmação existir (passo com protótipo), o diálogo mostra só a frase "Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado."
    - **Rótulos de situação** e a frase de motivo (seção 9).
+6. **Tela Notas e o que ela precisa** (passo 5, parte 1).
+   - **Migração `0008_stage3_drop_parent_component`:** remove `assessments.parent_component_id`, com `ALTER TABLE ... DROP COLUMN` (o `drizzle-kit` queria recriar a tabela). Funciona porque o único `CHECK` que cita a coluna é o dela mesma. Testada num banco com notas.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
 - **Ligar o banco ao cálculo:** montar as notas do `computeGrades()` a partir de `assessments` (`role`, `rule_key`) e as aulas do `attendanceSummary()` a partir de `lessons`; e as ações que gravam regra, notas, presença mínima e marcas.
-- **`parent_component_id` ou `rule_key`:** com a `rule_key` do item, o componente pai já sai da regra. Decidir se a coluna antiga fica.
 - **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
 
 ## 14. Decisões tomadas
@@ -1047,7 +1048,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Toda data validada por `toDayNumber()` antes de entrar no banco | O `CHECK` só confere o formato `YYYY-MM-DD` e aceitaria 31/02 |
 | `term_id` com chaves compostas em horários e avaliações, como em eventos | O arquivo de origem e a disciplina ficam no mesmo semestre por garantia do banco, não só do código |
 | Carga horária do plano só preenche campo vazio | O que o estudante digitou vale mais que a leitura, e um segundo plano não troca o valor em silêncio |
-| Componente pai da avaliação como texto (o ID na regra), sem chave estrangeira | Os componentes ficam no JSON da regra, e um grupo ("Trabalhos") não é uma avaliação; o código confere o ID |
+| Sem coluna de componente pai na avaliação: a `rule_key` do item basta, e a regra diz a que componente ele pertence (decidido pelo autor; a coluna `parent_component_id` saiu na migração 0008) | Duas fontes para a mesma informação acabam divergindo |
 | Nota abaixo do mínimo muda a situação, não a média | A média é um fato; a reprovação é outro. O estudante vê os dois, e o motivo |
 | "Quanto preciso" testa as notas com a própria `computeGrades()`, em vez de resolver a equação | Uma regra só para os dois; descarte, mínimo e substitutiva não têm fórmula simples. São no máximo 101 contas numa escala de 10 |
 | Faltas permitidas pela duração mais comum das aulas, não pela média delas | Dá um número que corresponde a uma aula de verdade; as horas restantes continuam exatas ao lado |

@@ -293,7 +293,7 @@ export const events = sqliteTable(
 export const assessmentRoles = ["regular", "substitute", "complementary"] as const;
 
 // An exam or assignment that counts toward the grade: name, kind and weight
-// (stage 2), grade, maximum and parent component (stage 3). The date lives in
+// (stage 2), grade, maximum and place in the grading rule (stage 3). The date lives in
 // the linked event; an assessment without a known date has no event yet, but
 // keeps its kind.
 export const assessments = sqliteTable(
@@ -318,16 +318,13 @@ export const assessments = sqliteTable(
     createdAt: createdAt(),
     grade: real(), // empty = no grade yet
     maxGrade: real(), // empty = the scale of the grading rule
-    // Id of the component of courses.grading_rule this assessment is an item
-    // of (a sprint inside the project). Empty = it is a component itself. No
-    // foreign key is possible: components live in the rule's JSON.
-    parentComponentId: text(),
     // The student missed this exam; only then a "replaces_missed" substitute
     // exam takes its place.
     missed: integer({ mode: "boolean" }).notNull().default(false),
     role: text({ enum: assessmentRoles }).notNull().default("regular"),
     // Id of this assessment in courses.grading_rule: the component, or the
-    // item of a component. The rule finds the assessment by this key, never by
+    // item of a component (the rule says which component it belongs to). No
+    // foreign key is possible: they live in the rule's JSON. The rule finds the assessment by this key, never by
     // the name, so renaming is safe. Empty = not linked to the rule.
     ruleKey: text(),
   },
@@ -360,7 +357,6 @@ export const assessments = sqliteTable(
     check("assessments_kind_known", oneOf(t.kind, assessmentKinds)),
     check("assessments_grade_range", sql`${t.grade} IS NULL OR ${t.grade} >= 0`),
     check("assessments_max_grade_positive", sql`${t.maxGrade} IS NULL OR ${t.maxGrade} > 0`),
-    check("assessments_parent_component_filled", sql`${t.parentComponentId} IS NULL OR length(${t.parentComponentId}) > 0`),
     check("assessments_role_known", oneOf(t.role, assessmentRoles)),
     check("assessments_rule_key_filled", sql`${t.ruleKey} IS NULL OR length(${t.ruleKey}) > 0`),
     check("assessments_missed_boolean", sql`${t.missed} IN (0, 1)`),

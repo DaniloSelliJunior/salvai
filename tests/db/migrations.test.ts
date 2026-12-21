@@ -248,8 +248,7 @@ it("adds role, rule key and corrected hours to a database with grades and attend
     const rows = (table: string) => sqlite.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[];
     const before = Object.fromEntries(tables.map((table) => [table, rows(table)]));
 
-    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-    assertMigrated(db);
+    migrate(db, { migrationsFolder: migrationsUpTo(8) });
 
     const added: Record<string, Record<string, unknown>> = {
       assessments: { role: "regular", rule_key: null },
@@ -273,6 +272,36 @@ it("adds role, rule key and corrected hours to a database with grades and attend
     // Renaming keeps the link.
     run("UPDATE assessments SET name = 'Prova 1', name_key = 'prova 1' WHERE id = 'a1'");
     expect(sqlite.prepare("SELECT rule_key FROM assessments WHERE id = 'a1'").get()).toEqual({ rule_key: "P1" });
+  } finally {
+    db.$client.close();
+  }
+});
+
+it("removes the parent component, keeping every other value of the assessments", () => {
+  const db = openDatabase(path.join(tempDir(), "salvai.db"));
+  try {
+    migrate(db, { migrationsFolder: migrationsUpTo(8) });
+    const sqlite = db.$client;
+    const run = (sql: string) => sqlite.prepare(sql).run();
+    run("INSERT INTO users (id, name, created_at) VALUES ('u', 'Estudante', 0)");
+    run("INSERT INTO terms (id, user_id, name, name_key, start_date, end_date, created_at) VALUES ('t', 'u', '2026/2', '2026/2', '2026-08-03', '2026-12-19', 0)");
+    run("INSERT INTO courses (id, term_id, name, name_key, created_at) VALUES ('c1', 't', 'ES1', 'es1', 1)");
+    run("INSERT INTO events (id, term_id, course_id, kind, title, date, created_at) VALUES ('e1', 't', 'c1', 'exam', 'P1', '2026-10-02', 0)");
+    run("INSERT INTO assessments (id, term_id, course_id, name, name_key, kind, weight, event_id, grade, max_grade, parent_component_id, missed, role, rule_key, created_at) VALUES ('a1', 't', 'c1', 'P1', 'p1', 'exam', 0.3, 'e1', 7.5, 10, NULL, 0, 'regular', 'P1', 0), ('a2', 't', 'c1', 'Sprint 1', 'sprint 1', 'assignment', 0.4, NULL, 9, NULL, 'project', 0, 'regular', 'S1', 0), ('a3', 't', 'c1', 'Sub', 'sub', 'exam', NULL, NULL, NULL, NULL, NULL, 1, 'substitute', NULL, 0)");
+    const rows = () => sqlite.prepare("SELECT * FROM assessments ORDER BY id").all() as Record<string, unknown>[];
+    const before = rows();
+
+    migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    assertMigrated(db);
+
+    for (const row of before) delete row.parent_component_id;
+    expect(rows()).toEqual(before);
+    expect(sqlite.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(sqlite.prepare("PRAGMA integrity_check").all()).toEqual([{ integrity_check: "ok" }]);
+    // The other rules survived.
+    expect(() => run("UPDATE assessments SET grade = -1")).toThrow(/assessments_grade_range/);
+    expect(() => run("UPDATE assessments SET rule_key = 'P1' WHERE id = 'a2'")).toThrow(/UNIQUE constraint failed/);
+    expect(() => run("DELETE FROM events")).toThrow(/FOREIGN KEY constraint failed/);
   } finally {
     db.$client.close();
   }

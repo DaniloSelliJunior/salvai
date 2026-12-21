@@ -1,0 +1,1271 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "81a1c53b-26a0-4d57-8271-051cae50e717",
+  "prevId": "683c32ec-950a-4644-9d95-4dc140f89f62",
+  "tables": {
+    "ai_jobs": {
+      "name": "ai_jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "material_id": {
+          "name": "material_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "flow": {
+          "name": "flow",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "invalid_responses": {
+          "name": "invalid_responses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "draft": {
+          "name": "draft",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error_kind": {
+          "name": "error_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ai_jobs_status_next_attempt_idx": {
+          "name": "ai_jobs_status_next_attempt_idx",
+          "columns": [
+            "status",
+            "next_attempt_at"
+          ],
+          "isUnique": false
+        },
+        "ai_jobs_one_open_per_material": {
+          "name": "ai_jobs_one_open_per_material",
+          "columns": [
+            "material_id"
+          ],
+          "isUnique": true,
+          "where": "\"ai_jobs\".\"status\" IN ('pending', 'running', 'awaiting_review')"
+        }
+      },
+      "foreignKeys": {
+        "ai_jobs_material_id_materials_id_fk": {
+          "name": "ai_jobs_material_id_materials_id_fk",
+          "tableFrom": "ai_jobs",
+          "tableTo": "materials",
+          "columnsFrom": [
+            "material_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ai_jobs_flow_known": {
+          "name": "ai_jobs_flow_known",
+          "value": "\"ai_jobs\".\"flow\" IN ('schedule', 'syllabus')"
+        },
+        "ai_jobs_status_known": {
+          "name": "ai_jobs_status_known",
+          "value": "\"ai_jobs\".\"status\" IN ('pending', 'running', 'awaiting_review', 'failed', 'completed', 'discarded')"
+        },
+        "ai_jobs_counters": {
+          "name": "ai_jobs_counters",
+          "value": "\"ai_jobs\".\"attempts\" >= 0 AND \"ai_jobs\".\"invalid_responses\" >= 0"
+        },
+        "ai_jobs_draft_json": {
+          "name": "ai_jobs_draft_json",
+          "value": "\"ai_jobs\".\"draft\" IS NULL OR json_valid(\"ai_jobs\".\"draft\")"
+        },
+        "ai_jobs_review_has_draft": {
+          "name": "ai_jobs_review_has_draft",
+          "value": "\"ai_jobs\".\"status\" <> 'awaiting_review' OR \"ai_jobs\".\"draft\" IS NOT NULL"
+        },
+        "ai_jobs_error_kind_known": {
+          "name": "ai_jobs_error_kind_known",
+          "value": "\"ai_jobs\".\"error_kind\" IS NULL OR \"ai_jobs\".\"error_kind\" IN ('rate_limit', 'network', 'server', 'permanent', 'invalid_response')"
+        },
+        "ai_jobs_error_short": {
+          "name": "ai_jobs_error_short",
+          "value": "(\"ai_jobs\".\"error_kind\" IS NULL) = (\"ai_jobs\".\"error\" IS NULL) AND (\"ai_jobs\".\"error\" IS NULL OR length(\"ai_jobs\".\"error\") <= 300)"
+        }
+      }
+    },
+    "assessments": {
+      "name": "assessments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weight": {
+          "name": "weight",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_material_id": {
+          "name": "source_material_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_page": {
+          "name": "source_page",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "grade": {
+          "name": "grade",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "max_grade": {
+          "name": "max_grade",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "missed": {
+          "name": "missed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'regular'"
+        },
+        "rule_key": {
+          "name": "rule_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "assessments_course_id_name_key_unique": {
+          "name": "assessments_course_id_name_key_unique",
+          "columns": [
+            "course_id",
+            "name_key"
+          ],
+          "isUnique": true
+        },
+        "assessments_course_id_rule_key_unique": {
+          "name": "assessments_course_id_rule_key_unique",
+          "columns": [
+            "course_id",
+            "rule_key"
+          ],
+          "isUnique": true,
+          "where": "\"assessments\".\"role\" = 'regular'"
+        },
+        "assessments_event_id_unique": {
+          "name": "assessments_event_id_unique",
+          "columns": [
+            "event_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "assessments_term_id_terms_id_fk": {
+          "name": "assessments_term_id_terms_id_fk",
+          "tableFrom": "assessments",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assessments_course_in_term_fk": {
+          "name": "assessments_course_in_term_fk",
+          "tableFrom": "assessments",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assessments_source_in_term_fk": {
+          "name": "assessments_source_in_term_fk",
+          "tableFrom": "assessments",
+          "tableTo": "materials",
+          "columnsFrom": [
+            "source_material_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "assessments_event_in_course_fk": {
+          "name": "assessments_event_in_course_fk",
+          "tableFrom": "assessments",
+          "tableTo": "events",
+          "columnsFrom": [
+            "event_id",
+            "course_id",
+            "kind"
+          ],
+          "columnsTo": [
+            "id",
+            "course_id",
+            "kind"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "assessments_kind_known": {
+          "name": "assessments_kind_known",
+          "value": "\"assessments\".\"kind\" IN ('exam', 'assignment')"
+        },
+        "assessments_grade_range": {
+          "name": "assessments_grade_range",
+          "value": "\"assessments\".\"grade\" IS NULL OR \"assessments\".\"grade\" >= 0"
+        },
+        "assessments_max_grade_positive": {
+          "name": "assessments_max_grade_positive",
+          "value": "\"assessments\".\"max_grade\" IS NULL OR \"assessments\".\"max_grade\" > 0"
+        },
+        "assessments_role_known": {
+          "name": "assessments_role_known",
+          "value": "\"assessments\".\"role\" IN ('regular', 'substitute', 'complementary')"
+        },
+        "assessments_rule_key_filled": {
+          "name": "assessments_rule_key_filled",
+          "value": "\"assessments\".\"rule_key\" IS NULL OR length(\"assessments\".\"rule_key\") > 0"
+        },
+        "assessments_missed_boolean": {
+          "name": "assessments_missed_boolean",
+          "value": "\"assessments\".\"missed\" IN (0, 1)"
+        },
+        "assessments_weight_range": {
+          "name": "assessments_weight_range",
+          "value": "\"assessments\".\"weight\" IS NULL OR (\"assessments\".\"weight\" > 0 AND \"assessments\".\"weight\" <= 1)"
+        },
+        "assessments_source_page": {
+          "name": "assessments_source_page",
+          "value": "\"assessments\".\"source_page\" IS NULL OR (\"assessments\".\"source_page\" >= 1 AND \"assessments\".\"source_material_id\" IS NOT NULL)"
+        }
+      }
+    },
+    "courses": {
+      "name": "courses",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "professor": {
+          "name": "professor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "workload_hours": {
+          "name": "workload_hours",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "minimum_attendance": {
+          "name": "minimum_attendance",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grading_rule": {
+          "name": "grading_rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "courses_term_id_name_key_unique": {
+          "name": "courses_term_id_name_key_unique",
+          "columns": [
+            "term_id",
+            "name_key"
+          ],
+          "isUnique": true
+        },
+        "courses_id_term_id_unique": {
+          "name": "courses_id_term_id_unique",
+          "columns": [
+            "id",
+            "term_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "courses_term_id_terms_id_fk": {
+          "name": "courses_term_id_terms_id_fk",
+          "tableFrom": "courses",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "courses_workload_positive": {
+          "name": "courses_workload_positive",
+          "value": "\"courses\".\"workload_hours\" IS NULL OR \"courses\".\"workload_hours\" > 0"
+        },
+        "courses_minimum_attendance_range": {
+          "name": "courses_minimum_attendance_range",
+          "value": "\"courses\".\"minimum_attendance\" IS NULL OR \"courses\".\"minimum_attendance\" BETWEEN 0 AND 1"
+        },
+        "courses_grading_rule_json": {
+          "name": "courses_grading_rule_json",
+          "value": "\"courses\".\"grading_rule\" IS NULL OR json_valid(\"courses\".\"grading_rule\")"
+        }
+      }
+    },
+    "events": {
+      "name": "events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_material_id": {
+          "name": "source_material_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_page": {
+          "name": "source_page",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "events_id_course_id_kind_unique": {
+          "name": "events_id_course_id_kind_unique",
+          "columns": [
+            "id",
+            "course_id",
+            "kind"
+          ],
+          "isUnique": true
+        },
+        "events_term_id_date_idx": {
+          "name": "events_term_id_date_idx",
+          "columns": [
+            "term_id",
+            "date"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "events_term_id_terms_id_fk": {
+          "name": "events_term_id_terms_id_fk",
+          "tableFrom": "events",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "events_course_in_term_fk": {
+          "name": "events_course_in_term_fk",
+          "tableFrom": "events",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "events_source_in_term_fk": {
+          "name": "events_source_in_term_fk",
+          "tableFrom": "events",
+          "tableTo": "materials",
+          "columnsFrom": [
+            "source_material_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "events_kind_known": {
+          "name": "events_kind_known",
+          "value": "\"events\".\"kind\" IN ('exam', 'assignment', 'holiday', 'other')"
+        },
+        "events_date_format": {
+          "name": "events_date_format",
+          "value": "\"events\".\"date\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'"
+        },
+        "events_course_by_kind": {
+          "name": "events_course_by_kind",
+          "value": "(\"events\".\"kind\" = 'holiday' AND \"events\".\"course_id\" IS NULL) OR (\"events\".\"kind\" IN ('exam', 'assignment') AND \"events\".\"course_id\" IS NOT NULL) OR \"events\".\"kind\" = 'other'"
+        },
+        "events_source_page": {
+          "name": "events_source_page",
+          "value": "\"events\".\"source_page\" IS NULL OR (\"events\".\"source_page\" >= 1 AND \"events\".\"source_material_id\" IS NOT NULL)"
+        }
+      }
+    },
+    "lessons": {
+      "name": "lessons",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slot_id": {
+          "name": "slot_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "attendance": {
+          "name": "attendance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "absence_hours": {
+          "name": "absence_hours",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hours_override": {
+          "name": "hours_override",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "lessons_slot_id_date_unique": {
+          "name": "lessons_slot_id_date_unique",
+          "columns": [
+            "slot_id",
+            "date"
+          ],
+          "isUnique": true
+        },
+        "lessons_course_id_date_idx": {
+          "name": "lessons_course_id_date_idx",
+          "columns": [
+            "course_id",
+            "date"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "lessons_slot_in_course_fk": {
+          "name": "lessons_slot_in_course_fk",
+          "tableFrom": "lessons",
+          "tableTo": "schedule_slots",
+          "columnsFrom": [
+            "slot_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "id",
+            "course_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "lessons_date_format": {
+          "name": "lessons_date_format",
+          "value": "\"lessons\".\"date\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'"
+        },
+        "lessons_attendance_known": {
+          "name": "lessons_attendance_known",
+          "value": "\"lessons\".\"attendance\" IS NULL OR \"lessons\".\"attendance\" IN ('attended', 'absent', 'partial', 'no_class')"
+        },
+        "lessons_absence_hours_range": {
+          "name": "lessons_absence_hours_range",
+          "value": "\"lessons\".\"absence_hours\" IS NULL OR \"lessons\".\"absence_hours\" >= 0"
+        },
+        "lessons_hours_override_positive": {
+          "name": "lessons_hours_override_positive",
+          "value": "\"lessons\".\"hours_override\" IS NULL OR \"lessons\".\"hours_override\" > 0"
+        }
+      }
+    },
+    "materials": {
+      "name": "materials",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "original_name": {
+          "name": "original_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "uploaded_at": {
+          "name": "uploaded_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "materials_term_id_idx": {
+          "name": "materials_term_id_idx",
+          "columns": [
+            "term_id"
+          ],
+          "isUnique": false
+        },
+        "materials_course_id_idx": {
+          "name": "materials_course_id_idx",
+          "columns": [
+            "course_id"
+          ],
+          "isUnique": false
+        },
+        "materials_sha256_idx": {
+          "name": "materials_sha256_idx",
+          "columns": [
+            "sha256"
+          ],
+          "isUnique": false
+        },
+        "materials_id_term_id_unique": {
+          "name": "materials_id_term_id_unique",
+          "columns": [
+            "id",
+            "term_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "materials_term_id_terms_id_fk": {
+          "name": "materials_term_id_terms_id_fk",
+          "tableFrom": "materials",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "materials_course_in_term_fk": {
+          "name": "materials_course_in_term_fk",
+          "tableFrom": "materials",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "processor_locks": {
+      "name": "processor_locks",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "acquired_at": {
+          "name": "acquired_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "processor_locks_expires_after_acquired": {
+          "name": "processor_locks_expires_after_acquired",
+          "value": "\"processor_locks\".\"expires_at\" > \"processor_locks\".\"acquired_at\""
+        }
+      }
+    },
+    "schedule_slots": {
+      "name": "schedule_slots",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "term_id": {
+          "name": "term_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "valid_until": {
+          "name": "valid_until",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_material_id": {
+          "name": "source_material_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "schedule_slots_course_id_idx": {
+          "name": "schedule_slots_course_id_idx",
+          "columns": [
+            "course_id"
+          ],
+          "isUnique": false
+        },
+        "schedule_slots_id_course_id_unique": {
+          "name": "schedule_slots_id_course_id_unique",
+          "columns": [
+            "id",
+            "course_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "schedule_slots_term_id_terms_id_fk": {
+          "name": "schedule_slots_term_id_terms_id_fk",
+          "tableFrom": "schedule_slots",
+          "tableTo": "terms",
+          "columnsFrom": [
+            "term_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "schedule_slots_course_in_term_fk": {
+          "name": "schedule_slots_course_in_term_fk",
+          "tableFrom": "schedule_slots",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "schedule_slots_source_in_term_fk": {
+          "name": "schedule_slots_source_in_term_fk",
+          "tableFrom": "schedule_slots",
+          "tableTo": "materials",
+          "columnsFrom": [
+            "source_material_id",
+            "term_id"
+          ],
+          "columnsTo": [
+            "id",
+            "term_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "schedule_slots_weekday_iso": {
+          "name": "schedule_slots_weekday_iso",
+          "value": "\"schedule_slots\".\"weekday\" BETWEEN 1 AND 7"
+        },
+        "schedule_slots_times_format": {
+          "name": "schedule_slots_times_format",
+          "value": "(\"schedule_slots\".\"start_time\" GLOB '[0-1][0-9]:[0-5][0-9]' OR \"schedule_slots\".\"start_time\" GLOB '2[0-3]:[0-5][0-9]') AND (\"schedule_slots\".\"end_time\" GLOB '[0-1][0-9]:[0-5][0-9]' OR \"schedule_slots\".\"end_time\" GLOB '2[0-3]:[0-5][0-9]')"
+        },
+        "schedule_slots_end_after_start": {
+          "name": "schedule_slots_end_after_start",
+          "value": "\"schedule_slots\".\"end_time\" > \"schedule_slots\".\"start_time\""
+        },
+        "schedule_slots_valid_dates_format": {
+          "name": "schedule_slots_valid_dates_format",
+          "value": "(\"schedule_slots\".\"valid_from\" IS NULL OR \"schedule_slots\".\"valid_from\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]') AND (\"schedule_slots\".\"valid_until\" IS NULL OR \"schedule_slots\".\"valid_until\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]')"
+        },
+        "schedule_slots_valid_until_after_from": {
+          "name": "schedule_slots_valid_until_after_from",
+          "value": "\"schedule_slots\".\"valid_from\" IS NULL OR \"schedule_slots\".\"valid_until\" IS NULL OR \"schedule_slots\".\"valid_until\" >= \"schedule_slots\".\"valid_from\""
+        }
+      }
+    },
+    "terms": {
+      "name": "terms",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_key": {
+          "name": "name_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "terms_user_id_name_key_unique": {
+          "name": "terms_user_id_name_key_unique",
+          "columns": [
+            "user_id",
+            "name_key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "terms_user_id_users_id_fk": {
+          "name": "terms_user_id_users_id_fk",
+          "tableFrom": "terms",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "terms_end_after_start": {
+          "name": "terms_end_after_start",
+          "value": "\"terms\".\"end_date\" > \"terms\".\"start_date\""
+        }
+      }
+    },
+    "users": {
+      "name": "users",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ai_privacy_accepted_at": {
+          "name": "ai_privacy_accepted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

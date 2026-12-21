@@ -57,6 +57,13 @@
       "when": 1797863085482,
       "tag": "0007_stage3_roles_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797863531406,
+      "tag": "0008_stage3_drop_parent_component",
+      "breakpoints": true
     }
   ]
 }
