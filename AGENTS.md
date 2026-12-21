@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 em andamento: passos 1 a 15 feitos (seção 13). Para fechar a etapa, falta o autor rodar `npm run ai:measure` de novo (depois das correções do passo 14) e o roteiro do README com um semestre real.
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) a começar.
 
 ## 1. Como trabalhar neste repositório
 
@@ -678,7 +678,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 
 ### Como medir
 
-Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
+Separar alguns planos de ensino e provas com gabarito conhecido. Registrar a porcentagem de datas e pesos extraídos corretamente, o acerto no gabarito e o custo por arquivo. Desde o passo 13 da etapa 2, `npm run ai:measure` faz isso para o horário e o plano, com arquivos sintéticos; o custo ainda não aparece (a interface do provedor devolve só o texto, e a camada gratuita não cobra). **Resultado em 20/12/2026, só com o `gemini-helium`:** 68 de 68 conferências certas, com arquivos sintéticos (detalhes no fim da etapa 2, seção 13). Esses arquivos de teste não podem conter dados de terceiros se forem para o repositório.
 
 ## 12. Memória e RAG
 
@@ -885,6 +885,10 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Testes** com um cliente falso do SDK e o `FakeAiProvider` (que ganhou `attempts`): troca por limite diário, troca por 503, todos sem cota (menor espera, e sem chamada enquanto durar), erros que não trocam (400, 401, 429 por minuto, 500, rede, resposta inválida), lista com um nome só, o mesmo pedido para todos os modelos, e o modelo no log, no `ai:check` e no `ai:measure`. Nenhuma chamada real.
    - **Pendências da etapa 4** (anotadas, nada implementado; seção 15, "Ideias registradas"): extração de texto do PDF no código e um provedor de texto de reserva.
 
+**Etapa 2 fechada (20/12/2026).**
+- **Critério "Pronta quando":** o autor montou um semestre real (horário e planos de ensino) com o `gemini-helium`, e só precisou corrigir detalhes na revisão.
+- **Medição (`npm run ai:measure`), depois das correções do passo 14:** 68 de 68 conferências certas nos quatro casos (pesos aninhados, sem datas, carga horária e horário em imagem), **só com o `gemini-helium`**. São arquivos sintéticos, mais limpos que um plano escaneado de verdade: o número é um piso, não a qualidade real. **O `gemini-3.8-flash` ainda não foi medido de novo depois do passo 14** (a medição do passo 14 foi com ele, antes das correções).
+
 **`instrumentation.ts`, conferido em 10/12/2026** (documentação do Next 16.5 em `node_modules/next/dist/docs` e teste num clone do projeto):
 
 - `register()` roda uma vez por servidor, antes de aceitar pedidos, e precisa terminar: o processador é iniciado sem `await` no laço.
@@ -972,7 +976,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 | `tsx` como dependência de desenvolvimento, para rodar o `ai:check` | Roda TypeScript com os mesmos imports do app; alternativa: compilar antes com `tsc`, mais um passo e uma pasta de saída |
 | Depois de enviar com leitura, abrir a tela da leitura, que espera e vira a revisão sozinha | O estudante vê o que acontece sem procurar a etiqueta na lista, e pode sair a qualquer hora |
 | "Tentar de novo" zera as tentativas | É um pedido novo do estudante; com as tentativas antigas, a leitura falharia de novo na primeira queda |
-| Modelo padrão `gemini-3.8-flash` em `GEMINI_MODEL` | Era o mais capaz com camada gratuita em 10/12/2026; em 20/12 já é a geração anterior (há o `gemini-helium`), mas continua estável e gratuito. Mantido por decisão do autor; trocar é só mudar o `.env`. Rever na medição do passo 13: em 20/12 ele e o `gemini-helium` deram 503 por alta demanda em parte das chamadas |
+| Modelo padrão `gemini-3.8-flash` em `GEMINI_MODEL` | Era o mais capaz com camada gratuita em 10/12/2026; em 20/12 já é a geração anterior (há o `gemini-helium`), mas continua estável e gratuito. Mantido por decisão do autor; trocar é só mudar o `.env`. Rever na medição do passo 13: em 20/12 ele e o `gemini-helium` deram 503 por alta demanda em parte das chamadas. Na prática, o autor usa o `gemini-helium`, o único medido depois do passo 14 (fim da etapa 2) |
 | Um processador só, por trava no banco com prazo renovado | Dois servidores com o mesmo banco não rodam a mesma tarefa nem devolvem para "pendente" a do outro |
 | Trava de 5 min renovada a cada volta, sem cronômetro paralelo | Uma leitura dura no máximo 120 s, então a renovação antes e depois de cada uma basta; sem timer extra, os testes controlam o tempo por completo |
 | `ai_jobs.error` com tipo (`error_kind`) e mensagem fixa por tipo, até 300 caracteres | O erro do provedor ou a resposta bruta poderiam citar o conteúdo do arquivo; o tipo basta para a fila e para a tela |
