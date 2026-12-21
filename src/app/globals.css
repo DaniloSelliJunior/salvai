@@ -36,6 +36,7 @@
   --color-link-edge: var(--link-edge);
   --color-border-strong: var(--border-strong);
   --color-control-edge: var(--control-edge);
+  --color-faded: var(--faded);
   --color-feature: var(--feature);
   --color-on-solid: var(--on-solid);
   --color-feature-edge: var(--feature-edge);
@@ -123,6 +124,9 @@
   /* Controles (botões neutros e campos): a borda precisa de 3:1 ou mais. */
   --border-strong: oklch(0.619 0.029 257.1);  /* #7B8798 borda, 3,6:1 sobre branco */
   --control-edge: oklch(0.508 0.032 260.3);   /* #5B6678 degrau de baixo, 5,8:1 */
+  /* Texto apagado sem usar opacidade: dias fora do mês ou do semestre, item
+     desmarcado e exemplo dentro do campo. 5,8:1 sobre branco, 5,5:1 sobre o papel. */
+  --faded: var(--control-edge);
   /* Destaque da tela: um cartão sólido por tela (ex.: andamento do semestre),
      texto branco (5,2:1). */
   --feature: oklch(0.546 0.215 262.9);        /* #2563EB */

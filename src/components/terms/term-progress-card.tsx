@@ -42,7 +42,7 @@ export function TermProgressCard({
         </span>
         <div>
           <p className="font-display text-xl font-extrabold tabular-nums">{headline}</p>
-          <p className="text-sm text-on-solid/85 tabular-nums">{detail}</p>
+          <p className="text-sm text-on-solid tabular-nums">{detail}</p>
         </div>
       </div>
       <div className="grid flex-1 gap-2">
@@ -56,7 +56,7 @@ export function TermProgressCard({
         >
           <div className="h-full rounded-full bg-on-solid" style={{ width: `${percent}%` }} />
         </div>
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-on-solid/90 tabular-nums">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-on-solid tabular-nums">
           <Flag className="size-4 shrink-0" aria-hidden />
           {progress.status === "during"
             ? `${percent}% do semestre já passou`

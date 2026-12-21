@@ -217,13 +217,13 @@ export function ReviewItem({
           />
           <span className="sr-only">Incluir {label}</span>
         </label>
-        <div className={cn("grid min-w-0 flex-1 gap-1", !included && "opacity-50")}>
+        <div className={cn("grid min-w-0 flex-1 gap-1", !included && "text-faded")}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 font-semibold break-words">{title}</span>
             {tags}
           </div>
-          <div className="text-sm text-muted-foreground">{details}</div>
-          {!included && <p className="text-sm text-muted-foreground">Fora da confirmação.</p>}
+          <div className={cn("text-sm", included && "text-muted-foreground")}>{details}</div>
+          {!included && <p className="text-sm font-semibold text-foreground">Fora da confirmação.</p>}
         </div>
         {!editing && (
           <Button

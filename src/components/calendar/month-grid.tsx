@@ -46,6 +46,9 @@ export function MonthGrid({
 }
 
 function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string, CourseInfo>; termId: string }) {
+  // Another month or outside the term: paper background and the faded text
+  // color. Never opacity, which would take the text below 4.5:1.
+  const outside = !day.inMonth || !day.inTerm;
   return (
     <Link
       href={calendarHref(termId, "week", day.date)}
@@ -55,8 +58,9 @@ function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string,
           ? "border-dashed border-no-class-dash bg-no-class-cell text-no-class-text"
           : day.isToday
             ? "border-link border-b-4 bg-surface"
-            : "border-border bg-surface hover:border-no-class-edge",
-        !day.inMonth ? "opacity-30" : !day.inTerm && "opacity-50",
+            : outside
+              ? "border-border bg-muted text-faded hover:border-no-class-edge"
+              : "border-border bg-surface hover:border-no-class-edge",
       )}
     >
       {/* No aria-label on the link: it would silence the exams below. What is
@@ -66,7 +70,7 @@ function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string,
       </span>
       <span
         aria-hidden
-        className={cn("flex items-baseline justify-between text-sm font-bold tabular-nums", day.isToday && "text-link")}
+        className={cn("flex items-baseline justify-between text-sm tabular-nums", outside ? "font-medium" : "font-bold", day.isToday && "text-link")}
       >
         {Number(day.date.slice(8))}
         {day.isToday && <span className="hidden text-[10px] font-normal sm:inline">hoje</span>}

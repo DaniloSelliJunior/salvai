@@ -12,9 +12,9 @@ type Lesson = Extract<AgendaEntry, { type: "lesson" }>;
 
 // The week as a table (AGENTS.md, section 7.5): days in columns, the class
 // times of the term in rows. A holiday column is "sem aula", with the lessons
-// it took away crossed out. Days outside the term are faded.
+// it took away crossed out. Days outside the term have a
+// plain header in the faded text color, never opacity: it must stay readable.
 export function WeekTable({ week, courses }: { week: WeekView; courses: Map<string, CourseInfo> }) {
-  const faded = (day: CalendarDay) => (!day.inTerm ? "opacity-45" : undefined);
   return (
     <table className="w-full table-fixed border-separate border-spacing-1.5">
       <caption className="sr-only">Semana de {week.label}</caption>
@@ -28,7 +28,7 @@ export function WeekTable({ week, courses }: { week: WeekView; courses: Map<stri
         <tr>
           <td />
           {week.days.map((day) => (
-            <th key={day.date} scope="col" className={cn("p-0 text-left align-top font-normal", faded(day))}>
+            <th key={day.date} scope="col" className="p-0 text-left align-top font-normal">
               <DayHeader day={day} />
             </th>
           ))}
@@ -40,8 +40,8 @@ export function WeekTable({ week, courses }: { week: WeekView; courses: Map<stri
             <th scope="row" className="pt-2 text-left align-top text-xs font-normal text-muted-foreground">
               Provas e trabalhos
             </th>
-            {week.events.map((cell, i) => (
-              <td key={cell.date} className={cn("p-0 align-top", faded(week.days[i]))}>
+            {week.events.map((cell) => (
+              <td key={cell.date} className="p-0 align-top">
                 <div className="grid grid-cols-1 gap-1">
                   {cell.events.map((event) => (
                     <EventCard key={event.id} event={event} course={event.courseId ? courses.get(event.courseId) : undefined} />
@@ -63,7 +63,7 @@ export function WeekTable({ week, courses }: { week: WeekView; courses: Map<stri
               return (
                 <td
                   key={cell.date}
-                  className={cn("h-16 rounded-[12px] p-0 align-top", day.holiday && "bg-no-class-cell", faded(day))}
+                  className={cn("h-16 rounded-[12px] p-0 align-top", day.holiday && "bg-no-class-cell")}
                 >
                   <div className="grid grid-cols-1 gap-1">
                     {cell.lessons.map((lesson) => (
@@ -92,14 +92,16 @@ function DayHeader({ day }: { day: CalendarDay }) {
           ? "border-dashed border-no-class-dash bg-no-class-cell text-no-class-text"
           : day.isToday
             ? "border-link border-b-4 bg-muted"
-            : "border-border bg-muted",
+            : day.inTerm
+              ? "border-border bg-muted"
+              : "border-border text-faded",
       )}
     >
-      <p className={cn("flex justify-between text-xs capitalize", day.isToday ? "text-link" : !day.holiday && "text-muted-foreground")}>
+      <p className={cn("flex justify-between text-xs capitalize", day.isToday ? "text-link" : !day.holiday && day.inTerm && "text-muted-foreground")}>
         <span>{weekdayName(day.weekday).slice(0, 3)}</span>
         {day.isToday && <span className="font-bold normal-case">hoje</span>}
       </p>
-      <p className="font-display text-base font-extrabold tabular-nums">{formatDayMonth(day.date)}</p>
+      <p className={cn("font-display text-base tabular-nums", day.inTerm ? "font-extrabold" : "font-medium")}>{formatDayMonth(day.date)}</p>
       {day.holiday && (
         <p className="mt-0.5 flex items-start gap-1 text-xs leading-tight">
           <CalendarOff className="mt-px size-3.5 shrink-0 text-no-class-icon" aria-hidden />
@@ -137,7 +139,7 @@ function GhostBlock({ course }: { course?: CourseInfo }) {
   return (
     <div className="rounded-[12px] border-2 border-dashed border-no-class-dash bg-no-class-cell p-1.5 text-no-class-text">
       <p className="flex min-w-0 items-start gap-1.5 text-sm leading-tight">
-        {course && <CourseBadge name={course.name} position={course.position} size="xs" className="opacity-60" />}
+        {course && <CourseBadge name={course.name} position={course.position} size="xs" />}
         <span className="line-clamp-2 break-words line-through" title={course?.name}>
           {course?.name ?? "Aula"}
         </span>
