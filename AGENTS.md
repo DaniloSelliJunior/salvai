@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 4 feitos ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 4b feitos ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -506,6 +506,7 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
 - **`computeGrades()`** devolve a média parcial (só do que já tem nota, e a tela diz isso), os pontos acumulados (soma de peso × nota), quanto do peso já tem nota, a média final (só com todas as notas), a situação, os motivos e os mínimos pendentes. Pesos que não somam 100% não quebram: a média segue a proporção, com um aviso nos motivos.
 - **Nota mínima (decidido com o autor): a média é sempre calculada normalmente; só a situação muda.** Componente com mínimo e ainda sem nota: em andamento, com o mínimo em `pendingMinimums` ("na P2 você precisa de pelo menos 4,0"). Nota abaixo do mínimo que a substitutiva ou a complementar ainda pode corrigir: `at_risk`. Sem recurso: `failed_minimum`. Uma complementar aprovada também resolve o mínimo.
 - **Situações:** `in_progress`, `at_risk` (reprovaria agora, mas ainda há recurso), `passed`, `failed` (pela média), `failed_minimum` e `failed_attendance`. "Ainda há recurso" é conferido com as melhores notas possíveis no que falta.
+- **Rótulos** (`src/domain/grading/status-labels.ts`, decididos com o autor), sempre por extenso, nunca só cor: "Em andamento", "Em risco", "Aprovado", "Reprovado por nota", "Reprovado por nota mínima", "Reprovado por falta"; na presença, "Dentro do limite", "No limite", "Estourou o limite". `gradeExplanation()` junta os motivos e os mínimos pendentes em frases completas ("Na P2 você precisa de pelo menos 4,0.").
 - **Arredondamento:** 2 casas antes de comparar com qualquer limite, para 5,999999 não reprovar. Efeito: 5,995 vira 6,0 e aprova.
 - **Frequência:** `computeGrades()` recebe `{ attended, minimum }`: a fração da carga, contando que o estudante não falte mais, e a presença mínima. **A presença mínima tem uma fonte só, `courses.minimum_attendance`** (decidido com o autor); a regra não tem esse campo na raiz e o recusa. `complementary.minimumAttendance` continua na regra, porque é outra condição. Com mínimo e sem frequência conhecida, a situação considera só as notas e um motivo avisa.
 - **"Quanto preciso"** (`neededGrade()`): testa a mesma nota em todas as pendentes, de 0 até a máxima, em passos de 0,1, e devolve a menor que aprova (0 se já passou), ou diz que não é possível. Usa a mesma `computeGrades()`, então nunca responde abaixo do mínimo do componente. Não conta com a complementar, e avaliação sem nota que não está entre as pendentes vale zero.
@@ -938,9 +939,12 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
    - **Domínio:** `substituteExam.onlyIfHigher`, presença mínima fora da regra, `unmarkedPastLessons` e `hours_override` (regras na seção 9).
    - **Marcas que se perderiam:** o aviso vale para trocar o horário a partir de uma data, editar o horário, criar ou editar feriado e adicionar os feriados nacionais. Dentro de `src/db/`, a gravação sem confirmação lança `MarksWouldBeLostError`, o que desfaz a transação; a ação traduz. Até a tela de confirmação existir (passo com protótipo), o diálogo mostra só a frase "Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado."
+   - **Rótulos de situação** e a frase de motivo (seção 9).
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Carga horária na revisão do plano:** campo editável, com o `[!]` (passo 2).
+- **Ligar o banco ao cálculo:** montar as notas do `computeGrades()` a partir de `assessments` (`role`, `rule_key`) e as aulas do `attendanceSummary()` a partir de `lessons`; e as ações que gravam regra, notas, presença mínima e marcas.
+- **`parent_component_id` ou `rule_key`:** com a `rule_key` do item, o componente pai já sai da regra. Decidir se a coluna antiga fica.
 - **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
 
 ## 14. Decisões tomadas
