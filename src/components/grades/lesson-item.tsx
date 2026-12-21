@@ -5,6 +5,7 @@ import { Check, Pencil } from "lucide-react";
 import { setLessonHoursAction, setLessonMarkAction } from "@/actions/attendance";
 import type { FormState } from "@/actions/form-state";
 import { FieldError } from "@/components/forms/field";
+import { choiceStyle } from "@/components/forms/choice-style";
 import { HoursForm } from "@/components/grades/hours-form";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -115,12 +116,7 @@ export function LessonItem({ lesson, canMark }: { lesson: LessonRow; canMark: bo
                   aria-pressed={pressed}
                   aria-expanded={option.mark === "partial" ? open === "partial" : undefined}
                   onClick={() => clickMark(option.mark)}
-                  className={cn(
-                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 border-b-4 px-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0.5 active:border-b-2",
-                    pressed
-                      ? "border-link border-b-link bg-link-soft text-link"
-                      : "border-border-strong border-b-control-edge bg-background text-foreground hover:bg-muted",
-                  )}
+                  className={choiceStyle(pressed, "h-11")}
                 >
                   {pressed && <Check className="size-4 shrink-0" aria-hidden />}
                   {option.text}

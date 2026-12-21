@@ -174,7 +174,7 @@ function TermSwitcher({
             className="h-14 rounded-[14px] border-2 border-b-4 border-sidebar-border bg-sidebar-accent px-3.5 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:brightness-125"
           >
             <span className="flex flex-col gap-0.5 leading-tight">
-              <span className="text-xs text-sidebar-muted">Semestre</span>
+              <span className="text-xs text-sidebar-foreground">Semestre</span>
               <span className="font-display text-base font-extrabold tabular-nums">
                 {currentTerm?.name ?? "Nenhum ainda"}
               </span>

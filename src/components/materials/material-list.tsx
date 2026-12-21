@@ -139,7 +139,7 @@ export function MaterialList({
                     </form>
                     {/* Hides the failure from the list; the file stays. */}
                     <form action={dismissReadingAction.bind(null, reading.jobId)}>
-                      <Button type="submit" variant="ghost" className="text-muted-foreground">
+                      <Button type="submit" variant="outline">
                         <X aria-hidden />
                         Dispensar
                       </Button>

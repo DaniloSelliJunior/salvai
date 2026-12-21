@@ -120,7 +120,7 @@ export function ReadingFailedCard({
           </Button>
         </form>
         <form action={dismissReadingAction.bind(null, jobId)}>
-          <Button type="submit" variant="ghost" className={cn(fullOnPhone, "text-muted-foreground")}>
+          <Button type="submit" variant="outline" className={fullOnPhone}>
             <X aria-hidden />
             Dispensar
           </Button>

@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CalendarRange, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarRange, CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { choiceStyle } from "@/components/forms/choice-style";
 import { buttonVariants } from "@/components/ui/button";
 import type { CalendarView } from "@/domain/calendar-views";
 import { calendarHref } from "@/lib/calendar-href";
 import { cn } from "@/lib/utils";
 
-// Week and Month as a segmented control (active one white with a graphite
-// border and step), previous, next and "Hoje", and the period title. All
+// Week and Month as two options (the current one in blue), previous, next and "Hoje", and the period title. All
 // links: the view and the date live in the URL.
 export function CalendarToolbar({
   termId,
@@ -31,14 +31,9 @@ export function CalendarToolbar({
     <Link
       href={calendarHref(termId, target, date)}
       aria-current={view === target ? "page" : undefined}
-      className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-[10px] border-2 px-4 text-sm font-semibold",
-        view === target
-          ? "border-graphite border-b-4 bg-surface text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-      )}
+      className={choiceStyle(view === target, "h-11 gap-2 px-4")}
     >
-      <Icon className="size-[18px]" aria-hidden />
+      {view === target ? <Check className="size-[18px]" aria-hidden /> : <Icon className="size-[18px]" aria-hidden />}
       {text}
     </Link>
   );
@@ -46,7 +41,7 @@ export function CalendarToolbar({
   const after = view === "week" ? "Próxima semana" : "Próximo mês";
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label="Visão do calendário" className="inline-flex gap-1 rounded-[14px] border-2 border-border bg-muted p-1">
+      <nav aria-label="Visão do calendário" className="inline-flex gap-2">
         {tab("week", "Semana", CalendarRange)}
         {tab("month", "Mês", CalendarDays)}
       </nav>

@@ -227,8 +227,8 @@ export function ReviewItem({
         </div>
         {!editing && (
           <Button
-            variant={status.pending ? "outline" : "ghost"}
-            className={cn("shrink-0", !status.pending && "text-muted-foreground")}
+            variant="outline"
+            className="shrink-0"
             onClick={onEdit}
             aria-label={`${status.pending ? "Corrigir" : "Editar"} ${label}`}
           >
@@ -285,7 +285,7 @@ export function CorrectionButtons({
         <FileX2 aria-hidden />
         Descartar item
       </Button>
-      <Button type="button" variant="ghost" onClick={onCancel}>
+      <Button type="button" variant="outline" onClick={onCancel}>
         Cancelar
       </Button>
     </div>
