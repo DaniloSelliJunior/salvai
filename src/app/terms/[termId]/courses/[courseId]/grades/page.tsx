@@ -61,7 +61,9 @@ export default async function CourseGradesPage({ params }: PageProps<"/terms/[te
           attendance={{ attended: attendance.known ? attendance.attendance : null, minimum: minimumAttendance }}
         />
         <AttendanceCard
+          courseId={course.id}
           courseHref={courseHref}
+          settings={{ workloadHours, minimumAttendance }}
           view={buildAttendanceView({ summary: attendance, lessons, today, workloadHours, minimumAttendance })}
         />
       </PageBody>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CalendarCheck, ChevronRight, CircleCheck, CircleX, Info, Scale, TriangleAlert } from "lucide-react";
+import { AttendanceSettings, type AttendanceSettingsValues } from "@/components/grades/attendance-settings";
 import { LessonItem } from "@/components/grades/lesson-item";
 import { SectionTitle } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -28,19 +29,32 @@ const SUMMARY =
 
 // "Presença" on the "Notas" screen (AGENTS.md, section 7.6): how much of the
 // limit is used and one mark per lesson.
-export function AttendanceCard({ view, courseHref }: { view: AttendanceView; courseHref: string }) {
+export function AttendanceCard({
+  view,
+  courseId,
+  courseHref,
+  settings,
+}: {
+  view: AttendanceView;
+  courseId: string;
+  courseHref: string;
+  settings: AttendanceSettingsValues;
+}) {
   const { usage, missing, unmarkedText, past, upcoming } = view;
   return (
     <section aria-label="Presença" className="grid gap-5 rounded-[20px] border-2 border-b-[5px] border-border p-5">
       <SectionTitle icon={<CalendarCheck />}>Presença</SectionTitle>
-      {usage ? (
-        <Usage usage={usage} />
-      ) : (
-        <p className="flex items-start gap-2 text-[15px] font-semibold">
-          <Info className="mt-0.5 size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-          {missing.join(" ")}
-        </p>
-      )}
+      <div className="grid gap-3">
+        {usage ? (
+          <Usage usage={usage} />
+        ) : (
+          <p className="flex items-start gap-2 text-[15px] font-semibold">
+            <Info className="mt-0.5 size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+            {missing.join(" ")}
+          </p>
+        )}
+        <AttendanceSettings courseId={courseId} {...settings} />
+      </div>
 
       {past.length + upcoming.length === 0 ? (
         <p className="text-[15px] text-muted-foreground">

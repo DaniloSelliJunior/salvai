@@ -12,11 +12,16 @@ vi.mock("@/actions/attendance", () => ({
   setLessonMarkAction: (...args: unknown[]) => setMark(...args),
   setLessonHoursAction: (...args: unknown[]) => setHours(...args),
 }));
+const saveSettings = vi.fn<(courseId: string, prev: FormState, form: FormData) => Promise<FormState>>();
+vi.mock("@/actions/grades", () => ({
+  saveAttendanceSettingsAction: (courseId: string, prev: FormState, form: FormData) => saveSettings(courseId, prev, form),
+}));
 
 const DONE = { errors: {}, done: true };
 beforeEach(() => {
   setMark.mockReset().mockResolvedValue(DONE);
   setHours.mockReset().mockResolvedValue(DONE);
+  saveSettings.mockReset().mockResolvedValue(DONE);
 });
 afterEach(cleanup);
 
@@ -30,8 +35,15 @@ function viewOf(lessons: CourseLesson[], { workloadHours = 60, minimumAttendance
   const settings = { workloadHours, minimumAttendance, lessons, today: TODAY };
   return buildAttendanceView({ ...settings, summary: attendanceSummary(settings) });
 }
-const show = (lessons: CourseLesson[], settings?: Settings) =>
-  render(<AttendanceCard view={viewOf(lessons, settings)} courseHref="/terms/t/courses/c" />);
+const page = (lessons: CourseLesson[], settings: Settings = {}) => (
+  <AttendanceCard
+    view={viewOf(lessons, settings)}
+    courseId="c"
+    courseHref="/terms/t/courses/c"
+    settings={{ workloadHours: 60, minimumAttendance: 0.75, ...settings }}
+  />
+);
+const show = (lessons: CourseLesson[], settings?: Settings) => render(page(lessons, settings));
 
 const absences = (count: number) =>
   Array.from({ length: count }, (_, i) => lesson(`2026-10-0${i + 1}`, { mark: "absent" }));
@@ -222,5 +234,56 @@ describe("hours of a lesson", () => {
     await save("2");
     expect(screen.getByRole("alert").textContent).toBe("Você marcou 3 h de falta nesta aula.");
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("2");
+  });
+});
+
+describe("workload and minimum attendance", () => {
+  const EDIT = "Editar carga horária e presença mínima";
+  const workload = () => screen.getByRole("textbox", { name: "Carga horária (horas)" }) as HTMLInputElement;
+  const minimum = () => screen.getByRole("textbox", { name: "Presença mínima (%)" }) as HTMLInputElement;
+  const sent = () => saveSettings.mock.calls.map(([id, , form]) => [id, form.get("workloadHours"), form.get("minimumAttendance")]);
+
+  it("opens with the current values, in percent, and closes after saving", async () => {
+    show([]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await click(EDIT);
+    expect([workload().value, minimum().value]).toEqual(["60", "75"]);
+    expect(document.activeElement).toBe(workload());
+    fireEvent.change(minimum(), { target: { value: "80" } });
+    await click("Salvar");
+    expect(sent()).toEqual([["c", "60", "80"]]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(document.activeElement).toBe(button(EDIT));
+  });
+
+  it("shows each problem next to its field, keeping what was typed", async () => {
+    saveSettings.mockResolvedValueOnce({ errors: { minimumAttendance: "Informe a presença mínima em %." } });
+    show([]);
+    await click(EDIT);
+    fireEvent.change(minimum(), { target: { value: "750" } });
+    await click("Salvar");
+    expect(minimum().value).toBe("750");
+    expect(minimum().getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(minimum().getAttribute("aria-describedby")!)!.textContent).toContain("presença mínima em %");
+    expect(workload().getAttribute("aria-invalid")).toBeNull();
+    await click("Cancelar");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("is already open, without 'Cancelar', while something is missing", async () => {
+    const missing = { workloadHours: null, minimumAttendance: null };
+    const { rerender } = show([lesson(TODAY)], missing);
+    expect([workload().value, minimum().value]).toEqual(["", ""]);
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    // Only one filled in: the form stays, with it.
+    fireEvent.change(workload(), { target: { value: "60" } });
+    await click("Salvar");
+    rerender(page([lesson(TODAY)], { minimumAttendance: null }));
+    expect(card().textContent).toContain("Falta a presença mínima.");
+    expect(workload().value).toBe("60");
+    rerender(page([lesson(TODAY)]));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(card().textContent).toContain("Dentro do limite");
   });
 });

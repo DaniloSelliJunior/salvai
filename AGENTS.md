@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, regras prontas (passos 1 a 4b) e passo 5, parte 1, feito: tela Notas; faltam o editor de regras e a tela de presença ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, regras prontas (passos 1 a 4b) e telas de notas e de presença prontas (passo 5, parte 1, e passo 6); falta o editor de regras ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -395,7 +395,8 @@ Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[term
 - **Embaixo:** o aviso da regra padrão, ou de regra salva que não pôde ser lida, e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
 - **"Editar regras" e "Simular nota" não aparecem** até existirem. Sem avaliações, só o estado vazio compacto, com o link para "Adicionar avaliação".
 - **Presença** (passo 6): cartão próprio depois das avaliações, também quando não há avaliação cadastrada.
-  - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta; as aulas continuam podendo ser marcadas.
+  - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta e o formulário abaixo, já aberto; as aulas continuam podendo ser marcadas.
+  - **"Editar"** abre "Carga horária (horas)" e "Presença mínima (%)" no próprio cartão, com o erro ao lado do campo. A presença é digitada em porcentagem (75) e gravada em fração (0,75). Apagar um valor volta ao estado sem dados.
   - **Aulas,** da mais recente para a mais antiga: data, dia, horário, horas e os botões "Fui", "Faltei", "Faltei parte" e "Não teve aula", salvos no clique; clicar no selecionado (`aria-pressed`) limpa. "Faltei parte" abre na linha o campo das horas. O nome acessível traz a aula ("Marcar falta em 12/11, quinta"), com a hora quando o dia tem duas. Sem marca: "Falta marcar", só até hoje, e "N aulas sem marca. Elas não contam como falta." acima da lista.
   - **"Editar horas"** corrige a duração, com a do horário como dica; campo vazio, ou "Voltar para N h", volta a ela.
   - **"Próximas aulas (N)"** fica recolhida e não tem botões de marca (dá para editar as horas).
@@ -966,10 +967,10 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 7. **Presença por aula** (passo 6).
    - **Ações** (`src/actions/attendance.ts`, gravação em `src/db/attendance.ts`): `setLessonMarkAction(lessonId, marca ou null, horas?)` e `setLessonHoursAction(lessonId, horas ou null)`. Zod confere os valores; o dono, a data (`localIsoDate()`, no servidor) e as horas da aula são conferidos na mesma transação que grava. Regras na seção 9. Depois, só a página da disciplina e a tela Notas são refeitas (`revalidatePath` com o endereço de cada uma).
    - **Cartão "Presença"** (seção 7.6): `AttendanceCard`, `LessonItem` e `HoursForm` (`src/components/grades/`). Linhas e frases vêm de `buildAttendanceView()` (`src/domain/attendance-view.ts`, pura), só com números do `attendanceSummary()`. A marca aparece na hora (`useOptimistic`) e volta atrás, com o erro na linha, se o servidor recusar.
+   - **Carga horária e presença mínima** (`AttendanceSettings`): o formulário usa a `saveAttendanceSettingsAction()` do passo 5.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
-- **Tela de presença:** editar carga horária e presença mínima (a ação existe).
 - **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
 - **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
