@@ -211,6 +211,7 @@ data/             banco e arquivos enviados (fora do Git)
 - **Componente:** de um assunto, em `components/<assunto>/`; usado em vários assuntos, em `layout/` ou `forms/`. Nunca solto na raiz de `components/`. `ui/` só muda pelo `shadcn add` ou para ajustar cor aos tokens.
 - **Caso de uso** (passos com banco e armazenamento, recebidos como parâmetros): `src/services/`. **Regra pura**, sem banco nem rede: `src/domain/`. **Consulta ao banco:** `src/db/<assunto>.ts`.
 - **Teste:** `tests/` com o mesmo caminho da pasta testada (`src/services/x.ts` → `tests/services/x.test.ts`); rotas de servidor (`src/app/api/`) em `tests/api/` e ações (`src/actions/`) em `tests/actions/`. Auxiliares de teste em `tests/helpers/`.
+- **Teste de página e layout:** em `tests/app/`, chamando a função da página com `params` e um banco de teste, sem servidor.
 - **Teste de componente:** `tests/components/<pasta>/<arquivo>.test.tsx`, com `// @vitest-environment jsdom` na primeira linha (os outros testes rodam em Node, mais rápidos). Renderiza com `@testing-library/react` e confere o que o formulário enviaria (o `input` com `name`).
 - **Arquivo da marca:** em `public/brand/` só quando uma tela o usar; ícones do navegador ficam em `src/app/`.
 
@@ -342,13 +343,18 @@ Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendár
 ### 7.4 Disciplina
 
 ```
-Disciplina A   Média parcial 6,8   Faltas 6/15   [+ Enviar]
-[Visão geral] [Materiais] [Notas] [Tópicos] [Mapa] [História] [Chat]
+[AB] Disciplina A                      [Renomear] [+ Enviar arquivo]
+     Prof. Fulano
+[✓ Visão geral] [Notas] [Presença]
 ----------------------------------------------------------------
-Próxima: P3 em 12/12 (3 dias)       Precisa de: 5,4
-Conteúdo da P3: tópicos 9 a 14
-Últimos materiais: lista4.pdf, aula12.pdf
+(conteúdo da aba)
 ```
+
+- **Cabeçalho e barra de abas num layout só** (`src/app/terms/[termId]/courses/[courseId]/layout.tsx`): selo, nome, professor, "Renomear" e "Enviar arquivo", e logo abaixo a barra (`CourseTabs`, `src/components/courses/course-tabs.tsx`).
+- **Cada aba é uma rota:** "Visão geral" (`/terms/[termId]/courses/[courseId]`), "Notas" (`.../grades`, seção 7.6) e "Presença" (`.../attendance`, seção 7.6). Recarregar, voltar e abrir em nova aba do navegador funcionam. **Só aparecem abas que existem:** Mapa mental, Chat e prática e História entram na barra quando forem construídas.
+- **Visual:** o de um grupo de opções (`choiceStyle()`, seção 16); a aba atual em azul, com "certo" no lugar do ícone e `aria-current="page"`. No celular, a barra rola para o lado dentro dela, e a aba atual fica à vista.
+- Disciplina de outro usuário, de outro semestre ou inexistente responde 404 nas três rotas: o layout confere, e cada página confere de novo, porque o Next não refaz o layout ao trocar de aba.
+- No menu lateral, a disciplina continua marcada nas três abas.
 
 ### 7.5 Calendário
 
@@ -387,20 +393,20 @@ Média parcial: 6,9     Para passar, em T2 e T3: média >= X
 [Editar regras]  [Simular nota]
 ```
 
-Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[termId]/courses/[courseId]/grades`, aberta pelo botão "Notas" no topo da disciplina:
+Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[termId]/courses/[courseId]/grades`, a aba "Notas" da disciplina (seção 7.4):
 
 - **Cartão azul:** "Média parcial (só o que já tem nota)" com 1 casa e "Já vale X pontos de 10 · faltam A e B" (o "de 10" é a soma dos pesos × a escala: pesos que somam 60% dão "de 6"). Com tudo lançado, "Média final". Quando 1 casa faria a média parecer do outro lado da aprovação (5,96 viraria "6,0"), mostra 2 casas.
 - **Cartão "Situação":** etiqueta com ícone e rótulo por extenso, o motivo (`gradeExplanation()`), a frase do "quanto preciso" (neutra) e "Ver conta", um `<details>` com a fórmula e os números usados. Nada diz quem fez a conta.
 - **Avaliações** (Componente, Peso, Nota, Data): selo "mín. 4,0", grupo com a nota parcial e os itens recuados. O que a regra não pesa continua à vista, com o motivo ("Fora da média: falta o peso."), e parte da regra sem avaliação cadastrada também. A nota é um campo na linha, salva ao sair ou com Enter, só se mudou; erro ao lado do campo. "Marcar prova perdida" aparece só em prova normal; marcada, o campo dá lugar à etiqueta e a "Desfazer".
 - **Embaixo:** o aviso da regra padrão, ou de regra salva que não pôde ser lida, e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
 - **"Editar regras" e "Simular nota" não aparecem** até existirem. Sem avaliações, só o estado vazio compacto, com o link para "Adicionar avaliação".
-- **Presença** (passo 6): cartão próprio depois das avaliações, também quando não há avaliação cadastrada.
+- **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
+- **Presença** (passo 6): cartão próprio, na aba "Presença" (`/terms/[termId]/courses/[courseId]/attendance`); até as abas existirem, ficava no fim desta tela.
   - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta e o formulário abaixo, já aberto; as aulas continuam podendo ser marcadas.
   - **"Editar"** abre "Carga horária (horas)" e "Presença mínima (%)" no próprio cartão, com o erro ao lado do campo. A presença é digitada em porcentagem (75) e gravada em fração (0,75). Apagar um valor volta ao estado sem dados.
   - **Aulas,** da mais recente para a mais antiga: data, dia, horário, horas e os botões "Fui", "Faltei", "Faltei parte" e "Não teve aula", salvos no clique; clicar no selecionado (`aria-pressed`) limpa. "Faltei parte" abre na linha o campo das horas. O nome acessível traz a aula ("Marcar falta em 12/11, quinta"), com a hora quando o dia tem duas. Sem marca: "Falta marcar", só até hoje, e "N aulas sem marca. Elas não contam como falta." acima da lista.
   - **"Editar horas"** corrige a duração, com a do horário como dica; campo vazio, ou "Voltar para N h", volta a ela.
   - **"Próximas aulas (N)"** fica recolhida e não tem botões de marca (dá para editar as horas).
-- **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
 
 ### 7.7 Mapa mental
 
@@ -963,11 +969,13 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Gravações** (`src/actions/grades.ts`): nota (0 até a máxima da avaliação ou, sem ela, a escala da regra; vírgula ou ponto; vazio limpa), prova perdida (só prova normal; a nota que existia fica guardada e volta ao desmarcar), regra de média e carga horária com presença mínima. Cada uma confere o dono na mesma transação.
    - **Carga horária na revisão do plano:** caixa própria entre o estado e as avaliações (`WorkloadReview`, regra em `reviewWorkload()`), com o texto copiado, a página (`workloadPage`, pedida à IA desde este passo; leitura antiga não tem) e o campo em horas inteiras. Texto não reconhecido é `[!]`, conta em "N itens para conferir" e bloqueia até digitar as horas ou escolher "Deixar sem carga horária". Se a disciplina já tem carga horária, não há campo: a caixa diz que ela fica, e avisa quando é diferente da do plano.
    - **Pergunta antes de apagar marcas:** trocar, editar e **remover** horário, criar e editar feriado e feriados nacionais. Quando a ação responde `needsConfirmation`, o mesmo diálogo troca o formulário por "Apagar registros de aulas?" (título que vale para marca e para horas corrigidas), com a frase do servidor ("Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado." ou, se alguma tem horas corrigidas, "… as marcas de presença ou as horas corrigidas de N aulas. …") e os botões "Cancelar" (com o foco) e "Apagar e continuar". Confirmar manda de novo o mesmo formulário com `confirmLostMarks=true`, e o servidor confere tudo outra vez; "Cancelar" fecha o diálogo. Fica em `FormDialog` e `DeleteButton`, com as peças em `src/components/forms/lost-marks.tsx`. Sem marca nem horas corrigidas a perder, nada muda.
-   - **Tela Notas** (seção 7.6): componentes em `src/components/grades/`; linhas e frases montadas por uma função pura, `buildGradesView()` (`src/domain/grading/grades-view.ts`), só com números do `computeGrades()`, que passou a devolver também a nota de cada componente (`components`) e o que falta (`pendingIds`). A frequência vem do `attendanceSummary()`. No menu, a disciplina continua marcada quando a tela de notas está aberta. No celular, os botões do cabeçalho de toda tela descem para uma linha própria.
+   - **Tela Notas** (seção 7.6): componentes em `src/components/grades/`; linhas e frases montadas por uma função pura, `buildGradesView()` (`src/domain/grading/grades-view.ts`), só com números do `computeGrades()`, que passou a devolver também a nota de cada componente (`components`) e o que falta (`pendingIds`). A frequência vem do `attendanceSummary()`. No celular, os botões do cabeçalho de toda tela descem para uma linha própria.
 7. **Presença por aula** (passo 6).
-   - **Ações** (`src/actions/attendance.ts`, gravação em `src/db/attendance.ts`): `setLessonMarkAction(lessonId, marca ou null, horas?)` e `setLessonHoursAction(lessonId, horas ou null)`. Zod confere os valores; o dono, a data (`localIsoDate()`, no servidor) e as horas da aula são conferidos na mesma transação que grava. Regras na seção 9. Depois, só a página da disciplina e a tela Notas são refeitas (`revalidatePath` com o endereço de cada uma).
+   - **Ações** (`src/actions/attendance.ts`, gravação em `src/db/attendance.ts`): `setLessonMarkAction(lessonId, marca ou null, horas?)` e `setLessonHoursAction(lessonId, horas ou null)`. Zod confere os valores; o dono, a data (`localIsoDate()`, no servidor) e as horas da aula são conferidos na mesma transação que grava. Regras na seção 9. Depois, só as três abas da disciplina são refeitas (`revalidatePath` com o endereço de cada uma).
    - **Cartão "Presença"** (seção 7.6): `AttendanceCard`, `LessonItem` e `HoursForm` (`src/components/grades/`). Linhas e frases vêm de `buildAttendanceView()` (`src/domain/attendance-view.ts`, pura), só com números do `attendanceSummary()`. A marca aparece na hora (`useOptimistic`) e volta atrás, com o erro na linha, se o servidor recusar.
    - **Carga horária e presença mínima** (`AttendanceSettings`): o formulário usa a `saveAttendanceSettingsAction()` do passo 5.
+8. **Abas da disciplina** (seção 7.4).
+   - **Layout compartilhado e rota Presença:** o cabeçalho saiu das páginas para o `layout.tsx` da disciplina, com a barra de abas; o cartão "Presença" passou, sem mudar, da tela Notas para a rota `.../attendance`. `courseAttendance()` (`src/domain/attendance-view.ts`) junta o resumo, a visão do cartão e o que o `computeGrades()` recebe, para as páginas não repetirem a montagem. Testes das rotas em `tests/app/`.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
@@ -1085,7 +1093,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Presença mínima só em `courses.minimum_attendance`, entregue ao cálculo (decidido pelo autor) | Dois lugares para o mesmo número acabariam diferentes |
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
-| Presença depois das avaliações, na tela Notas | A lista de aulas é longa (dezenas de linhas) e empurraria as notas para baixo |
+| Disciplina em abas, e cada aba é uma rota com um layout comum (decidido pelo autor) | Notas e presença são listas longas; numa página só, uma empurrava a outra. Com rotas, recarregar e voltar funcionam sem estado no navegador |
+| Presença em aba própria, não no fim da tela Notas (decidido pelo autor) | A lista de aulas é longa (dezenas de linhas) e ficava escondida embaixo das notas |
 | Borda de controle com pelo menos 3:1 (`border-strong` `#7B8798`, degrau `control-edge` `#5B6678`) e texto secundário a 9,8:1 (`graphite-2`) (decidido pelo autor) | A borda antiga (`#E2DCD2`) tinha 1,4:1: botões e campos sumiam no branco. 3:1 é o mínimo da WCAG para a forma de um controle |
 | Texto apagado por cor (`faded`), não por opacidade | Com 30% a 50% de opacidade o número do dia ficava abaixo de 4,5:1; uma cor própria tem contraste conhecido. No exemplo do campo, evita que "Sala 12" pareça já preenchido |
 | Mesmo estilo de opção na presença, em Semana/Mês e no envio, no lugar do controle segmentado bege (decidido pelo autor) | As opções não escolhidas pareciam texto solto; um desenho só ensina uma vez o que é clicável e o que está escolhido |
@@ -1201,7 +1210,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado" e "Aprovado".
-- **Todo controle clicável neutro tem borda firme; opção escolhida num grupo de opções fica azul** (decidido com o autor). Controle neutro: fundo branco, borda `border-strong`, degrau `control-edge` e texto grafite (`Button outline`), inclusive "Cancelar", "Editar" e "Dispensar"; nenhum aparece só como texto. Grupo de opções (marcas da presença, Semana/Mês, "Só guardar / Ler horário / Ler plano"): a escolhida com fundo `link-soft`, borda, degrau e texto `link` e o ícone `Check`; as outras, brancas. O estilo fica num lugar só, `choiceStyle()` (`src/components/forms/choice-style.ts`). Ficam sem borda própria: links azuis ("Editar horas", "Ver conta") e botões só de ícone dentro de um cartão, campo ou diálogo (lápis, setas, lixeira, calendário, fechar).
+- **Todo controle clicável neutro tem borda firme; opção escolhida num grupo de opções fica azul** (decidido com o autor). Controle neutro: fundo branco, borda `border-strong`, degrau `control-edge` e texto grafite (`Button outline`), inclusive "Cancelar", "Editar" e "Dispensar"; nenhum aparece só como texto. Grupo de opções (marcas da presença, Semana/Mês, abas da disciplina, "Só guardar / Ler horário / Ler plano"): a escolhida com fundo `link-soft`, borda, degrau e texto `link` e o ícone `Check`; as outras, brancas. O estilo fica num lugar só, `choiceStyle()` (`src/components/forms/choice-style.ts`). Ficam sem borda própria: links azuis ("Editar horas", "Ver conta") e botões só de ícone dentro de um cartão, campo ou diálogo (lápis, setas, lixeira, calendário, fechar).
 - **Presença:** "Dentro do limite" neutro, "No limite" em amarelo suave com borda `highlight-edge` (e "Falta marcar", sem a borda), "Estourou o limite" em terracota; sempre com o texto. A barra segue a mesma cor.
 - **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
@@ -1239,7 +1248,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido (a palavra "Semestre" em `sidebar-foreground`: em `sidebar-muted` dava 4,47:1 sobre o cartão); "Hoje" e "Calendário" com ícone em quadrado ("Hoje" desativado por enquanto; "Calendário" abre a lista por semana do semestre do menu); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
-- **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). Sem abas: as notas têm página própria, aberta pelo botão neutro "Notas" no cabeçalho (seção 7.6).
+- **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). São a aba "Visão geral"; as notas e a presença têm as suas (barra de abas logo abaixo do cabeçalho, seção 7.4).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta mostra o estado da última leitura da IA (passo 9 da etapa 2); no celular, ela mostra só o ícone, e o texto fica para o leitor de tela. Leitura que falhou ganha, embaixo da linha, a mensagem e o botão "Cadastrar à mão".
 - **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`), na pose do assunto (`apontando` ou `estudando`, tabela acima). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`, que também aceita o botão da ação), e também onde a tela já mostra outro Toni.
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).

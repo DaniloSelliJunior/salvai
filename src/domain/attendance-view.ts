@@ -1,6 +1,6 @@
-import type { AttendanceSummary, CourseLesson, MarkedLesson } from "./attendance";
+import { type AttendanceSummary, type CourseLesson, type MarkedLesson, attendanceSummary } from "./attendance";
 import { isoWeekday, toDayNumber } from "./calendar-date";
-import { round2 } from "./grading/compute-grades";
+import { type AttendanceInput, round2 } from "./grading/compute-grades";
 import { ATTENDANCE_LABELS, type AttendanceSituation } from "./grading/status-labels";
 import { weekdayName } from "./slot-conflict";
 
@@ -45,6 +45,21 @@ const MISSING = {
 const number = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const hours = (value: number) => `${number(value)} h`;
 const percent = (fraction: number) => `${number(fraction * 100)}%`;
+
+// The summary and the view of a course at once, and what computeGrades()
+// needs from them.
+export function courseAttendance(
+  course: { workloadHours: number | null; minimumAttendance: number | null; lessons: readonly CourseLesson[] },
+  today: string,
+): { summary: AttendanceSummary; view: AttendanceView; input: AttendanceInput } {
+  const { workloadHours, minimumAttendance, lessons } = course;
+  const summary = attendanceSummary({ workloadHours, minimumAttendance, lessons, today });
+  return {
+    summary,
+    view: buildAttendanceView({ summary, lessons, today, workloadHours, minimumAttendance }),
+    input: { attended: summary.known ? summary.attendance : null, minimum: minimumAttendance },
+  };
+}
 
 export function buildAttendanceView({
   summary,

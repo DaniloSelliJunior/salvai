@@ -57,7 +57,7 @@ describe("setLessonMarkAction", () => {
     const { id, row, path } = setup();
     expect(await setLessonMarkAction(id, mark)).toEqual(DONE);
     expect(row()).toEqual({ ...CLEAN, attendance: mark });
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[path], [`${path}/grades`]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[path], [`${path}/grades`], [`${path}/attendance`]]);
     expect(await setLessonMarkAction(id, null)).toEqual(DONE);
     expect(row()).toEqual(CLEAN);
   });

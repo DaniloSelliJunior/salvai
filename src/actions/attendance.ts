@@ -18,6 +18,7 @@ function outcome(result: LessonWrite): FormState {
   const course = `/terms/${result.termId}/courses/${result.courseId}`;
   revalidatePath(course);
   revalidatePath(`${course}/grades`);
+  revalidatePath(`${course}/attendance`);
   return { errors: {}, done: true };
 }
 
