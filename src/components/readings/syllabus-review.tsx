@@ -81,12 +81,12 @@ export function SyllabusReview({
   const [serverError, setServerError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
 
-  const review = useMemo(
-    () => reviewSyllabus(items, { term, courseId, existing: courseId ? (existing[courseId] ?? []) : [] }),
-    [items, term, courseId, existing],
-  );
-
   const workloadReview = reviewWorkload(workload, courses.find((course) => course.id === courseId)?.workloadHours ?? null);
+  const workloadHours = workloadReview.toSave;
+  const review = useMemo(
+    () => reviewSyllabus(items, { term, courseId, existing: courseId ? (existing[courseId] ?? []) : [], workloadHours }),
+    [items, term, courseId, existing, workloadHours],
+  );
   const pendingCount = review.pendingCount + (workloadReview.pending ? 1 : 0);
 
   const update = (key: string, change: (item: SyllabusReviewItem) => SyllabusReviewItem) => {
@@ -131,10 +131,10 @@ export function SyllabusReview({
     ? "Escolha a disciplina deste plano para confirmar."
     : pendingCount > 0
       ? pendingReason
-      : review.includedCount > 0
+      : review.canConfirm
         ? null
-        : review.totals.same > 0
-          ? "Nada a salvar: o que o plano traz já está na disciplina. Você pode descartar a leitura."
+        : review.items.length > 0 && review.totals.same === review.items.length
+          ? "Nada para salvar: tudo já está cadastrado. Você pode descartar a leitura."
           : "Inclua ao menos um item para confirmar.";
 
   // Another course has other assessments: everything is compared again, and
@@ -201,7 +201,9 @@ export function SyllabusReview({
 
       {review.items.length === 0 ? (
         <p className="rounded-[20px] border-2 border-dashed border-border-strong px-5 py-5 text-[15px] text-muted-foreground">
-          Nenhuma avaliação nesta leitura. Descarte a leitura e cadastre à mão.
+          {workloadHours === null
+            ? "Nenhuma avaliação nesta leitura. Descarte a leitura e cadastre à mão."
+            : "Nenhuma avaliação nesta leitura. Cadastre as avaliações à mão."}
         </p>
       ) : (
         <ul className="overflow-hidden rounded-[20px] border-2 border-b-[5px] border-border" aria-label="Avaliações lidas">
@@ -303,7 +305,11 @@ export function SyllabusReview({
       )}
 
       <ConfirmBar
-        label={`Confirmar ${pluralize(review.includedCount, "item", "itens")}`}
+        label={
+          review.includedCount === 0 && workloadHours !== null
+            ? "Confirmar carga horária"
+            : `Confirmar ${pluralize(review.includedCount, "item", "itens")}`
+        }
         blockedReason={blockedReason}
         error={serverError}
         onConfirm={confirm}

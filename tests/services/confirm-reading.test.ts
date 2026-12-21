@@ -54,7 +54,7 @@ describe("confirmReading: syllabus", () => {
   it("saves the assessments, the event only when dated, the source, and completes the reading", () => {
     const { s, calc, material, jobId } = syllabusJob();
     const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1, t1] });
-    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0 });
+    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0, workloadSaved: false });
 
     const saved = db.select().from(assessments).all();
     expect(saved.map((a) => [a.name, a.kind, a.weight, a.sourceMaterialId, a.sourcePage])).toEqual([
@@ -101,6 +101,51 @@ describe("confirmReading: syllabus", () => {
       const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: text, items: [p1] });
       expect(result).toMatchObject({ ok: false, reason: "invalid", form: expect.stringContaining("carga horária") });
       expect([workload(calc.id), count(assessments), jobStatus(jobId)]).toEqual([null, 0, "awaiting_review"]);
+    });
+
+    it("is saved alone, with no items, and completes the reading", () => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: [] })).toMatchObject({
+        ok: true,
+        count: 0,
+        updated: 0,
+        workloadSaved: true,
+      });
+      expect([workload(calc.id), count(assessments), jobStatus(jobId)]).toEqual([60, 0, "completed"]);
+    });
+
+    it.each([
+      ["the field is empty", "", null],
+      ["the course already has one", "60", 72],
+    ])("with no items, refuses when %s: nothing to save", (_, text, has) => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      db.update(courses).set({ workloadHours: has }).where(eq(courses.id, calc.id)).run();
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: text, items: [] })).toEqual({
+        ok: false,
+        reason: "invalid",
+        form: "Não há nada para salvar. Descarte a leitura.",
+        items: {},
+      });
+      expect([workload(calc.id), jobStatus(jobId)]).toEqual([has, "awaiting_review"]);
+    });
+
+    it("with no items, still refuses what is not whole hours", () => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60,5", items: [] })).toMatchObject({
+        reason: "invalid",
+        form: expect.stringContaining("carga horária"),
+      });
+      expect(jobStatus(jobId)).toBe("awaiting_review");
+    });
+
+    it("goes along with the items, and says so; more than 100 items are refused", () => {
+      const { s, calc, jobId } = syllabusJob("60 h");
+      const many = Array.from({ length: 101 }, (_, index) => ({ ...t1, name: `T${index}` }));
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: many }).ok).toBe(false);
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: [p1] })).toMatchObject({
+        count: 1,
+        workloadSaved: true,
+      });
     });
 
     it("is not saved by a refused confirmation nor by a discarded reading", () => {

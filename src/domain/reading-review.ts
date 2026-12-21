@@ -193,10 +193,11 @@ export const clearResolutions = (items: SyllabusReviewItem[]): SyllabusReviewIte
 
 // `existing`: the assessments of the chosen course. An item with the name of
 // one of them updates it, only in what the student confirms (AGENTS.md,
-// section 7.3).
+// section 7.3). `workloadHours`: the workload this confirmation would save
+// (ReviewedWorkload.toSave); alone, it is already something to confirm.
 export function reviewSyllabus(
   items: SyllabusReviewItem[],
-  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[] },
+  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[]; workloadHours: number | null },
 ): SyllabusReview {
   const byName = new Map(context.existing.map((assessment) => [nameKey(assessment.name), assessment]));
   const included = items.filter((item) => item.included);
@@ -235,7 +236,7 @@ export function reviewSyllabus(
     totals: { existing: ofType("fill", "conflict"), same: ofType("same"), new: ofType("new") },
     weightsWarning: sum?.message ?? null,
     courseMissing,
-    canConfirm: pendingCount === 0 && !courseMissing && includedCount > 0,
+    canConfirm: pendingCount === 0 && !courseMissing && (includedCount > 0 || context.workloadHours !== null),
   };
 }
 
@@ -307,6 +308,8 @@ export type ReviewedWorkload = {
   pending: boolean; // blocks "Confirmar"
   // The course already has a workload: it stays, whatever the plan says.
   kept: { hours: number; differs: boolean } | null;
+  // Whole hours typed or read, in a course without a workload.
+  toSave: number | null;
 };
 
 export function reviewWorkload(state: WorkloadReviewState, courseHours: number | null): ReviewedWorkload {
@@ -315,11 +318,11 @@ export function reviewWorkload(state: WorkloadReviewState, courseHours: number |
   // Nothing of the plan is saved in this case, so nothing here blocks.
   if (courseHours !== null) {
     const differs = hours === null ? state.flags.length > 0 : hours !== courseHours;
-    return { flags: [], error: null, pending: false, kept: { hours: courseHours, differs } };
+    return { flags: [], error: null, pending: false, kept: { hours: courseHours, differs }, toSave: null };
   }
   const flags = hours === null ? state.flags : [];
   const error = typed.success ? null : (typed.error.issues[0]?.message ?? "Valor inválido.");
-  return { flags, error, pending: error !== null || (flags.length > 0 && !state.accepted), kept: null };
+  return { flags, error, pending: error !== null || (flags.length > 0 && !state.accepted), kept: null, toSave: hours };
 }
 
 export type SyllabusConfirmation = {

@@ -27,8 +27,9 @@ export type ConfirmFailure =
 
 export type ConfirmResult =
   // `count`: created; `updated`: assessments the course already had and that
-  // changed (always 0 for a schedule).
-  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number }
+  // changed (always 0 for a schedule); `workloadSaved`: the course had no
+  // workload and got the one of the plan.
+  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number; workloadSaved: boolean }
   | ConfirmFailure;
 
 const syllabusPayload = z.object({
@@ -46,7 +47,7 @@ const syllabusPayload = z.object({
         resolution: z.string().nullable().default(null),
       }),
     )
-    .min(1)
+    // May be empty: a plan equal to the course can still bring its workload.
     .max(100),
 });
 
@@ -134,6 +135,9 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
   const workload = workloadHoursText.safeParse(parsed.data.workload);
   if (!workload.success) throw new Refused(invalid({}, firstIssue(workload.error)));
 
+  if (items.length === 0 && (workload.data === null || course.workloadHours !== null))
+    throw new Refused(invalid({}, "Não há nada para salvar. Descarte a leitura."));
+
   const errors: Record<number, string> = {};
   const inputs: AssessmentInput[] = [];
   const schema = assessmentSchema(term);
@@ -182,19 +186,21 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
       updated += 1;
     }
   });
-  saveWorkload(tx, course.id, workload.data);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated };
+  const workloadSaved = saveWorkload(tx, course.id, workload.data);
+  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved };
 }
 
 // The workload the student saw (and could correct) in the review. Only fills
 // an empty field: what the student typed before, or an earlier plan set,
 // stays, and the screen says so.
-function saveWorkload(tx: Tx, courseId: string, hours: number | null) {
-  if (hours === null) return;
-  tx.update(courses)
+function saveWorkload(tx: Tx, courseId: string, hours: number | null): boolean {
+  if (hours === null) return false;
+  const result = tx
+    .update(courses)
     .set({ workloadHours: hours })
     .where(and(eq(courses.id, courseId), isNull(courses.workloadHours)))
     .run();
+  return result.changes > 0;
 }
 
 function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknown): ConfirmResult {
@@ -288,7 +294,7 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
     insertSlotIn(tx, { id: created.get(key) ?? key, termId: term.id }, input, material.id);
   });
   syncTermLessonsIn(tx, term.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0 };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0, workloadSaved: false };
 }
 
 // "Descartar leitura": nothing is saved, the file stays.

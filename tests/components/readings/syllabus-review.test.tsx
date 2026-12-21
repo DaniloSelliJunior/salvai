@@ -243,6 +243,35 @@ describe("SyllabusReview", () => {
       ]);
     });
 
+    describe("a plan equal to the course", () => {
+      const equal = (workload: Partial<WorkloadReviewState>, courseHours: number | null = null) =>
+        renderReview([item("P1", {})], { existing: { c1: [has("P1")] }, workload, courseHours });
+      const nothing = "Nada para salvar: tudo já está cadastrado. Você pode descartar a leitura.";
+
+      it("confirms the workload alone", () => {
+        equal({ text: "60 h", value: "60" });
+        expect(confirmButton().textContent).toContain("Confirmar carga horária");
+        expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
+        fireEvent.click(confirmButton());
+        expect(confirm).toHaveBeenCalledWith("job-1", { courseId: "c1", workload: "60", items: [] });
+      });
+
+      it("has nothing to save when the course has a workload, or the field is empty", () => {
+        equal({ text: "60 h", value: "60" }, 45);
+        expect(screen.getByText(nothing)).toBeTruthy();
+        expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+        cleanup();
+        equal({});
+        expect(screen.getByText(nothing)).toBeTruthy();
+      });
+
+      it("an invalid workload blocks as a mark", () => {
+        equal({ text: "60 h", value: "60,5" });
+        expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+        expect(screen.queryByText(nothing)).toBeNull();
+      });
+    });
+
     it("an error of the server lands on the right item, past the equal one", async () => {
       confirm.mockResolvedValue({ ok: false, reason: "invalid", form: null, items: { 2: "Falhou aqui." } });
       four();
@@ -286,7 +315,7 @@ describe("SyllabusReview", () => {
       fireEvent.change(screen.getByLabelText("Peso (%)"), { target: { value: "30" } });
       fireEvent.click(screen.getByRole("button", { name: "Salvar correção" }));
       expect(within(row("P2")).getByText("Já cadastrada, igual ao plano")).toBeTruthy();
-      expect(screen.getByText(/^Nada a salvar:/)).toBeTruthy();
+      expect(screen.getByText(/^Nada para salvar:/)).toBeTruthy();
     });
   });
 

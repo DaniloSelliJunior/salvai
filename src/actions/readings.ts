@@ -27,7 +27,7 @@ export async function confirmReadingAction(jobId: string, payload: unknown): Pro
     return result;
   }
   revalidatePath("/", "layout");
-  const notice = `confirmed=${result.flow}&count=${result.count}${result.flow === "syllabus" ? `&updated=${result.updated}` : ""}`;
+  const notice = `confirmed=${result.flow}&count=${result.count}${result.flow === "syllabus" ? `&updated=${result.updated}${result.workloadSaved ? "&workload=saved" : ""}` : ""}`;
   redirect(
     result.flow === "schedule"
       ? `/terms/${result.termId}/calendar?${notice}`

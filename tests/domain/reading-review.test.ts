@@ -56,8 +56,8 @@ function syllabus(list: Record<string, unknown>[]) {
   return syllabusReviewItems(draft);
 }
 
-const review = (items: ReturnType<typeof syllabus>, existing: ExistingAssessment[] = [], courseId: string | null = CALC) =>
-  reviewSyllabus(items, { term, courseId, existing });
+const review = (items: ReturnType<typeof syllabus>, existing: ExistingAssessment[] = [], courseId: string | null = CALC, workloadHours: number | null = null) =>
+  reviewSyllabus(items, { term, courseId, existing, workloadHours });
 
 const has = (fields: Partial<ExistingAssessment> = {}): ExistingAssessment => ({
   id: "e1",
@@ -213,6 +213,15 @@ describe("reviewSyllabus", () => {
       expect(item.match).toEqual({ type: "same", existingId: "e1" });
       expect([item.pending, result.includedCount, result.canConfirm, sent]).toEqual([false, 0, false, []]);
       expect(result.totals).toEqual({ existing: 0, same: 1, new: 0 });
+    });
+
+    it("equal, but with a workload to save: may be confirmed, with no items", () => {
+      const result = review(syllabus([{}]), [has()], CALC, 60);
+      expect([result.includedCount, result.canConfirm]).toEqual([0, true]);
+      expect(syllabusConfirmation(result, CALC, "60")).toEqual({ courseId: CALC, workload: "60", items: [] });
+      // Still needs a course, and nothing pending.
+      expect(review(syllabus([{}]), [], null, 60).canConfirm).toBe(false);
+      expect(review(syllabus([{ dateText: "09/10" }]), [has()], CALC, 60).canConfirm).toBe(false);
     });
 
     it("links by name_key: case, accents and spaces do not matter", () => {
@@ -402,7 +411,7 @@ describe("reviewWorkload", () => {
   it("blocks an unrecognized text until hours are typed or it is accepted empty", () => {
     expect(reviewWorkload(unread, null).pending).toBe(true);
     expect(reviewWorkload({ ...unread, accepted: true }, null).pending).toBe(false);
-    expect(reviewWorkload({ ...unread, value: "60" }, null)).toEqual({ flags: [], error: null, pending: false, kept: null });
+    expect(reviewWorkload({ ...unread, value: "60" }, null)).toEqual({ flags: [], error: null, pending: false, kept: null, toSave: 60 });
   });
 
   it.each(["60,5", "0", "-1", "sessenta", "2001"])("blocks %j, which is not whole hours", (value) => {
@@ -414,6 +423,13 @@ describe("reviewWorkload", () => {
     expect(reviewWorkload(read, 60).kept).toEqual({ hours: 60, differs: false });
     expect(reviewWorkload(unread, 60)).toMatchObject({ pending: false, kept: { differs: true } });
     expect(reviewWorkload({ ...unread, text: null, flags: [] }, 60).kept?.differs).toBe(false);
+  });
+
+  it("has hours to save only when they are valid and the course has none", () => {
+    expect(reviewWorkload(read, null).toSave).toBe(60);
+    expect(reviewWorkload(read, 45).toSave).toBeNull();
+    expect(reviewWorkload({ ...read, value: "" }, null).toSave).toBeNull();
+    expect(reviewWorkload({ ...read, value: "60,5" }, null).toSave).toBeNull();
   });
 
   it("opens a draft saved before the workload existed as an empty field", () => {

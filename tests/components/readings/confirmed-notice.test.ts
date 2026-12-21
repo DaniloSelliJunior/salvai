@@ -12,6 +12,10 @@ describe("confirmedMessage", () => {
     expect(syllabus("2", "1")).toBe("2 avaliações adicionadas, 1 atualizada.");
     expect(syllabus("0", "1")).toBe("1 avaliação atualizada.");
     expect(syllabus("0", "0")).toBe("Leitura confirmada. Nenhuma avaliação mudou.");
+    const withWorkload = (count: string) =>
+      confirmedMessage({ confirmed: "syllabus", count, updated: "0", workload: "saved" });
+    expect(withWorkload("0")).toBe("Leitura confirmada. Carga horária salva.");
+    expect(withWorkload("2")).toBe("2 avaliações adicionadas.");
   });
 
   it("shows nothing for anything else in the URL", () => {
