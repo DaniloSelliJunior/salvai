@@ -9,7 +9,7 @@ import {
 
 // The real provider (AGENTS.md, section 4 and stage 2, step 11): Gemini,
 // through the Interactions API of the official SDK (@google/genai), with the
-// file embedded in the request (never the Files API; the 14 MB limit is
+// text, or the file embedded in the request (never the Files API; the 14 MB limit is
 // checked before). It only sends and returns the text: our code parses it
 // and checks it with Zod (src/ai/response.ts), as for every provider.
 //
@@ -137,6 +137,19 @@ function toAiError(error: unknown): AiError {
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 
+// A text goes alone; a file goes after one line that asks to read it.
+function inputBlocks({ file, text }: AiRequest): GeminiCreateParams["input"] {
+  if (file === undefined) return [{ type: "text", text }];
+  return [
+    { type: "text", text: "Transcreva este arquivo seguindo as instruções." },
+    {
+      type: file.mimeType === "application/pdf" ? "document" : "image",
+      data: base64(file.bytes),
+      mime_type: file.mimeType,
+    },
+  ];
+}
+
 // How long a model out of its daily quota is skipped when Google did not say
 // the wait: one hour, then one call to see if it is back.
 export const DAILY_LIMIT_DEFAULT_SKIP_MS = DAILY_LIMIT_MIN_WAIT_MS;
@@ -223,16 +236,11 @@ export class GeminiAiProvider implements AiProvider {
   }
 
   private call(model: string, request: AiRequest): Promise<GeminiInteraction> {
-    const { file } = request;
-    const fileBlock =
-      file.mimeType === "application/pdf"
-        ? { type: "document" as const, data: base64(file.bytes), mime_type: file.mimeType }
-        : { type: "image" as const, data: base64(file.bytes), mime_type: file.mimeType };
     return this.client.interactions.create(
       {
         model,
         system_instruction: request.instructions,
-        input: [{ type: "text", text: "Transcreva este arquivo seguindo as instruções." }, fileBlock],
+        input: inputBlocks(request),
         // The same schema for every model.
         response_format: {
           type: "text",

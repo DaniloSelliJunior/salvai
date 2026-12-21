@@ -77,7 +77,7 @@ describe("npm run ai:measure (fake providers only)", () => {
     expect(output).toContain("carga horária: 3 de 3");
     expect(output).toContain("(só informação) limite em horas (15 horas) junto do limite: sim");
     // The same requests as the app: the PDF or the image, and the course names.
-    expect(provider.requests.map((request) => request.file.mimeType)).toEqual([
+    expect(provider.requests.map((request) => request.file!.mimeType)).toEqual([
       "application/pdf",
       "application/pdf",
       "application/pdf",

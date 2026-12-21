@@ -1,6 +1,6 @@
 // The AI provider behind an interface (AGENTS.md, section 4): Gemini today,
 // another one tomorrow, a fake one in the tests. The provider only sends the
-// file and returns the raw text; parsing the JSON and checking it with Zod is
+// file, or a text, and returns the raw text; parsing the JSON and checking it with Zod is
 // our code's job (src/ai/response.ts), so every provider is checked the same way.
 
 export type AiFile = {
@@ -8,18 +8,24 @@ export type AiFile = {
   mimeType: string; // the type detected from the bytes: application/pdf, image/png...
 };
 
-export type AiRequest = {
+// What the model reads: a file OR a text the app already has (the grading
+// rule copied from the plan), never both nor neither.
+export type AiInput = { file: AiFile; text?: never } | { text: string; file?: never };
+
+export type AiCall = AiInput & {
   instructions: string; // ours, fixed per flow
-  file: AiFile;
   // JSON Schema generated from Zod. Every flow sends it; only the control call
   // of `npm run ai:check` leaves it out.
   responseSchema?: Record<string, unknown>;
-  signal: AbortSignal; // aborted when the time limit runs out
   // Told about each model the provider tries in this call, and how it went
   // (AGENTS.md, stage 2, step 15): the server log and the manual scripts say
   // which model answered. Only the model's name and an HTTP status, never
   // the file or the answer. Providers with a single model may not call it.
   onAttempt?: (attempt: AiModelAttempt) => void;
+};
+
+export type AiRequest = AiCall & {
+  signal: AbortSignal; // aborted when the time limit runs out
 };
 
 export type AiModelAttempt = {
@@ -128,9 +134,12 @@ export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 // waits longer than the limit.
 export async function callAi(
   provider: AiProvider,
-  request: Omit<AiRequest, "signal">,
+  request: AiCall,
   timeoutMs: number = DEFAULT_AI_TIMEOUT_MS,
 ): Promise<string> {
+  // The type already says so; this is for a value that got around it.
+  if ((request.file === undefined) === (request.text === undefined))
+    throw new AiError("permanent", "O pedido à IA precisa de um arquivo ou de um texto, só um dos dois.");
   const controller = new AbortController();
   const timedOut = () => new AiError("network", `O provedor de IA não respondeu em ${Math.round(timeoutMs / 1000)} s.`);
   let timer: ReturnType<typeof setTimeout> | undefined;

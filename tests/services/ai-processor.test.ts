@@ -88,8 +88,8 @@ describe("AI processor", () => {
     expect(draft.slots.map((slot) => slot.courseId)).toEqual([calc.id, calc.id, algo.id]);
     // The file went whole (the storage streams it in pieces), with its type,
     // and the instructions carried the term courses.
-    expect(new TextDecoder().decode(provider.requests[0].file.bytes)).toBe(`%PDF-1.7 ${SECRET}`);
-    expect(provider.requests[0].file.mimeType).toBe("application/pdf");
+    expect(new TextDecoder().decode(provider.requests[0].file!.bytes)).toBe(`%PDF-1.7 ${SECRET}`);
+    expect(provider.requests[0].file!.mimeType).toBe("application/pdf");
     expect(provider.requests[0].instructions).toContain('"Cálculo I"');
     expect(provider.requests[0].instructions).toContain('"Algoritmos"');
   });

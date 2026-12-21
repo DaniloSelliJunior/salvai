@@ -29,6 +29,23 @@ async function timedOut(promise: Promise<unknown>, ms: number): Promise<AiError>
 }
 
 describe("callAi", () => {
+  it("takes a text instead of a file", async () => {
+    const provider = new FakeAiProvider([textReply("{}")]);
+    await callAi(provider, { instructions: "leia", text: "Média = P1" });
+    expect(provider.requests[0].text).toBe("Média = P1");
+    expect(provider.requests[0].file).toBeUndefined();
+  });
+
+  it("refuses both a file and a text, or neither, without calling the provider", async () => {
+    const provider = new FakeAiProvider([textReply("{}")]);
+    // @ts-expect-error -- the type does not allow both
+    const both = await failure(callAi(provider, { ...request, text: "Média = P1" }));
+    // @ts-expect-error -- nor neither
+    const neither = await failure(callAi(provider, { instructions: "leia" }));
+    expect([both.kind, neither.kind]).toEqual(["permanent", "permanent"]);
+    expect(provider.requests).toHaveLength(0);
+  });
+
   it("returns the provider text and passes a signal along", async () => {
     const provider = new FakeAiProvider([textReply('{"slots":[]}')]);
     await expect(callAi(provider, request)).resolves.toBe('{"slots":[]}');

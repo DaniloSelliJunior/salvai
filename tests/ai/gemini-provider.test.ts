@@ -69,6 +69,17 @@ describe("GeminiAiProvider", () => {
     expect(calls[0].params.system_instruction).toContain("Cálculo I");
   });
 
+  it("sends a text as a single text block, with no document, and the same options", async () => {
+    const { client, calls } = fakeClient(ok("{}"));
+    await callAi(new GeminiAiProvider(client), { instructions: "leia", text: "Média = P1", responseSchema: {} });
+    const { params, options } = calls[0];
+    expect(params.input).toEqual([{ type: "text", text: "Média = P1" }]);
+    expect(params.system_instruction).toBe("leia");
+    expect(params.store).toBe(false);
+    expect(params.automatic_continuation).toBe(false);
+    expect(options.maxRetries).toBe(0);
+  });
+
   it("uses gemini-3.8-flash when no model is given", async () => {
     const { client, calls } = fakeClient(ok("{}"));
     await new GeminiAiProvider(client).generate({ instructions: "", file: pdf, responseSchema: {}, signal: new AbortController().signal });
