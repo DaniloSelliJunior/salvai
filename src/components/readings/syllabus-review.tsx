@@ -64,7 +64,7 @@ export function SyllabusReview({
   jobId: string;
   file: ReviewFile;
   term: TermPeriod;
-  courses: { id: string; name: string; workloadHours: number | null }[];
+  courses: { id: string; name: string; workloadHours: number | null; hasSavedRule: boolean }[];
   // The assessments each course already has, by course id.
   existing: Record<string, ExistingAssessment[]>;
   initialCourseId: string | null;
@@ -81,7 +81,8 @@ export function SyllabusReview({
   const [serverError, setServerError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
 
-  const workloadReview = reviewWorkload(workload, courses.find((course) => course.id === courseId)?.workloadHours ?? null);
+  const course = courses.find((candidate) => candidate.id === courseId);
+  const workloadReview = reviewWorkload(workload, course?.workloadHours ?? null);
   const workloadHours = workloadReview.toSave;
   const review = useMemo(
     () => reviewSyllabus(items, { term, courseId, existing: courseId ? (existing[courseId] ?? []) : [], workloadHours }),
@@ -236,6 +237,7 @@ export function SyllabusReview({
                   (item.match.type === "fill" || item.match.type === "conflict") && (
                     <MatchDetails
                       item={item}
+                      hasSavedRule={course?.hasSavedRule ?? false}
                       onChoose={(resolution) => update(item.key, (current) => ({ ...current, resolution }))}
                     />
                   )

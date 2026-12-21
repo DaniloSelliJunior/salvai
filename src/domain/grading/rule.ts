@@ -100,6 +100,10 @@ export const gradingRuleSchema = z
     }
   });
 
+// Whether courses.grading_rule holds a rule the app uses. One this version
+// cannot read does not count: the average goes by the default rule.
+export const isUsableRule = (saved: unknown): boolean => gradingRuleSchema.safeParse(saved).success;
+
 export type GradingRule = z.infer<typeof gradingRuleSchema>;
 export type GradingComponent = GradingRule["components"][number];
 

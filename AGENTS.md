@@ -340,7 +340,7 @@ Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendár
   - **Igual:** nada a fazer. Não pede nada, não conta e não é enviada.
   - **Preenche:** o plano só traz o que estava vazio. Sem `[!]`.
   - **Conflito:** algum campo tem outro valor. Bloqueia até o estudante escolher, para o item todo, "Manter" ou "Usar do plano"; nada vem escolhido. Com "Manter", o que estava vazio é preenchido do mesmo jeito.
-  - O nome cadastrado nunca muda (é ele que liga os dois), a avaliação continua a mesma (mesmo ID), e nota, nota máxima, prova perdida, papel e chave da regra não são tocados. Peso que muda numa avaliação com nota avisa "O peso muda a sua média.", sem bloquear.
+  - O nome cadastrado nunca muda (é ele que liga os dois), a avaliação continua a mesma (mesmo ID), e nota, nota máxima, prova perdida, papel e chave da regra não são tocados. Peso que muda numa avaliação com nota avisa, sem bloquear: "O peso muda a sua média." ou, se a disciplina tem regra salva, "Este peso só vale se a regra da disciplina o usar. Confira a regra em Notas." (regra salva que esta versão não lê não conta, porque a média usa a padrão).
   - **Na tela** (protótipo aprovado pelo autor): etiqueta "Nova", "Já existe" ou "Já cadastrada, igual ao plano", neutra e com ícone; conflito sem escolha tem "Confira" em amarelo suave. Embaixo do resumo, uma caixa bege com uma linha por campo (valor da disciplina, seta, valor do plano; "igual" quando não muda; o tipo só quando difere; campo que o plano não traz não aparece). No conflito, dois botões lado a lado no estilo de opção (`choiceStyle()`): "Manter 22/02/2027" e "Usar 01/03/2027 do plano" ou, com mais de um campo diferente, "Manter o que está" e "Usar o do plano". Item igual fica em bege, com a caixa de inclusão desmarcada e inerte e "Nada a fazer.". Ao lado do contador: "4 avaliações no plano: 2 já existem, 1 igual e 1 nova."
   - **Há o que confirmar** quando existe ao menos um item a enviar **ou** uma carga horária a gravar (campo preenchido e válido, disciplina ainda sem carga). Plano todo igual que traz a carga horária é confirmado só com ela, pelo botão "Confirmar carga horária". Sem nada a gravar, o Confirmar fica bloqueado com o texto neutro "Nada para salvar: tudo já está cadastrado. Você pode descartar a leitura.", e o servidor recusa uma confirmação vazia ("Não há nada para salvar. Descarte a leitura.").
   - Trocar a disciplina do plano recalcula tudo e zera as escolhas; corrigir o item também pede a escolha de novo.
@@ -1198,7 +1198,7 @@ Decidir com o autor antes da etapa indicada.
 
 **Resolvida:** "um segundo plano da mesma disciplina substitui o anterior ou cancela?" Nenhum dos dois: atualiza só o que o estudante confirma (seção 7.3).
 
-**Limite conhecido:** com regra salva, mudar o peso de uma avaliação (no diálogo ou ao confirmar um plano) não muda a média, porque vale o peso do componente. O aviso "O peso muda a sua média." da revisão do plano ainda aparece nesse caso.
+**Limite conhecido:** com regra salva, mudar o peso de uma avaliação (no diálogo ou ao confirmar um plano) não muda a média, porque vale o peso do componente. A revisão do plano avisa isso (seção 7.3); o diálogo da avaliação, não.
 
 **Limite conhecido:** baixar a nota máxima da regra não confere as notas já lançadas; uma nota acima da nova escala entra na conta como está.
 

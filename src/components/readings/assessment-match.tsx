@@ -67,7 +67,15 @@ export function totalsText({ existing, same, new: created }: SyllabusReview["tot
 }
 
 // Below the name and the summary of an assessment the course already has.
-export function MatchDetails({ item, onChoose }: { item: ReviewedAssessment; onChoose: (resolution: Resolution) => void }) {
+export function MatchDetails({
+  item,
+  hasSavedRule,
+  onChoose,
+}: {
+  item: ReviewedAssessment;
+  hasSavedRule: boolean; // then the average goes by the weights of the rule
+  onChoose: (resolution: Resolution) => void;
+}) {
   const { match } = item;
   if (match.type !== "fill" && match.type !== "conflict") return null;
   const change = (field: AssessmentChange["field"]) => match.changes.find((entry) => entry.field === field);
@@ -119,7 +127,10 @@ export function MatchDetails({ item, onChoose }: { item: ReviewedAssessment; onC
 
       {match.weightChangesGrade && (
         <p className="flex items-center gap-1.5 text-sm font-semibold">
-          <Info className="size-4 shrink-0" aria-hidden />O peso muda a sua média.
+          <Info className="size-4 shrink-0" aria-hidden />
+          {hasSavedRule
+            ? "Este peso só vale se a regra da disciplina o usar. Confira a regra em Notas."
+            : "O peso muda a sua média."}
         </p>
       )}
     </div>

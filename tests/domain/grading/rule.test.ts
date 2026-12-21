@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gradingRuleSchema } from "@/domain/grading/rule";
+import { gradingRuleSchema, isUsableRule } from "@/domain/grading/rule";
 
 const base = { version: 1, passingGrade: 6, components: [{ id: "P1", name: "P1", weight: 1 }] };
 const messages = (value: unknown) => gradingRuleSchema.safeParse(value).error?.issues.map((issue) => issue.message) ?? [];
@@ -49,4 +49,9 @@ describe("gradingRuleSchema", () => {
     expect(messages({ ...base, complementary })).toEqual(["A faixa da recuperação está invertida."]);
     expect(messages({ ...base, passingGrade: 60 })).toHaveLength(1);
   });
+});
+
+it("only a rule this version can read is a saved rule in use", () => {
+  const rule = { version: 1, passingGrade: 6, components: [{ id: "P1", name: "P1", weight: 1 }] };
+  expect([null, { version: 9 }, rule].map(isUsableRule)).toEqual([false, false, true]);
 });

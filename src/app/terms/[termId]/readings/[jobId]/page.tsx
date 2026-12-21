@@ -16,6 +16,7 @@ import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { readingScreen, readingWait } from "@/domain/ai-reading";
 import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
+import { isUsableRule } from "@/domain/grading/rule";
 import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems, workloadReviewState } from "@/domain/reading-review";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
     id: course.id,
     name: course.name,
     workloadHours: course.workloadHours,
+    hasSavedRule: isUsableRule(course.gradingRule),
   }));
   const backHref = material.courseId ? `/terms/${term.id}/courses/${material.courseId}` : `/terms/${term.id}`;
   const period = { startDate: term.startDate, endDate: term.endDate };

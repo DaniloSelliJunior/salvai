@@ -33,7 +33,7 @@ const noWorkload: WorkloadReviewState = { text: null, page: null, flags: [], val
 
 function renderReview(
   items: SyllabusReviewItem[],
-  { isPdf = true, workload = {}, courseHours = null, existing = {} }: { existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
+  { isPdf = true, workload = {}, courseHours = null, existing = {}, savedRule = false }: { savedRule?: boolean; existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
 ) {
   return render(
     <SyllabusReview
@@ -41,8 +41,8 @@ function renderReview(
       file={{ id: "m1", name: "plano.pdf", isPdf }}
       term={term}
       courses={[
-        { id: "c1", name: "Cálculo I", workloadHours: courseHours },
-        { id: "c2", name: "Física", workloadHours: null },
+        { id: "c1", name: "Cálculo I", workloadHours: courseHours, hasSavedRule: savedRule },
+        { id: "c2", name: "Física", workloadHours: null, hasSavedRule: false },
       ]}
       existing={existing}
       initialCourseId="c1"
@@ -292,6 +292,18 @@ describe("SyllabusReview", () => {
       expect(screen.getByText("O peso muda a sua média.")).toBeTruthy();
       choose("P1", "Manter o que está");
       expect(screen.queryByText("O peso muda a sua média.")).toBeNull();
+    });
+
+    it("with a saved rule, the weight only counts if the rule uses it", () => {
+      const text = "Este peso só vale se a regra da disciplina o usar. Confira a regra em Notas.";
+      renderReview([item("P1", { weightText: "40%", dateText: "20/04" })], {
+        existing: { c1: [has("p1", { hasGrade: true })] },
+        savedRule: true,
+      });
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(screen.queryByText("O peso muda a sua média.")).toBeNull();
+      choose("P1", "Manter o que está");
+      expect(screen.queryByText(text)).toBeNull();
     });
 
     it("another course compares again and clears the choices", async () => {
