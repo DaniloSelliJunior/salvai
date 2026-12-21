@@ -88,7 +88,7 @@ function SettingsForm({
           {pending ? "Salvando…" : "Salvar"}
         </Button>
         {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
         )}

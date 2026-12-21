@@ -69,11 +69,11 @@ export function HoursForm({
             setError(undefined);
           }}
         />
-        <Button type="submit" variant="outline" aria-disabled={pending || undefined}>
+        <Button type="submit" variant="outline" className="px-3" aria-disabled={pending || undefined}>
           {pending ? "Salvando…" : "Salvar"}
         </Button>
         {children?.(save, pending)}
-        <Button variant="ghost" className="px-2" onClick={onCancel}>
+        <Button variant="outline" className="px-3" onClick={onCancel}>
           Cancelar
         </Button>
       </div>

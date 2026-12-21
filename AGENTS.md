@@ -1087,6 +1087,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Marca de presença só até hoje; limpar, em qualquer data (decidido pelo autor) | Uma falta marcada no dia errado do futuro mudaria a conta sem ninguém notar; limpar nunca inventa nada |
 | Presença depois das avaliações, na tela Notas | A lista de aulas é longa (dezenas de linhas) e empurraria as notas para baixo |
 | Borda de controle com pelo menos 3:1 (`border-strong` `#7B8798`, degrau `control-edge` `#5B6678`) e texto secundário a 9,8:1 (`graphite-2`) (decidido pelo autor) | A borda antiga (`#E2DCD2`) tinha 1,4:1: botões e campos sumiam no branco. 3:1 é o mínimo da WCAG para a forma de um controle |
+| Marca de presença: quatro botões soltos, brancos com borda firme; a escolhida fica azul (decidido pelo autor) | Sem borda nem fundo, pareciam texto solto; azul não disputa com o amarelo do botão principal nem julga a marca como certa ou errada |
 | "Dentro do limite" em cor neutra, não verde | Verde é só "confirmado" e "Aprovado" (seção 16); estar no limite certo é o normal |
 | Mudar as horas de uma aula para menos que a falta parcial é recusado, não ajustado | Cortar a falta em silêncio mudaria um número que o estudante digitou |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
@@ -1169,7 +1170,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `highlight-soft` | `#FEF3C7` | fundo de "confira isto" (leitura incerta da IA, regra padrão em uso) e das situações "Em andamento" e "Em risco" |
 | `risk` (`destructive`) | `#B4441F` | "Reprovado…", erro de formulário e confirmar apagar marcas |
 | `ok` | `#166534` | "confirmado" e "Aprovado" |
-| `link` (`ring`) | `#1D4ED8` | fontes, links, foco e "onde você está" no menu; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
+| `link` (`ring`) | `#1D4ED8` | fontes, links, foco, "onde você está" no calendário e a marca escolhida na presença; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
 | `border` | `#EEE9E1` | bordas de cartões e divisórias; nunca a borda de um controle |
 | `border-strong` (`input`) | `#7B8798` | borda dos controles neutros (botões e campos), 3,6:1 sobre branco e 3,4:1 sobre o papel; também a linha tracejada das caixas vazias e da área de envio |
 | `control-edge` | `#5B6678` | degrau de baixo do botão neutro (`outline`), 5,8:1 sobre branco |
@@ -1190,12 +1191,13 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…" e "Estourou o limite". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
 - **"Precisa de X"** é neutro, sem cor.
 - **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto". O mesmo amarelo suave (nunca o amarelo cheio) marca "Em andamento" (ampulheta), "Em risco" (triângulo e borda `highlight-edge`) e o aviso da regra padrão, decidido com o autor na tela Notas.
-- **Azul `#1D4ED8`:** fontes, links e foco. O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
+- **Azul `#1D4ED8`:** fontes, links, foco e a opção marcada da presença (fundo `link-soft`, borda, degrau e texto `link`, sempre com o ícone de "certo"). O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
 - **Etiqueta de avaliação sempre leva a sigla da disciplina** (seção 7.5): a cor nunca é o único sinal.
 - **Cor da disciplina** no selo com as iniciais e, no calendário, nos blocos de aula e etiquetas de avaliação, sempre junto do selo (`CourseBadge`, iniciais por `courseInitials()` em `src/domain/course-initials.ts`). As iniciais separam disciplinas mesmo quando duas cores se parecem.
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado" e "Aprovado".
+- **Botões neutros da tela Notas** ("Fui", "Faltei", "Marcar prova perdida", "Cancelar"...) têm sempre borda `border-strong`, degrau `control-edge` e texto grafite; nenhum aparece só como texto. Links azuis ("Editar horas", "Ver conta") continuam links.
 - **Presença:** "Dentro do limite" neutro, "No limite" em amarelo suave com borda `highlight-edge` (e "Falta marcar", sem a borda), "Estourou o limite" em terracota; sempre com o texto. A barra segue a mesma cor.
 - **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.

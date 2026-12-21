@@ -15,8 +15,8 @@ export function MissedButton({ assessmentId, name, missed }: { assessmentId: str
   return (
     <div className="grid gap-1">
       <Button
-        variant="ghost"
-        className="px-3 text-muted-foreground"
+        variant="outline"
+        className="px-3 font-sans text-sm font-semibold"
         disabled={pending}
         aria-label={missed ? `Desfazer: prova perdida em ${name}` : `Marcar prova perdida: ${name}`}
         onClick={() =>

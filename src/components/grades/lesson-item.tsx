@@ -102,7 +102,7 @@ export function LessonItem({ lesson, canMark }: { lesson: LessonRow; canMark: bo
           <div
             role="group"
             aria-label={`Presença em ${name}`}
-            className="grid w-full shrink-0 grid-cols-2 gap-1 rounded-[14px] border-2 border-border bg-muted p-1 sm:w-auto sm:grid-cols-[repeat(4,8.5rem)]"
+            className="grid w-full shrink-0 grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[repeat(4,8.5rem)]"
           >
             {MARKS.map((option) => {
               const pressed = option.mark === mark;
@@ -116,10 +116,10 @@ export function LessonItem({ lesson, canMark }: { lesson: LessonRow; canMark: bo
                   aria-expanded={option.mark === "partial" ? open === "partial" : undefined}
                   onClick={() => clickMark(option.mark)}
                   className={cn(
-                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border-2 px-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-[14px] border-2 border-b-4 px-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0.5 active:border-b-2",
                     pressed
-                      ? "border-graphite border-b-4 bg-surface text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground",
+                      ? "border-link border-b-link bg-link-soft text-link"
+                      : "border-border-strong border-b-control-edge bg-background text-foreground hover:bg-muted",
                   )}
                 >
                   {pressed && <Check className="size-4 shrink-0" aria-hidden />}
