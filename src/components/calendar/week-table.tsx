@@ -1,5 +1,6 @@
 import { CalendarOff, Flag, MapPin } from "lucide-react";
-import { CourseBadge, courseOutline, courseTone } from "@/components/courses/course-badge";
+import { type CalendarEvent, EVENT_KIND, eventLabel } from "@/components/calendar/event-tag";
+import { CourseBadge, courseTag, courseTone } from "@/components/courses/course-badge";
 import type { CourseInfo } from "@/components/calendar/week-list";
 import type { CalendarDay, WeekView } from "@/domain/calendar-views";
 import { weekdayName } from "@/domain/slot-conflict";
@@ -8,9 +9,6 @@ import { formatDayMonth, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Lesson = Extract<AgendaEntry, { type: "lesson" }>;
-type CalendarEvent = Extract<AgendaEntry, { type: "event" }>;
-
-const KIND = { exam: "Prova", assignment: "Trabalho", other: "Evento" } as const;
 
 // The week as a table (AGENTS.md, section 7.5): days in columns, the class
 // times of the term in rows. A holiday column is "sem aula", with the lessons
@@ -149,23 +147,28 @@ function GhostBlock({ course }: { course?: CourseInfo }) {
   );
 }
 
+// Same pattern as the month's EventTag, with room for the full course name.
 function EventCard({ event, course }: { event: CalendarEvent; course?: CourseInfo }) {
   return (
     <div
       className={cn(
-        "rounded-[12px] border-2 bg-surface px-2 py-1 text-xs",
-        course ? courseOutline(course.position) : "border-border-strong",
+        "relative rounded-[12px] border-2 border-b-[3px] p-1.5 text-xs",
+        course ? courseTag(course.position) : "border-border-strong bg-surface",
       )}
     >
-      <p className="flex items-start gap-1 font-semibold">
-        <Flag className="mt-px size-3.5 shrink-0" aria-hidden />
-        <span className="min-w-0">
-          {event.title}
-          {course && <span className="font-normal"> · {course.name}</span>}
-        </span>
+      <span className="sr-only">{eventLabel(event, course?.name)}</span>
+      <p aria-hidden className="flex items-center gap-1.5 text-sm leading-tight font-semibold">
+        {course && <CourseBadge name={course.name} position={course.position} size="xs" />}
+        <Flag className={cn("size-3.5 shrink-0", course && "hidden lg:block")} />
+        <span className="min-w-0 break-words">{event.title}</span>
       </p>
+      {course && (
+        <p aria-hidden className="mt-0.5 line-clamp-2 break-words" title={course.name}>
+          {course.name}
+        </p>
+      )}
       <p>
-        {KIND[event.kind]}
+        <span aria-hidden>{EVENT_KIND[event.kind]}</span>
         {event.weight !== null && ` · peso ${formatPercent(event.weight)}`}
       </p>
     </div>

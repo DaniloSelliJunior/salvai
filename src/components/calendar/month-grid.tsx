@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { CalendarOff, Flag } from "lucide-react";
-import { CourseBadge, courseOutline } from "@/components/courses/course-badge";
+import { CalendarOff } from "lucide-react";
+import { EventTag } from "@/components/calendar/event-tag";
+import { CourseBadge } from "@/components/courses/course-badge";
 import type { CourseInfo } from "@/components/calendar/week-list";
 import type { MonthDay, MonthView } from "@/domain/calendar-views";
 import { weekdayName } from "@/domain/slot-conflict";
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 const HEADERS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => weekdayName(weekday).slice(0, 3));
 
 // The month, Monday to Sunday (AGENTS.md, section 7.5). Each day opens its
-// week. On a phone only the badges show: hours and names need the width.
+// week. On a phone the lessons show only the badge: the hours need the width.
 export function MonthGrid({
   month,
   courses,
@@ -48,9 +49,8 @@ function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string,
   return (
     <Link
       href={calendarHref(termId, "week", day.date)}
-      aria-label={`${formatIsoDateWithWeekday(day.date)}${day.holiday ? `, feriado: ${day.holiday.title}` : ""}: abrir a semana`}
       className={cn(
-        "flex h-full min-h-16 flex-col gap-1 rounded-[12px] border-2 p-1 text-left sm:min-h-24 sm:p-1.5",
+        "relative flex h-full min-h-16 flex-col gap-1 rounded-[12px] border-2 p-1 text-left sm:min-h-24 sm:p-1.5",
         day.holiday
           ? "border-dashed border-no-class-dash bg-no-class-cell text-no-class-text"
           : day.isToday
@@ -59,17 +59,25 @@ function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string,
         !day.inMonth ? "opacity-30" : !day.inTerm && "opacity-50",
       )}
     >
-      <span className={cn("flex items-baseline justify-between text-sm font-bold tabular-nums", day.isToday && "text-link")}>
+      {/* No aria-label on the link: it would silence the exams below. What is
+          only visual is hidden instead, and each EventTag says its own text. */}
+      <span className="sr-only">
+        {`${formatIsoDateWithWeekday(day.date)}${day.holiday ? `, feriado: ${day.holiday.title}` : ""}: abrir a semana. `}
+      </span>
+      <span
+        aria-hidden
+        className={cn("flex items-baseline justify-between text-sm font-bold tabular-nums", day.isToday && "text-link")}
+      >
         {Number(day.date.slice(8))}
         {day.isToday && <span className="hidden text-[10px] font-normal sm:inline">hoje</span>}
       </span>
       {day.holiday ? (
-        <span className="flex items-start gap-1 text-[10px] leading-tight">
+        <span aria-hidden className="flex items-start gap-1 text-[10px] leading-tight">
           <CalendarOff className="size-3 shrink-0 text-no-class-icon" aria-hidden />
           <span className="hidden sm:inline">{day.holiday.title}</span>
         </span>
       ) : (
-        <span className="flex flex-wrap gap-0.5 sm:flex-col sm:gap-1">
+        <span aria-hidden className="flex flex-wrap gap-0.5 sm:flex-col sm:gap-1">
           {day.lessons.map((lesson) => {
             const course = courses.get(lesson.courseId);
             return (
@@ -81,21 +89,9 @@ function DayCell({ day, courses, termId }: { day: MonthDay; courses: Map<string,
           })}
         </span>
       )}
-      {day.events.map((event) => {
-        const course = event.courseId ? courses.get(event.courseId) : undefined;
-        return (
-          <span
-            key={event.id}
-            className={cn(
-              "flex items-center gap-0.5 rounded-[8px] border-2 bg-surface px-1 text-[10px] font-semibold",
-              course ? courseOutline(course.position) : "border-border-strong",
-            )}
-          >
-            <Flag className="size-3 shrink-0" aria-hidden />
-            <span className="hidden truncate sm:inline">{event.title}</span>
-          </span>
-        );
-      })}
+      {day.events.map((event) => (
+        <EventTag key={event.id} event={event} course={event.courseId ? courses.get(event.courseId) : undefined} />
+      ))}
     </Link>
   );
 }

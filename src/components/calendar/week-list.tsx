@@ -1,4 +1,5 @@
 import { CalendarOff, CalendarDays, ClipboardList, MapPin, NotebookPen } from "lucide-react";
+import { EVENT_KIND } from "@/components/calendar/event-tag";
 import { CourseBadge } from "@/components/courses/course-badge";
 import { weekdayName } from "@/domain/slot-conflict";
 import type { AgendaDay, AgendaEntry, AgendaWeek } from "@/domain/week-agenda";
@@ -7,7 +8,6 @@ import { cn } from "@/lib/utils";
 
 export type CourseInfo = { name: string; position: number };
 
-const EVENT_LABEL = { exam: "Prova", assignment: "Trabalho", other: "Evento" } as const;
 const EVENT_ICON = { exam: ClipboardList, assignment: NotebookPen, other: CalendarDays } as const;
 
 function summary(week: AgendaWeek): string {
@@ -99,12 +99,17 @@ function Entry({ entry, courses }: { entry: AgendaEntry; courses: Map<string, Co
     const Icon = EVENT_ICON[entry.kind];
     return (
       <div className="flex items-center gap-3 py-0.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-muted text-muted-foreground">
-          <Icon className="size-5" aria-hidden />
-        </span>
+        {course ? (
+          <CourseBadge name={course.name} position={course.position} />
+        ) : (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-muted text-muted-foreground">
+            <Icon className="size-5" aria-hidden />
+          </span>
+        )}
         <p className="min-w-0">
           <span className="font-semibold">
-            {EVENT_LABEL[entry.kind]}: {entry.title}
+            {course && <Icon className="mr-1.5 inline size-4 align-[-0.125em]" aria-hidden />}
+            {EVENT_KIND[entry.kind]}: {entry.title}
           </span>
           <span className="block text-sm text-muted-foreground">
             {[course?.name, entry.weight !== null && `peso ${formatPercent(entry.weight)}`].filter(Boolean).join(" · ")}
