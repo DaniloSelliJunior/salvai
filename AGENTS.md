@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 e 2 feitos ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 3 feitos ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -474,40 +474,51 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 
 ## 9. Regra de média
 
-A IA preenche um formulário e o resultado é salvo como dados validados. Os números abaixo são só exemplo.
+A IA preenche um formulário e o resultado é salvo como dados validados (`gradingRuleSchema`, versão 1, `src/domain/grading/rule.ts`; coluna `courses.grading_rule`). Os números abaixo são só exemplo.
 
 ```json
 {
+  "version": 1,
   "scale": 10,
   "passingGrade": 6.0,
   "components": [
-    {"id": "P1", "weight": 0.3},
-    {"id": "P2", "weight": 0.4, "minimumGrade": 4.0},
-    {"id": "assignments", "weight": 0.3, "items": ["T1", "T2", "T3"],
-     "aggregation": "average", "dropLowest": 1}
+    {"id": "P1", "name": "P1", "weight": 0.3},
+    {"id": "P2", "name": "P2", "weight": 0.3, "minimumGrade": 4.0},
+    {"id": "project", "name": "Projeto", "weight": 0.3, "aggregation": "weighted",
+     "items": [{"id": "S1", "weight": 0.4}, {"id": "S2", "weight": 0.6}]},
+    {"id": "aps", "name": "APs", "weight": 0.1, "aggregation": "average", "dropLowest": 1,
+     "items": [{"id": "AP1"}, {"id": "AP2"}, {"id": "AP3"}]}
   ],
-  "substituteExam": {"replacesLowestOf": ["P1", "P2"]},
-  "recovery": {"ifAverageBetween": [5.0, 6.0], "formula": "(average + recovery) / 2"},
+  "substituteExam": {"mode": "replaces_missed", "componentIds": ["P1", "P2"], "requiresDocument": true},
+  "complementary": {"ifAverageBetween": [5.0, 6.0], "minimumAttendance": 0.75,
+                    "onPass": {"setAverageTo": 6.0}, "onFail": "keep"},
   "minimumAttendance": 0.75,
   "customFormula": null
 }
 ```
 
-- `customFormula` cobre regras que o formulário não expressa. Avaliar com um parser restrito, **nunca com `eval`**.
-- Média parcial considera apenas o que já tem nota, e a tela diz isso.
-- "Quanto preciso": testar notas de 0 até a máxima nas avaliações pendentes (a mesma nota em todas, em passos de 0,1) e devolver a menor que aprova, ou avisar que não é possível.
-- Testes obrigatórios: substitutiva, descarte, nota mínima, recuperação, pesos que não somam 1 e disciplina sem nenhuma nota.
-- **As regras precisam ser configuráveis, não fixas** (decidido com o autor, a partir de um plano real). O JSON acima é um exemplo de configuração; cada parte abaixo é uma opção, e uma disciplina pode usar outra combinação. O formato final sai na etapa 3.
+- **As regras são configuráveis, não fixas** (decidido com o autor, a partir de um plano real). Cada parte é uma opção, e uma disciplina pode usar outra combinação. Campo desconhecido é recusado, não ignorado.
+- **Componentes e itens:** componente sem itens recebe a nota (P1); componente com itens (projeto, APs) é calculado por eles, e só ele pesa na média final. `average` é a média simples dos itens; `weighted` usa o peso de cada um. `dropLowest` tira as menores notas do grupo, sempre deixando uma. Os IDs não se repetem na regra inteira.
+- **`customFormula`** é para regras que o formulário não expressa e, por enquanto, só aceita `null`. Quando existir, será avaliada por um parser restrito, **nunca com `eval`**.
+- **Substitutiva:** `replaces_missed` só entra no lugar de uma prova marcada como perdida (uma prova só: a primeira perdida na ordem da regra; as outras contam zero); `replaces_lowest` entra no lugar da menor nota, **mesmo que seja menor que ela**. Prova perdida sem substitutiva que a cubra conta zero; com ela, fica pendente.
+- **Complementar:** só com todas as notas lançadas, a média dentro da faixa (as duas pontas incluídas) e a frequência atendida. Nota igual ou maior que a de aprovação leva a média a `setAverageTo`; abaixo disso, a média continua a de antes.
+- **`computeGrades()`** devolve a média parcial (só do que já tem nota, e a tela diz isso), os pontos acumulados (soma de peso × nota), quanto do peso já tem nota, a média final (só com todas as notas), a situação, os motivos e os mínimos pendentes. Pesos que não somam 100% não quebram: a média segue a proporção, com um aviso nos motivos.
+- **Nota mínima (decidido com o autor): a média é sempre calculada normalmente; só a situação muda.** Componente com mínimo e ainda sem nota: em andamento, com o mínimo em `pendingMinimums` ("na P2 você precisa de pelo menos 4,0"). Nota abaixo do mínimo que a substitutiva ou a complementar ainda pode corrigir: `at_risk`. Sem recurso: `failed_minimum`. Uma complementar aprovada também resolve o mínimo.
+- **Situações:** `in_progress`, `at_risk` (reprovaria agora, mas ainda há recurso), `passed`, `failed` (pela média), `failed_minimum` e `failed_attendance`. "Ainda há recurso" é conferido com as melhores notas possíveis no que falta.
+- **Arredondamento:** 2 casas antes de comparar com qualquer limite, para 5,999999 não reprovar. Efeito: 5,995 vira 6,0 e aprova.
+- **Frequência** (`attendance`, opcional): fração da carga, contando que o estudante não falte mais. Sem ela, a situação considera só as notas e um motivo avisa.
+- **"Quanto preciso"** (`neededGrade()`): testa a mesma nota em todas as pendentes, de 0 até a máxima, em passos de 0,1, e devolve a menor que aprova (0 se já passou), ou diz que não é possível. Usa a mesma `computeGrades()`, então nunca responde abaixo do mínimo do componente. Não conta com a complementar, e avaliação sem nota que não está entre as pendentes vale zero.
+- Testes obrigatórios: substitutiva (os dois modos), descarte, nota mínima, complementar, pesos aninhados, pesos que não somam 1 e disciplina sem nenhuma nota.
 
 ### Exemplo real: plano de ES1 (sem dados pessoais)
 
-O que a regra de média precisa expressar, com o que o exemplo acima ainda não cobre:
+O que a regra de média precisa expressar (coberto pelo formato acima e por teste em `tests/domain/grading/`, com pesos de exemplo):
 
-- **Substitutiva só para quem perdeu uma prova, com documento.** Ela entra no lugar da prova perdida, não da menor nota (no exemplo acima, `replacesLowestOf` troca a menor: são dois modos diferentes).
+- **Substitutiva só para quem perdeu uma prova, com documento.** Ela entra no lugar da prova perdida, não da menor nota (`replaces_missed`; `replaces_lowest` é o outro modo).
 - **Aprovação:** média final ≥ 6 **e** frequência ≥ 75%.
-- **Avaliação complementar:** média entre 5 e 6, com frequência ≥ 75%. Nota ≥ 6 na complementar leva a média final a **6** (não faz média com ela, como a `formula` do exemplo). **Nota abaixo de 6 na complementar: a média final continua a de antes** (não diminui; decidido com o autor).
+- **Avaliação complementar:** média entre 5 e 6, com frequência ≥ 75%. Nota ≥ 6 na complementar leva a média final a **6** (não faz média com ela). **Nota abaixo de 6 na complementar: a média final continua a de antes** (não diminui; decidido com o autor).
 - **Descarte:** a menor nota das APs sai.
-- **Pesos aninhados:** as notas das sprints pesam dentro do projeto, e só a nota do projeto pesa na média final. Um grupo precisa aceitar pesos próprios dos itens, não só a média simples.
+- **Pesos aninhados:** as notas das sprints pesam dentro do projeto, e só a nota do projeto pesa na média final. Por isso um grupo aceita pesos próprios dos itens (`weighted`), não só a média simples.
 
 ### Presença (decidido com o autor, etapa 3)
 
@@ -914,6 +925,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Confirmar** grava `courses.workload_hours` na mesma transação, com o valor do rascunho guardado (nunca do navegador), na disciplina escolhida na revisão e **só se ela ainda não tiver carga horária**.
    - **Pendente para as telas:** hoje a revisão não mostra a carga horária lida nem o `[!]` dela, e ela é gravada mesmo assim ao confirmar. Isso fica em falta com os princípios 1 e 2 até a tela ganhar o campo editável.
    - **`ai:measure`:** a carga horária é conferida nos três planos (60 h em `carga-horaria`; vazia nos outros dois, onde qualquer valor é inventado).
+3. **Regra de média** (feito em 21/12/2026), código puro em `src/domain/grading/`: `rule.ts` (formato, Zod), `compute-grades.ts` (`computeGrades()`) e `needed-grade.ts` (`neededGrade()`). Regras na seção 9. Nada no app chama essas funções ainda: faltam as telas e a leitura do banco. A estruturação do texto da regra pela IA (seção 8) também fica para depois.
 
 ## 14. Decisões tomadas
 
@@ -1016,6 +1028,9 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | `term_id` com chaves compostas em horários e avaliações, como em eventos | O arquivo de origem e a disciplina ficam no mesmo semestre por garantia do banco, não só do código |
 | Carga horária do plano só preenche campo vazio | O que o estudante digitou vale mais que a leitura, e um segundo plano não troca o valor em silêncio |
 | Componente pai da avaliação como texto (o ID na regra), sem chave estrangeira | Os componentes ficam no JSON da regra, e um grupo ("Trabalhos") não é uma avaliação; o código confere o ID |
+| Nota abaixo do mínimo muda a situação, não a média | A média é um fato; a reprovação é outro. O estudante vê os dois, e o motivo |
+| "Quanto preciso" testa as notas com a própria `computeGrades()`, em vez de resolver a equação | Uma regra só para os dois; descarte, mínimo e substitutiva não têm fórmula simples. São no máximo 101 contas numa escala de 10 |
+| Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |
 | Criar ou remover horário e feriado recalcula as aulas na mesma transação | As aulas nunca ficam diferentes dos horários e feriados |
@@ -1057,7 +1072,9 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Qual é a média final quando a nota mínima de um componente não é atingida? | 3 |
+| Substitutiva que troca a menor nota: e se ela for menor que a nota trocada? Hoje entra assim mesmo; muitas faculdades mantêm a maior | 3 (telas) |
+| Onde guardar a nota da substitutiva e da complementar, e como ligar cada avaliação ao ID dela na regra? (`assessments` só tem o componente pai) | 3 (telas) |
+| A presença mínima existe na coluna `courses.minimum_attendance` e na regra de média: qual vale? | 3 (telas) |
 | Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
 | Um segundo plano da mesma disciplina substitui o anterior ou cancela? E como mostrar o que mudou? (Até lá, nome já usado é `[!]` que bloqueia.) | passo futuro |
 
