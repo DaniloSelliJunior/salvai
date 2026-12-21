@@ -22,6 +22,7 @@ const badgeVariants = cva(
         // Salvaí: one meaning per color (AGENTS.md, section 16).
         ok: "bg-ok-soft text-ok", // confirmed
         source: "bg-link-soft text-link [a]:hover:underline", // source, link
+        neutral: "border-border-strong/50 bg-border-strong/10 text-foreground", // a fact, nothing to do
         uncertain: "bg-highlight-soft text-foreground", // "confira isto"
         risk: "bg-risk-soft text-risk", // at risk, always with icon and text
       },

@@ -119,7 +119,15 @@ export function PageTag({
 }
 
 // "N itens para conferir" (the "confira isto" yellow) or "Tudo conferido".
-export function ReviewStatus({ pendingCount, warning }: { pendingCount: number; warning?: string | null }) {
+export function ReviewStatus({
+  pendingCount,
+  summary,
+  warning,
+}: {
+  pendingCount: number;
+  summary?: string | null;
+  warning?: string | null;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       {pendingCount > 0 ? (
@@ -133,6 +141,7 @@ export function ReviewStatus({ pendingCount, warning }: { pendingCount: number; 
           Tudo conferido
         </Badge>
       )}
+      {summary && <p className="text-sm text-muted-foreground">{summary}</p>}
       {warning && (
         // Not blocking: neutral, with icon and text.
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -169,7 +178,9 @@ export function FlagList({ flags, accepted, className }: { flags: DraftFlag[]; a
 
 // One review item: the "incluir" box, the content, the [!] marks and the
 // button that opens the form inside the item. Yellow ("confira isto") while
-// it still needs the student; dimmed when left out.
+// it still needs the student; dimmed when left out. `settled`: there is
+// nothing to do with it (equal to what the course has), so it cannot be
+// included.
 export function ReviewItem({
   label,
   included,
@@ -182,6 +193,8 @@ export function ReviewItem({
   tags,
   details,
   error,
+  settled = false,
+  extra,
   children,
 }: {
   label: string;
@@ -195,6 +208,8 @@ export function ReviewItem({
   tags?: React.ReactNode;
   details: React.ReactNode;
   error?: string;
+  settled?: boolean;
+  extra?: React.ReactNode; // between the summary and the marks
   children?: React.ReactNode; // the form, when editing
 }) {
   const flagged = status.flags.length > 0;
@@ -205,25 +220,31 @@ export function ReviewItem({
       className={cn(
         "grid grid-cols-[minmax(0,1fr)] gap-3 border-b-2 border-border px-4 py-4 last:border-b-0 sm:px-5",
         status.pending && "bg-highlight-soft",
+        settled && "bg-muted",
       )}
     >
       <div className="flex items-start gap-3">
-        <label className="-m-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center">
+        <label className={cn("-m-2.5 flex size-11 shrink-0 items-center justify-center", !settled && "cursor-pointer")}>
           <input
             type="checkbox"
-            checked={included}
+            checked={included && !settled}
+            disabled={settled}
             onChange={(event) => onIncludedChange(event.currentTarget.checked)}
-            className="size-5 cursor-pointer accent-link"
+            className="size-5 accent-link not-disabled:cursor-pointer"
           />
           <span className="sr-only">Incluir {label}</span>
         </label>
-        <div className={cn("grid min-w-0 flex-1 gap-1", !included && "text-faded")}>
+        <div className={cn("grid min-w-0 flex-1 gap-1", !included && !settled && "text-faded")}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 font-semibold break-words">{title}</span>
             {tags}
           </div>
-          <div className={cn("text-sm", included && "text-muted-foreground")}>{details}</div>
-          {!included && <p className="text-sm font-semibold text-foreground">Fora da confirmação.</p>}
+          <div className={cn("text-sm", (included || settled) && "text-muted-foreground")}>{details}</div>
+          {settled ? (
+            <p className="text-sm font-semibold">Nada a fazer.</p>
+          ) : (
+            !included && <p className="text-sm font-semibold text-foreground">Fora da confirmação.</p>
+          )}
         </div>
         {!editing && (
           <Button
@@ -239,6 +260,7 @@ export function ReviewItem({
         )}
       </div>
 
+      {extra && <div className="sm:pl-[44px]">{extra}</div>}
       {flagged && included && (
         <FlagList flags={status.flags} accepted={acceptedByStudent} className="sm:pl-[44px]" />
       )}

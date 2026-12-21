@@ -16,6 +16,7 @@ import {
   type SyllabusReviewItem,
   assessmentCorrectionErrors,
   assessmentFormValues,
+  clearResolutions,
   correctAssessment,
   itemsToConfirm,
   type WorkloadReviewState,
@@ -25,6 +26,7 @@ import {
 } from "@/domain/reading-review";
 import type { AssessmentKind } from "@/domain/schemas";
 import { formatIsoDate, formatPercent, pluralize } from "@/lib/format";
+import { MatchDetails, MatchTag, totalsText } from "./assessment-match";
 import {
   ConfirmBar,
   CorrectionButtons,
@@ -113,13 +115,37 @@ export function SyllabusReview({
     close();
   }
 
+  // Only a choice is missing: these have no [!].
+  const undecidedCount = review.items.filter(
+    (item) => item.pending && (item.flags.length === 0 || (item.acceptable && item.accepted)),
+  ).length;
+  const markedCount = pendingCount - undecidedCount;
+  const pendingReason = [
+    markedCount > 0 &&
+      `Resolva ${pluralize(markedCount, "item marcado", "itens marcados")} com [!]: corrija, aceite, desmarque ou descarte.`,
+    undecidedCount > 0 && `Escolha o que vale em ${pluralize(undecidedCount, "avaliação que já existe", "avaliações que já existem")}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   const blockedReason = review.courseMissing
     ? "Escolha a disciplina deste plano para confirmar."
-    : review.includedCount === 0
-      ? "Inclua ao menos um item para confirmar."
-      : pendingCount > 0
-        ? `Resolva ${pluralize(pendingCount, "item marcado", "itens marcados")} com [!]: corrija, aceite, desmarque ou descarte.`
-        : null;
+    : pendingCount > 0
+      ? pendingReason
+      : review.includedCount > 0
+        ? null
+        : review.totals.same > 0
+          ? "Nada a salvar: o que o plano traz já está na disciplina. Você pode descartar a leitura."
+          : "Inclua ao menos um item para confirmar.";
+
+  // Another course has other assessments: everything is compared again, and
+  // the choices and errors were about the old one.
+  function chooseCourse(id: string | null) {
+    if (id === courseId) return;
+    setCourseId(id);
+    setItems(clearResolutions);
+    setItemErrors({});
+    setServerError(null);
+  }
 
   async function confirm() {
     if (!courseId) return;
@@ -142,7 +168,7 @@ export function SyllabusReview({
         <Select
           items={courseItems}
           value={courseId ?? NO_COURSE}
-          onValueChange={(value) => setCourseId(value ? String(value) : null)}
+          onValueChange={(value) => chooseCourse(value ? String(value) : null)}
         >
           <SelectTrigger id="review-course" className="w-full sm:max-w-md">
             <SelectValue placeholder="Escolha a disciplina" />
@@ -165,7 +191,11 @@ export function SyllabusReview({
         ))}
       </div>
 
-      <ReviewStatus pendingCount={pendingCount} warning={review.weightsWarning} />
+      <ReviewStatus
+        pendingCount={pendingCount}
+        summary={review.courseMissing || review.items.length === 0 ? null : totalsText(review.totals)}
+        warning={review.weightsWarning}
+      />
 
       <WorkloadReview file={file} state={workload} review={workloadReview} onChange={setWorkload} onShowPage={setPage} />
 
@@ -192,7 +222,22 @@ export function SyllabusReview({
                   setFormErrors({});
                 }}
                 title={item.name}
-                tags={<PageTag file={file} page={item.page} onShowPage={setPage} />}
+                tags={
+                  <>
+                    {!review.courseMissing && <MatchTag item={item} />}
+                    <PageTag file={file} page={item.page} onShowPage={setPage} />
+                  </>
+                }
+                settled={item.match.type === "same" && !item.pending}
+                extra={
+                  item.included &&
+                  (item.match.type === "fill" || item.match.type === "conflict") && (
+                    <MatchDetails
+                      item={item}
+                      onChoose={(resolution) => update(item.key, (current) => ({ ...current, resolution }))}
+                    />
+                  )
+                }
                 details={
                   <>
                     {item.kind === null ? "Tipo não informado" : KIND_LABEL[item.savedKind]} ·{" "}

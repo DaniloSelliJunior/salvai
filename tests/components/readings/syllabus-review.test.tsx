@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
-import type { SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
+import type { ExistingAssessment, SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
 
 const confirm = vi.fn();
 vi.mock("@/actions/readings", () => ({
@@ -33,15 +33,18 @@ const noWorkload: WorkloadReviewState = { text: null, page: null, flags: [], val
 
 function renderReview(
   items: SyllabusReviewItem[],
-  { isPdf = true, workload = {}, courseHours = null }: { isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
+  { isPdf = true, workload = {}, courseHours = null, existing = {} }: { existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
 ) {
   return render(
     <SyllabusReview
       jobId="job-1"
       file={{ id: "m1", name: "plano.pdf", isPdf }}
       term={term}
-      courses={[{ id: "c1", name: "Cálculo I", workloadHours: courseHours }]}
-      existing={{ c1: [] }}
+      courses={[
+        { id: "c1", name: "Cálculo I", workloadHours: courseHours },
+        { id: "c2", name: "Física", workloadHours: null },
+      ]}
+      existing={existing}
       initialCourseId="c1"
       courseFlags={[]}
       initialItems={items}
@@ -173,6 +176,117 @@ describe("SyllabusReview", () => {
       expect(screen.queryByLabelText("Carga horária (horas)")).toBeNull();
       expect(screen.getByText("A disciplina já tem 45 h de carga horária, diferente do plano. Confirmar mantém as 45 h.")).toBeTruthy();
       expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
+    });
+  });
+
+  describe("assessments the course already has", () => {
+    const has = (name: string, fields: Partial<ExistingAssessment> = {}): ExistingAssessment => ({
+      id: name,
+      name,
+      kind: "exam",
+      date: "2027-04-15",
+      weight: 0.3,
+      hasGrade: false,
+      ...fields,
+    });
+    const four = () =>
+      renderReview([item("P1", {}), item("P2", {}), item("Lista 1", {}), item("P3", { page: 5 })], {
+        existing: { c1: [has("P1", { date: null }), has("P2", { date: "2027-05-20" }), has("Lista 1")] },
+      });
+    const choices = (name: string) => within(row(name)).getByRole("group", { name: `Qual vale em ${name}` });
+    const choose = (name: string, label: string) => fireEvent.click(within(choices(name)).getByRole("button", { name: label }));
+
+    it("shows one of each kind, and what is new", () => {
+      four();
+      expect(screen.getByText("4 avaliações no plano: 2 já existem, 1 igual e 1 nova.")).toBeTruthy();
+      expect(screen.getByText("1 item para conferir")).toBeTruthy();
+
+      const fill = within(row("P1"));
+      expect(fill.getByText("Já existe")).toBeTruthy();
+      expect(fill.getByText("sem data")).toBeTruthy();
+      expect(fill.getByText("30% · igual")).toBeTruthy();
+      expect(fill.getByText(/^O plano só preenche o que estava vazio\./)).toBeTruthy();
+      expect(fill.queryByRole("group")).toBeNull();
+
+      const conflict = within(row("P2"));
+      expect(conflict.getByText("Confira")).toBeTruthy();
+      expect(conflict.getByText("A data do plano é diferente da que está na disciplina. Escolha qual vale:")).toBeTruthy();
+      // Nothing is preselected.
+      expect(conflict.getAllByRole("button", { pressed: false }).map((button) => button.textContent)).toEqual([
+        "Manter 20/05/2027",
+        "Usar 15/04/2027 do plano",
+      ]);
+
+      const same = within(row("Lista 1"));
+      expect(same.getByText("Já cadastrada, igual ao plano")).toBeTruthy();
+      expect(same.getByText("Nada a fazer.")).toBeTruthy();
+      const box = same.getByRole("checkbox") as HTMLInputElement;
+      expect([box.checked, box.disabled]).toEqual([false, true]);
+
+      expect(within(row("P3")).getByText("Nova")).toBeTruthy();
+    });
+
+    it("choosing releases Confirmar, and only what has something to do is sent", () => {
+      four();
+      expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+      expect(screen.getByText("Escolha o que vale em 1 avaliação que já existe.")).toBeTruthy();
+      choose("P2", "Usar 15/04/2027 do plano");
+      expect(screen.getByText("Tudo conferido")).toBeTruthy();
+      expect(within(row("P2")).getByText("Já existe")).toBeTruthy();
+      expect(within(choices("P2")).getByRole("button", { pressed: true }).textContent).toBe("Usar 15/04/2027 do plano");
+      expect(confirmButton().textContent).toContain("Confirmar 3 itens");
+      fireEvent.click(confirmButton());
+      expect(confirm.mock.calls[0][1].items.map((sent: { name: string; resolution: string | null }) => [sent.name, sent.resolution])).toEqual([
+        ["P1", null],
+        ["P2", "plan"],
+        ["P3", null],
+      ]);
+    });
+
+    it("an error of the server lands on the right item, past the equal one", async () => {
+      confirm.mockResolvedValue({ ok: false, reason: "invalid", form: null, items: { 2: "Falhou aqui." } });
+      four();
+      choose("P2", "Manter 20/05/2027");
+      fireEvent.click(confirmButton());
+      expect(await within(row("P3")).findByText("Falhou aqui.")).toBeTruthy();
+    });
+
+    it("more than one difference has one choice, and the weight warns about the grade", () => {
+      renderReview([item("P1", { kind: "assignment", weightText: "40%", dateText: "20/04" })], {
+        existing: { c1: [has("p1", { hasGrade: true })] },
+      });
+      expect(
+        screen.getByText("A data, o peso e o tipo do plano são diferentes dos que estão na disciplina. Escolha qual vale:"),
+      ).toBeTruthy();
+      expect(screen.getByText("O peso muda a sua média.")).toBeTruthy();
+      choose("P1", "Usar o do plano");
+      expect(screen.getByText("O peso muda a sua média.")).toBeTruthy();
+      choose("P1", "Manter o que está");
+      expect(screen.queryByText("O peso muda a sua média.")).toBeNull();
+    });
+
+    it("another course compares again and clears the choices", async () => {
+      renderReview([item("P2", {})], {
+        existing: { c1: [has("P2", { weight: 0.4 })], c2: [has("P2", { weight: 0.2 })] },
+      });
+      choose("P2", "Manter 40%");
+      expect(screen.getByText("Tudo conferido")).toBeTruthy();
+      fireEvent.click(screen.getByRole("combobox", { name: "Disciplina do plano" }));
+      const option = await screen.findByRole("option", { name: "Física" });
+      fireEvent.pointerDown(option, { pointerType: "mouse" });
+      fireEvent.click(option);
+      expect(await screen.findByRole("button", { name: "Manter 20%" })).toBeTruthy();
+      expect(within(choices("P2")).queryByRole("button", { pressed: true })).toBeNull();
+      expect(screen.getByText("1 item para conferir")).toBeTruthy();
+    });
+
+    it("correcting the value read compares again", () => {
+      renderReview([item("P2", { weightText: "40%" })], { existing: { c1: [has("P2")] } });
+      fireEvent.click(screen.getByRole("button", { name: "Corrigir P2" }));
+      fireEvent.change(screen.getByLabelText("Peso (%)"), { target: { value: "30" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salvar correção" }));
+      expect(within(row("P2")).getByText("Já cadastrada, igual ao plano")).toBeTruthy();
+      expect(screen.getByText(/^Nada a salvar:/)).toBeTruthy();
     });
   });
 

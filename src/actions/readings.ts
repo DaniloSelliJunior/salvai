@@ -15,12 +15,17 @@ import { retryFailedReading } from "@/services/retry-reading";
 const GONE: ConfirmFailure = { ok: false, reason: "not_found" };
 
 // On success it redirects (the schedule to the Calendar, the syllabus to the
-// course), with a short notice in the URL; otherwise it returns why.
+// course), with a short notice in the URL; otherwise it returns why. A
+// refused review is shown again with what the database has now: the course
+// may have gotten an assessment (or a slot) since the page was opened.
 export async function confirmReadingAction(jobId: string, payload: unknown): Promise<ConfirmFailure> {
   if (!isUuid(jobId)) return GONE;
   const user = await getCurrentUser();
   const result = confirmReading(await getDb(), user.id, jobId, payload);
-  if (!result.ok) return result;
+  if (!result.ok) {
+    if (result.reason === "invalid") revalidatePath("/terms/[termId]/readings/[jobId]", "page");
+    return result;
+  }
   revalidatePath("/", "layout");
   const notice = `confirmed=${result.flow}&count=${result.count}${result.flow === "syllabus" ? `&updated=${result.updated}` : ""}`;
   redirect(
