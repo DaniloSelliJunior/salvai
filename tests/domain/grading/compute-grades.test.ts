@@ -27,6 +27,11 @@ describe("averages", () => {
       status: "in_progress",
       reasons: [{ code: "no_grades", message: "Nenhuma avaliação tem nota ainda." }],
       pendingMinimums: [],
+      components: [
+        { id: "P1", grade: null, covered: 0, used: [], dropped: 0 },
+        { id: "P2", grade: null, covered: 0, used: [], dropped: 0 },
+      ],
+      pendingIds: ["P1", "P2"],
     });
   });
 

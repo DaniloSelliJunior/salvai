@@ -123,7 +123,7 @@ export function AppSidebar({
                   return (
                     <SidebarMenuItem key={course.id}>
                       <SidebarMenuButton
-                        isActive={pathname === href}
+                        isActive={pathname === href || pathname.startsWith(`${href}/`)}
                         className={cn(NAV_ITEM, "font-sans text-sm font-semibold")}
                         render={<Link href={href} title={course.name} />}
                       >

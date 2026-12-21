@@ -26,7 +26,9 @@ export function PageHeader({
           {description && <p className="mt-1 text-[15px] text-muted-foreground">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
+      {/* On a phone the buttons go below: next to them the title would be a
+          column of single words. */}
+      {actions && <div className="flex flex-wrap items-center gap-3 max-sm:w-full">{actions}</div>}
     </header>
   );
 }

@@ -61,6 +61,18 @@ export type GradeResult = {
   status: GradeStatus;
   reasons: GradeReason[];
   pendingMinimums: { componentId: string; minimum: number }[];
+  // How each component entered the average, for the screen and "Ver conta".
+  components: ComponentResult[];
+  pendingIds: string[]; // leaves that still need a grade
+};
+
+export type ComponentResult = {
+  id: string;
+  grade: number | null; // of a group: only from the items with a grade
+  covered: number; // 0 to 1: how much of the component has a grade
+  // Items that count, with the weight inside the group; empty without items.
+  used: { id: string; grade: number; weight: number }[];
+  dropped: number; // grades left out by dropLowest so far
 };
 
 // 2 decimals. The inner step removes the floating point tail first: 1.005 is
@@ -71,7 +83,7 @@ export const gradeText = (value: number) => {
   const text = String(round2(value));
   return (text.includes(".") ? text : `${text}.0`).replace(".", ",");
 };
-const percent = (value: number) => `${String(round2(value * 100)).replace(".", ",")}%`;
+export const gradePercent = (value: number) => `${String(round2(value * 100)).replace(".", ",")}%`;
 
 // ------------------------------------------------- the grade of each leaf
 
@@ -149,7 +161,7 @@ function resolveLeaves(rule: GradingRule, grades: Grades): Leaves {
   return { values, reasons };
 }
 
-function leafNames(rule: GradingRule): Map<string, string> {
+export function leafNames(rule: GradingRule): Map<string, string> {
   return new Map(
     rule.components.flatMap((component): [string, string][] =>
       component.items ? component.items.map((item) => [item.id, item.name ?? item.id]) : [[component.id, component.name]],
@@ -164,19 +176,22 @@ type ComponentGrade = {
   grade: number | null; // from what has a grade so far
   covered: number; // 0 to 1: how much of the component has a grade
   complete: boolean;
+  used: ComponentResult["used"];
+  dropped: number;
 };
 
 function gradeComponent(component: GradingComponent, values: Leaves["values"]): ComponentGrade {
   if (!component.items) {
     const grade = values.get(component.id) ?? null;
-    return { component, grade, covered: grade === null ? 0 : 1, complete: grade !== null };
+    return { component, grade, covered: grade === null ? 0 : 1, complete: grade !== null, used: [], dropped: 0 };
   }
   const items = component.items.map((item) => ({
+    id: item.id,
     grade: values.get(item.id) ?? null,
     weight: component.aggregation === "weighted" ? (item.weight ?? 0) : 1,
   }));
-  const graded = items.flatMap(({ grade, weight }) => (grade === null ? [] : [{ grade, weight }]));
-  if (graded.length === 0) return { component, grade: null, covered: 0, complete: false };
+  const graded = items.flatMap(({ id, grade, weight }) => (grade === null ? [] : [{ id, grade, weight }]));
+  if (graded.length === 0) return { component, grade: null, covered: 0, complete: false, used: [], dropped: 0 };
 
   // The lowest grades so far leave, but one always stays. With everything
   // graded this is the exact rule (dropLowest is smaller than the items).
@@ -195,6 +210,8 @@ function gradeComponent(component: GradingComponent, values: Leaves["values"]): 
     grade: graded.reduce((total, item) => total + item.grade * item.weight, 0) / kept,
     covered: kept / (sum(items) - sum(dropped) - toLeave),
     complete: items.every((item) => item.grade !== null),
+    used: graded,
+    dropped: dropped.length,
   };
 }
 
@@ -264,7 +281,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
   const { components, belowMinimum, complete } = result;
 
   const sumIsOne = (weights: number[]) => Math.abs(weights.reduce((total, weight) => total + weight, 0) - 1) < 1e-6;
-  const sumText = (weights: number[]) => percent(weights.reduce((total, weight) => total + weight, 0));
+  const sumText = (weights: number[]) => gradePercent(weights.reduce((total, weight) => total + weight, 0));
   const weights = rule.components.map((component) => component.weight);
   if (!sumIsOne(weights))
     reasons.push({
@@ -325,7 +342,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
     if (!enoughAttendance(minimumAttendance, attended)) {
       reasons.push({
         code: "attendance_below_minimum",
-        message: `Frequência de ${percent(attended!)}, abaixo do mínimo de ${percent(minimumAttendance!)}.`,
+        message: `Frequência de ${gradePercent(attended!)}, abaixo do mínimo de ${gradePercent(minimumAttendance!)}.`,
       });
       return "failed_attendance";
     }
@@ -355,5 +372,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
     pendingMinimums: components.flatMap(({ component, complete: done }) =>
       component.minimumGrade !== undefined && !done ? [{ componentId: component.id, minimum: component.minimumGrade }] : [],
     ),
+    components: components.map(({ component, grade, covered, used, dropped }) => ({ id: component.id, grade, covered, used, dropped })),
+    pendingIds: [...values].flatMap(([id, grade]) => (grade === null ? [id] : [])),
   };
 }

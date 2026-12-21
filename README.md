@@ -4,7 +4,7 @@ O amigo nerd que te salva antes da prova.
 
 Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: o banco e as regras de cálculo estão prontos, ainda sem telas. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: a tela Notas de cada disciplina já mostra a média, a situação e quanto falta; o editor de regras e a tela de presença vêm depois. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
 
 ## O que a primeira versão vai fazer
 

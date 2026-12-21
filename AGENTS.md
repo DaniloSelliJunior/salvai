@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, só a parte sem telas: passos 1 a 4b feitos ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento, regras prontas (passos 1 a 4b) e passo 5, parte 1, feito: tela Notas; faltam o editor de regras e a tela de presença ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -386,6 +386,15 @@ Regras: substitutiva troca a menor prova; aprovação >= 6,0
 Média parcial: 6,9     Para passar, em T2 e T3: média >= X
 [Editar regras]  [Simular nota]
 ```
+
+Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[termId]/courses/[courseId]/grades`, aberta pelo botão "Notas" no topo da disciplina:
+
+- **Cartão azul:** "Média parcial (só o que já tem nota)" com 1 casa e "Já vale X pontos de 10 · faltam A e B" (o "de 10" é a soma dos pesos × a escala: pesos que somam 60% dão "de 6"). Com tudo lançado, "Média final". Quando 1 casa faria a média parecer do outro lado da aprovação (5,96 viraria "6,0"), mostra 2 casas.
+- **Cartão "Situação":** etiqueta com ícone e rótulo por extenso, o motivo (`gradeExplanation()`), a frase do "quanto preciso" (neutra) e "Ver conta", um `<details>` com a fórmula e os números usados. Nada diz quem fez a conta.
+- **Avaliações** (Componente, Peso, Nota, Data): selo "mín. 4,0", grupo com a nota parcial e os itens recuados. O que a regra não pesa continua à vista, com o motivo ("Fora da média: falta o peso."), e parte da regra sem avaliação cadastrada também. A nota é um campo na linha, salva ao sair ou com Enter, só se mudou; erro ao lado do campo. "Marcar prova perdida" aparece só em prova normal; marcada, o campo dá lugar à etiqueta e a "Desfazer".
+- **Embaixo:** o aviso da regra padrão, ou de regra salva que não pôde ser lida, e "Regras lidas do plano (p. N): …" como texto, com o link para a página; acima de 240 caracteres, fica recolhido.
+- **"Editar regras" e "Simular nota" não aparecem** até existirem. Sem avaliações, só o estado vazio compacto, com o link para "Adicionar avaliação".
+- **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
 
 ### 7.7 Mapa mental
 
@@ -946,10 +955,14 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Gravações** (`src/actions/grades.ts`): nota (0 até a máxima da avaliação ou, sem ela, a escala da regra; vírgula ou ponto; vazio limpa), prova perdida (só prova normal; a nota que existia fica guardada e volta ao desmarcar), regra de média e carga horária com presença mínima. Cada uma confere o dono na mesma transação.
    - **Carga horária na revisão do plano:** caixa própria entre o estado e as avaliações (`WorkloadReview`, regra em `reviewWorkload()`), com o texto copiado, a página (`workloadPage`, pedida à IA desde este passo; leitura antiga não tem) e o campo em horas inteiras. Texto não reconhecido é `[!]`, conta em "N itens para conferir" e bloqueia até digitar as horas ou escolher "Deixar sem carga horária". Se a disciplina já tem carga horária, não há campo: a caixa diz que ela fica, e avisa quando é diferente da do plano.
    - **Pergunta antes de apagar marcas:** trocar, editar e **remover** horário, criar e editar feriado e feriados nacionais. Quando a ação responde `needsConfirmation`, o mesmo diálogo troca o formulário por "Apagar marcas de presença?", com a frase do servidor ("Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado.") e os botões "Cancelar" (com o foco) e "Apagar e continuar". Confirmar manda de novo o mesmo formulário com `confirmLostMarks=true`, e o servidor confere tudo outra vez; "Cancelar" fecha o diálogo. Fica em `FormDialog` e `DeleteButton`, com as peças em `src/components/forms/lost-marks.tsx`. Sem marca a perder, nada muda.
+   - **Tela Notas** (seção 7.6): componentes em `src/components/grades/`; linhas e frases montadas por uma função pura, `buildGradesView()` (`src/domain/grading/grades-view.ts`), só com números do `computeGrades()`, que passou a devolver também a nota de cada componente (`components`) e o que falta (`pendingIds`). A frequência vem do `attendanceSummary()`. No menu, a disciplina continua marcada quando a tela de notas está aberta. No celular, os botões do cabeçalho de toda tela descem para uma linha própria.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
 - **Tela de presença:** marcar as aulas (falta a ação) e editar carga horária e presença mínima (a ação existe).
+- **Leitura das regras do plano pela IA:** transformar o texto copiado na regra estruturada, com uma chamada só de texto e confirmação (seção 8).
+- **"Simular nota"** na tela Notas.
+- **Presença na tela "Hoje"** (seção 15).
 
 ## 14. Decisões tomadas
 
@@ -1062,6 +1075,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Aula sem marca não é falta; o app conta as passadas sem marca e avisa (decidido pelo autor) | Esquecer de marcar não pode reprovar ninguém, mas o número precisa aparecer |
 | Mudança que apaga marcas de presença pede confirmação, com a quantidade, em vez de recusar (decidido pelo autor) | O horário muda de verdade; recusar travaria o cadastro, e apagar calado perderia o que o estudante digitou |
 | Sem regra salva, uma regra padrão em memória, com aviso (decidido pelo autor) | A média aparece desde a primeira nota, sem fingir que é a regra do plano |
+| Pontos mostrados sobre a soma dos pesos, não sempre sobre 10 | Com pesos que somam 60%, "de 10" prometeria pontos que não existem |
+| Média com 1 casa, e com 2 quando arredondar pareceria cruzar a aprovação | "6,0" ao lado de "Reprovado" pareceria erro de conta |
 | Regra de média recusa campo desconhecido | Um campo escrito errado seria ignorado em silêncio, e a média sairia errada |
 | Migração que recria tabela editada à mão e testada com dados | O `PRAGMA foreign_keys=OFF` gerado pelo `drizzle-kit` não vale dentro da transação do migrador |
 | Remover horário, disciplina e semestre só por funções em transação, que apagam antes as aulas e recusam com erro claro quando há material ou evento ligado | As aulas são geradas e não valem sozinhas; a mensagem explica o bloqueio em vez do "FOREIGN KEY constraint failed" |
@@ -1132,12 +1147,12 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `surface` | `#FFFFFF` | fundo da página e dos cartões (`background`) |
 | `paper` | `#FAF8F5` | preenchimentos suaves: passar o mouse, quadrado dos ícones, trilho da barra (`muted`) |
 | `graphite` | `#1E293B` | texto e **fundo do menu lateral** (`sidebar`); em nenhum outro fundo |
-| `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre |
+| `feature` | `#2563EB` (degrau `feature-edge` `#1E40AF`) | **um** cartão de destaque sólido por tela, com texto e ícone brancos (5,2:1); hoje, o andamento do semestre e a média na tela Notas |
 | `on-solid` | `#FFFFFF` | texto, ícones e barra sobre cor sólida (selo da disciplina, cartão `feature`); transparências com o mesmo token (`bg-on-solid/15`). Nunca `white` escrito à mão |
 | `highlight` (`primary`) | `#F59E0B` | botão principal; o degrau dele é `highlight-edge` (`#C2700A`) |
-| `highlight-soft` | `#FEF3C7` | fundo de leitura incerta da IA |
-| `risk` (`destructive`) | `#B4441F` | "em risco" e erro de formulário |
-| `ok` | `#166534` | "confirmado" |
+| `highlight-soft` | `#FEF3C7` | fundo de "confira isto" (leitura incerta da IA, regra padrão em uso) e das situações "Em andamento" e "Em risco" |
+| `risk` (`destructive`) | `#B4441F` | "Reprovado…", erro de formulário e confirmar apagar marcas |
+| `ok` | `#166534` | "confirmado" e "Aprovado" |
 | `link` (`ring`) | `#1D4ED8` | fontes, links, foco e "onde você está" no menu; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
 | `border` / `border-strong` | `#EEE9E1` / `#E2DCD2` | bordas de cartões / bordas de botões neutros e campos |
 | `disc-1` a `disc-6` | violeta, ciano, rosa, verde-azulado, ameixa, índigo (`-edge`: tom mais escuro) | selo das disciplinas, em rodízio de seis pela ordem de criação; nenhuma é verde, terracota, amarela ou ardósia, e todas passam de 5:1 com texto branco. O `disc-4` era ardósia (`#475569`) e virou verde-azulado (`#0F766E`, degrau `#115E59`, 5,5:1) quando a ardósia passou a ser "sem aula" |
@@ -1153,19 +1168,19 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Regras de cor (cada cor tem um único significado)
 
 - **Amarelo `#F59E0B`:** o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar") e, no menu grafite, a borda do item ativo ("você está aqui", 6,8:1 sobre o grafite). Nunca fundo, nunca texto sobre fundo claro. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
-- **Terracota `#B4441F`:** só "problema que exige ação do usuário": "em risco" e erro de formulário. Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
+- **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
 - **"Precisa de X"** é neutro, sem cor.
-- **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto".
+- **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto". O mesmo amarelo suave (nunca o amarelo cheio) marca "Em andamento" (ampulheta), "Em risco" (triângulo e borda `highlight-edge`) e o aviso da regra padrão, decidido com o autor na tela Notas.
 - **Azul `#1D4ED8`:** fontes, links e foco. O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
 - **Etiqueta de avaliação sempre leva a sigla da disciplina** (seção 7.5): a cor nunca é o único sinal.
 - **Cor da disciplina** no selo com as iniciais e, no calendário, nos blocos de aula e etiquetas de avaliação, sempre junto do selo (`CourseBadge`, iniciais por `courseInitials()` em `src/domain/course-initials.ts`). As iniciais separam disciplinas mesmo quando duas cores se parecem.
 - **Barra de progresso** do semestre em branco, dentro do cartão azul de destaque; nunca amarela nem verde.
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
-- **Verde `#166534`:** só "confirmado".
+- **Verde `#166534`:** só "confirmado" e "Aprovado".
 - **Ardósia "sem aula":** só feriado e dia sem aula, sempre com ícone (`CalendarOff`) e texto ("Feriado: …", "sem aula"), e a célula de feriado com borda tracejada: forma, texto e cor juntos. Nenhuma disciplina usa ardósia.
 - **Cores do mascote** (`#3A2013`, `#A8795D`, `#A14E1C` e vizinhas) só na ilustração do Toni, nunca em botões, textos ou fundos.
 - **Sem cor escrita à mão** nas telas: só classes dos tokens e componentes do shadcn. Branco sobre cor sólida é `on-solid`. Exceção: o véu escuro atrás de diálogos e do menu no celular (`bg-black/10`), que vem do shadcn.
-- **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, amarelo claro), `risk` (em risco, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
+- **Etiquetas (`Badge`) por significado:** `ok` (confirmado, verde), `source` (fonte, azul), `uncertain` (leitura incerta, "Em andamento" e "Em risco", amarelo claro), `risk` (falhou e reprovado, terracota). A variante padrão é neutra. As variantes `link` do `Button` e do `Badge` usam o azul, não o amarelo que o shadcn traria.
 - **Datas nos formulários** sempre pelo `DateField` (`src/components/forms/date-field.tsx`), nunca `<input type="date">` direto: texto `dd/mm/aaaa` (digitar `15032027` já põe as barras; colar `2027-03-15` também funciona), botão de calendário opcional (`picker`), que abre o seletor nativo limitado por `min` e `max` (início e fim do semestre). O formulário envia `AAAA-MM-DD` por um `input` escondido; texto que não é data vai como foi digitado, para o servidor responder com a mensagem em vez de jogar fora. Ao sair do campo, a mesma checagem do servidor mostra o erro na hora (`dateTextProblem`); a conversão fica em `src/lib/date-text.ts` e a validação continua em `isRealDate()`/`toDayNumber()`.
 - **Erros de formulário** em terracota, com ícone, texto e borda do campo. O formulário mantém o que foi digitado quando o servidor recusa (o React 19 limpa o formulário depois da Server Action).
 
@@ -1198,9 +1213,9 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido; "Hoje" e "Calendário" com ícone em quadrado ("Hoje" desativado por enquanto; "Calendário" abre a lista por semana do semestre do menu); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
 - **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
-- **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). Sem abas por enquanto: as abas da seção 7.4 voltam com a tela de notas (etapa 3).
+- **Disciplina:** selo grande ao lado do título e as seções Horário, Avaliações e Materiais, uma embaixo da outra, cada uma com a contagem e, à direita do título, o botão neutro de adicionar (`SectionTitle action`). Sem abas: as notas têm página própria, aberta pelo botão neutro "Notas" no cabeçalho (seção 7.6).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta mostra o estado da última leitura da IA (passo 9 da etapa 2); no celular, ela mostra só o ícone, e o texto fica para o leitor de tela. Leitura que falhou ganha, embaixo da linha, a mensagem e o botão "Cadastrar à mão".
-- **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`), na pose do assunto (`apontando` ou `estudando`, tabela acima). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`), e também onde a tela já mostra outro Toni.
+- **Lista vazia:** Toni, título curto e o que fazer, em caixa tracejada (`EmptyState`), na pose do assunto (`apontando` ou `estudando`, tabela acima). Nas seções menores (Horário, Avaliações, Feriados), a versão compacta, sem o Toni (`EmptyState compact`, que também aceita o botão da ação), e também onde a tela já mostra outro Toni.
 - **Listas simples** (horários, avaliações, feriados): `ItemList` e `ItemRow` (`src/components/layout/item-list.tsx`), no mesmo cartão com degrau da lista de materiais: ícone em quadrado, título, uma linha de detalhes e o botão de remover (lixeira neutra, 44 px, com confirmação).
 - **Envio:** área tracejada de arrastar e soltar (ou clicar); depois de escolher, mostra nome e tamanho do arquivo, com botão para trocar.
 - **Calendário:** no topo, a caixa "Feriados e dias sem aula" (fundo `no-class`, borda `no-class-edge`, quadrado do ícone `no-class-icon` com ícone `on-solid`, etiquetas brancas). Abaixo, o controle segmentado Semana/Mês (fundo `muted`; ativo `surface` com borda `graphite` e degrau), anterior/próximo/Hoje e o período. **Semana:** `<table>` com cabeçalhos dos dias em cartão `muted` (hoje com borda `link` e degrau; feriado em `no-class-cell` tracejado `no-class-dash`); aula em bloco claro da cor da disciplina (`courseTone()`: fundo a 10%, borda a 35%, degrau na cor, texto no tom `-edge`), selo `xs` de 20 px; aula riscada em `no-class-cell` tracejado com texto `no-class-text`; prova ou trabalho com o selo da disciplina, fundo a 10%, borda inteira de 2 px na cor da disciplina, degrau de 3 px e texto no tom `-edge` (`courseTag()`). **Mês:** a mesma etiqueta, menor; dias em cartões brancos (feriado em `no-class-cell` tracejado; hoje com borda `link` e degrau), esmaecidos fora do mês (30%) ou do semestre (50%). Legenda no rodapé, acima de uma borda. Detalhes na seção 7.5.

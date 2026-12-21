@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ClipboardCheck, Clock, Files, UserRound } from "lucide-react";
+import { Calculator, ClipboardCheck, Clock, Files, UserRound } from "lucide-react";
 import { createAssessmentAction, createSlotAction } from "@/actions/calendar";
 import { renameCourseAction } from "@/actions/courses";
 import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
@@ -12,12 +13,14 @@ import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
 import { ConfirmedNotice, confirmedMessage } from "@/components/readings/confirmed-notice";
 import { UploadDialog } from "@/components/materials/upload-dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { listCourseAssessments, listCourseSlots, listTermHolidays } from "@/db/calendar";
 import { withReadings } from "@/db/ai-jobs";
 import { findUserTerm } from "@/db/materials";
 import { findUserCourse, listCourseMaterials, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import { cn } from "@/lib/utils";
 
 export default async function CoursePage({ params, searchParams }: PageProps<"/terms/[termId]/courses/[courseId]">) {
   const { termId, courseId } = await params;
@@ -48,6 +51,13 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
         before={<CourseBadge name={course.name} position={position} size="lg" />}
         actions={
           <>
+            <Link
+              href={`/terms/${term.id}/courses/${course.id}/grades`}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              <Calculator />
+              Notas
+            </Link>
             <RenameDialog
               action={renameCourseAction.bind(null, course.id)}
               currentName={course.name}
@@ -59,8 +69,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
       />
       <PageBody>
         <ConfirmedNotice query={query} />
-        {/* Sections stacked, no tabs yet (AGENTS.md, section 16): the tabs of
-            section 7.4 come back with the grades screen (stage 3). */}
+        {/* Sections stacked, no tabs yet (AGENTS.md, section 16); the
+            grades have their own page, linked at the top. */}
         <section id="horario" className="grid scroll-mt-6 gap-4">
           <SectionTitle
             count={slots.length}

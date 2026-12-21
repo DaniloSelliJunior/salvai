@@ -28,6 +28,12 @@ export function EmptyState({
       <div className="grid gap-1 rounded-[20px] border-2 border-dashed border-border-strong px-6 py-5">
         <p className="font-display text-base font-extrabold">{title}</p>
         {description && <p className="text-[15px] text-muted-foreground">{description}</p>}
+        {action && (
+          <Link href={action.href} className={cn(buttonVariants({ variant: "outline" }), "mt-2 justify-self-start")}>
+            <Plus />
+            {action.label}
+          </Link>
+        )}
       </div>
     );
   }
