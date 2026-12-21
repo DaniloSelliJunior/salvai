@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import type { FormState } from "@/actions/form-state";
 import { FieldError } from "@/components/forms/field";
+import { LOST_MARKS_TITLE, LostMarksButtons, LostMarksMessage } from "@/components/forms/lost-marks";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,19 +26,22 @@ export function DeleteButton({
   what,
   description,
 }: {
-  action: () => Promise<FormState>;
+  // Called again with `true` after the student accepts losing marks.
+  action: (confirmLostMarks: boolean) => Promise<FormState>;
   what: string;
   description: string;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
+  const [lostMarks, setLostMarks] = useState<string>(); // the server's question
   const [pending, startTransition] = useTransition();
 
-  function remove() {
+  function remove(confirmLostMarks: boolean) {
     startTransition(async () => {
-      const result = await action();
+      const result = await action(confirmLostMarks);
+      setLostMarks(result.needsConfirmation ? result.errors.form : undefined);
       if (result.done) setOpen(false);
-      else setError(result.errors.form ?? "Não foi possível remover.");
+      else if (!result.needsConfirmation) setError(result.errors.form ?? "Não foi possível remover.");
     });
   }
 
@@ -47,6 +51,7 @@ export function DeleteButton({
       onOpenChange={(next) => {
         setOpen(next);
         setError(undefined);
+        if (next) setLostMarks(undefined);
       }}
     >
       <AlertDialogTrigger
@@ -57,16 +62,24 @@ export function DeleteButton({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Remover {what}?</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle>{lostMarks ? LOST_MARKS_TITLE : `Remover ${what}?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {lostMarks ? <LostMarksMessage message={lostMarks} /> : description}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <FieldError id="delete-error" message={error} />
         <AlertDialogFooter>
-          <AlertDialogCancel>Manter</AlertDialogCancel>
-          <AlertDialogAction variant="outline" disabled={pending} onClick={remove}>
-            <Trash2 aria-hidden />
-            {pending ? "Removendo…" : "Remover"}
-          </AlertDialogAction>
+          {lostMarks ? (
+            <LostMarksButtons pending={pending} onCancel={() => setOpen(false)} onConfirm={() => remove(true)} />
+          ) : (
+            <>
+              <AlertDialogCancel>Manter</AlertDialogCancel>
+              <AlertDialogAction variant="outline" disabled={pending} onClick={() => remove(false)}>
+                <Trash2 aria-hidden />
+                {pending ? "Removendo…" : "Remover"}
+              </AlertDialogAction>
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

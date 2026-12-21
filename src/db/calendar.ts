@@ -8,6 +8,7 @@ import { syncTermLessonsIn, type Tx } from "./lessons";
 import {
   countMarkedLessonsLostByHoliday,
   countMarkedLessonsLostBySlotChange,
+  countMarkedLessonsOfSlot,
   type LostMarksOption,
   requireNoLostMarks,
 } from "./lost-marks";
@@ -180,7 +181,12 @@ export function replaceSlotFrom(
 
 // Removes the slot and, first, its lessons (AGENTS.md, section 8). From
 // stage 4 on, a lesson with material blocks this with a clear error.
-export function deleteScheduleSlot(db: Db, course: CourseRef, slotId: string): boolean {
+export function deleteScheduleSlot(
+  db: Db,
+  course: CourseRef,
+  slotId: string,
+  options: LostMarksOption = {},
+): boolean {
   return db.transaction(
     (tx) => {
       const slot = tx
@@ -189,6 +195,7 @@ export function deleteScheduleSlot(db: Db, course: CourseRef, slotId: string): b
         .where(and(eq(scheduleSlots.id, slotId), eq(scheduleSlots.courseId, course.id)))
         .get();
       if (!slot) return false;
+      requireNoLostMarks(countMarkedLessonsOfSlot(tx, slot.id), options);
       tx.delete(lessons).where(eq(lessons.slotId, slot.id)).run();
       tx.delete(scheduleSlots).where(eq(scheduleSlots.id, slot.id)).run();
       return true;

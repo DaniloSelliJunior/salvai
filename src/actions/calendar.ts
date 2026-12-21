@@ -43,12 +43,12 @@ function refresh() {
   revalidatePath("/", "layout");
 }
 
-// Runs a write that may erase attendance marks. Without the confirmation in
-// the form it changes nothing and answers how many would be lost. Until the
-// confirmation screen exists, the message in errors.form is what shows.
-function confirmingLostMarks(form: FormData, write: (options: LostMarksOption) => FormState): FormState {
+// Runs a write that may erase attendance marks. Without the confirmation it
+// changes nothing and answers how many would be lost; the dialog then asks,
+// with the sentence in errors.form, and sends again with the confirmation.
+function confirmingLostMarks(form: FormData | boolean, write: (options: LostMarksOption) => FormState): FormState {
   try {
-    return write({ confirmLostMarks: field(form, "confirmLostMarks") === "true" });
+    return write({ confirmLostMarks: form instanceof FormData ? field(form, "confirmLostMarks") === "true" : form });
   } catch (error) {
     if (!(error instanceof MarksWouldBeLostError)) throw error;
     const { lostMarks } = error;
@@ -155,11 +155,19 @@ export async function replaceSlotAction(
   });
 }
 
-export async function deleteSlotAction(courseId: string, slotId: string): Promise<FormState> {
+export async function deleteSlotAction(
+  courseId: string,
+  slotId: string,
+  confirmLostMarks: boolean = false,
+): Promise<FormState> {
   const found = await userCourse(courseId);
-  if (!found || !isUuid(slotId) || !deleteScheduleSlot(found.db, found.course, slotId)) return NOT_FOUND;
-  refresh();
-  return DONE;
+  if (!found || !isUuid(slotId)) return NOT_FOUND;
+  // From the browser, so the type is not trusted: only a real `true` counts.
+  return confirmingLostMarks(confirmLostMarks === true, (options) => {
+    if (!deleteScheduleSlot(found.db, found.course, slotId, options)) return NOT_FOUND;
+    refresh();
+    return DONE;
+  });
 }
 
 // ---- Assessments ----

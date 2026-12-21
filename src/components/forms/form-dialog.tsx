@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useRef, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FieldError, useFormAction, type Action } from "@/components/forms/field";
+import { LOST_MARKS_TITLE, LostMarksButtons, LostMarksMessage } from "@/components/forms/lost-marks";
 import type { FormState } from "@/actions/form-state";
 
 type State = FormState & { values: Record<string, string> };
@@ -109,10 +110,39 @@ function DialogForm({
   submit: Submit;
   children: (state: State) => React.ReactNode;
 }) {
-  const [sent, formAction, pending] = useFormAction(action, onDone);
+  // The form as it was sent, to send it again once the student confirms: the
+  // values alone would lose a repeated field (the national holidays).
+  const lastForm = useRef<FormData>(null);
+  const [sent, formAction, pending] = useFormAction((prev, form) => {
+    lastForm.current = form;
+    return action(prev, form);
+  }, onDone);
   // Before the first send, the fields show `initial`; after a refused send,
   // what was typed.
   const state = Object.keys(sent.values).length > 0 ? sent : { ...sent, values: initial };
+
+  if (sent.needsConfirmation) {
+    const confirm = () => {
+      const form = new FormData();
+      lastForm.current?.forEach((value, key) => form.append(key, value));
+      form.set("confirmLostMarks", "true");
+      startTransition(() => formAction(form));
+    };
+    return (
+      <div className="grid gap-5">
+        <DialogHeader>
+          <DialogTitle>{LOST_MARKS_TITLE}</DialogTitle>
+          <DialogDescription>
+            <LostMarksMessage message={sent.errors.form} />
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <LostMarksButtons pending={pending} onCancel={onDone} onConfirm={confirm} />
+        </DialogFooter>
+      </div>
+    );
+  }
+
   return (
     <form action={formAction} className="grid gap-5">
       <DialogHeader>

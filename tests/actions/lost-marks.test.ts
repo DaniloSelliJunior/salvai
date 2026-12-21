@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addNationalHolidaysAction,
   createHolidayAction,
+  deleteSlotAction,
   replaceSlotAction,
   updateHolidayAction,
   updateSlotAction,
@@ -98,6 +99,24 @@ describe("updateSlotAction", () => {
     expect(marked()).toHaveLength(3);
     expect(await send({ weekday: "2" }, true)).toEqual(DONE);
     expect(marked()).toEqual([]);
+  });
+});
+
+describe("deleteSlotAction", () => {
+  it("removes directly without marks", async () => {
+    const { course, slot } = setup([]);
+    expect(await deleteSlotAction(course.id, slot.id)).toEqual(DONE);
+    expect(listCourseSlots(ctx.db, course.id)).toEqual([]);
+  });
+
+  it("asks first, changing nothing, and removes with the confirmation", async () => {
+    const { course, slot, marked } = setup();
+    expect(await deleteSlotAction(course.id, slot.id)).toEqual(asks(3));
+    // Only a real `true` confirms: the argument comes from the browser.
+    expect(await deleteSlotAction(course.id, slot.id, "true" as never)).toEqual(asks(3));
+    expect(marked()).toHaveLength(3);
+    expect(await deleteSlotAction(course.id, slot.id, true)).toEqual(DONE);
+    expect(listCourseSlots(ctx.db, course.id)).toEqual([]);
   });
 });
 

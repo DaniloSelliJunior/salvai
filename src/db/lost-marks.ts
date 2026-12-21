@@ -60,6 +60,15 @@ export function countMarkedLessonsLostBySlotChange(
   );
 }
 
+// Removing the slot takes every lesson of it.
+export function countMarkedLessonsOfSlot(tx: Tx, slotId: string): number {
+  return tx
+    .select({ id: lessons.id })
+    .from(lessons)
+    .where(and(eq(lessons.slotId, slotId), isNotNull(lessons.attendance)))
+    .all().length;
+}
+
 // `movedHolidayId`: a holiday that leaves its old date (edited, not created).
 export function countMarkedLessonsLostByHoliday(
   tx: Tx,

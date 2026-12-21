@@ -938,18 +938,18 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 5. **Migração 0007 e ajustes do domínio** (passo 4b, 21/12/2026), com as decisões do autor, sem tela nova.
    - **Migração `0007_stage3_roles_hours`,** só com colunas novas e um índice, editada à mão pelo mesmo motivo da 0006 e testada num banco com notas e presenças. `assessments.role` (`regular`, `substitute` ou `complementary`; padrão `regular`), `assessments.rule_key` (texto, vazio permitido) e `lessons.hours_override` (inteiro maior que 0, vazio = usar `lessonHours()`). O índice único `(course_id, rule_key)` das avaliações normais impede duas avaliações no mesmo componente da regra.
    - **Domínio:** `substituteExam.onlyIfHigher`, presença mínima fora da regra, `unmarkedPastLessons` e `hours_override` (regras na seção 9).
-   - **Marcas que se perderiam:** o aviso vale para trocar o horário a partir de uma data, editar o horário, criar ou editar feriado e adicionar os feriados nacionais. Dentro de `src/db/`, a gravação sem confirmação lança `MarksWouldBeLostError`, o que desfaz a transação; a ação traduz. Até a tela de confirmação existir (passo com protótipo), o diálogo mostra só a frase "Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado."
+   - **Marcas que se perderiam:** o aviso vale para trocar o horário a partir de uma data, editar o horário, criar ou editar feriado e adicionar os feriados nacionais. Dentro de `src/db/`, a gravação sem confirmação lança `MarksWouldBeLostError`, o que desfaz a transação; a ação traduz. A pergunta na tela veio no passo 5 (item abaixo).
    - **Rótulos de situação** e a frase de motivo (seção 9).
 6. **Tela Notas e o que ela precisa** (passo 5, parte 1).
    - **Migração `0008_stage3_drop_parent_component`:** remove `assessments.parent_component_id`, com `ALTER TABLE ... DROP COLUMN` (o `drizzle-kit` queria recriar a tabela). Funciona porque o único `CHECK` que cita a coluna é o dela mesma. Testada num banco com notas.
    - **Dados e ações:** `findCourseGrades()` (`src/db/grades.ts`) traz avaliações, regra (salva ou padrão), presença mínima, carga horária, aulas e o texto da regra copiado do plano (da última leitura confirmada que gerou avaliação na disciplina). `toGrades()` monta a entrada do `computeGrades()`. Uma regra salva que esta versão não lê vira `savedRuleInvalid`, nunca é escondida.
    - **Gravações** (`src/actions/grades.ts`): nota (0 até a máxima da avaliação ou, sem ela, a escala da regra; vírgula ou ponto; vazio limpa), prova perdida (só prova normal; a nota que existia fica guardada e volta ao desmarcar), regra de média e carga horária com presença mínima. Cada uma confere o dono na mesma transação.
    - **Carga horária na revisão do plano:** caixa própria entre o estado e as avaliações (`WorkloadReview`, regra em `reviewWorkload()`), com o texto copiado, a página (`workloadPage`, pedida à IA desde este passo; leitura antiga não tem) e o campo em horas inteiras. Texto não reconhecido é `[!]`, conta em "N itens para conferir" e bloqueia até digitar as horas ou escolher "Deixar sem carga horária". Se a disciplina já tem carga horária, não há campo: a caixa diz que ela fica, e avisa quando é diferente da do plano.
+   - **Pergunta antes de apagar marcas:** trocar, editar e **remover** horário, criar e editar feriado e feriados nacionais. Quando a ação responde `needsConfirmation`, o mesmo diálogo troca o formulário por "Apagar marcas de presença?", com a frase do servidor ("Esta mudança apagaria as marcas de presença de N aulas. Nada foi alterado.") e os botões "Cancelar" (com o foco) e "Apagar e continuar". Confirmar manda de novo o mesmo formulário com `confirmLostMarks=true`, e o servidor confere tudo outra vez; "Cancelar" fecha o diálogo. Fica em `FormDialog` e `DeleteButton`, com as peças em `src/components/forms/lost-marks.tsx`. Sem marca a perder, nada muda.
 
 **Pendências para os passos 5 a 8 (telas),** além das perguntas da seção 15:
 - **Editor de regras:** gravar a regra já funciona, mas falta a tela que a monta e que liga cada avaliação a ela (`role`, `rule_key`).
 - **Tela de presença:** marcar as aulas (falta a ação) e editar carga horária e presença mínima (a ação existe).
-- **Tela de confirmação das marcas que se perderiam** (passo 5 desta lista), com protótipo. **Remover um horário** ainda apaga as aulas com as marcas: a confirmação que já existe precisa dizer quantas.
 
 ## 14. Decisões tomadas
 
@@ -1076,7 +1076,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Cor nova "sem aula" (ardósia) para feriados; o selo `disc-4`, que era ardósia, vira verde-azulado | O calendário precisa separar à primeira vista o dia sem aula; uma disciplina ardósia pareceria "sem aula" |
 | Calendário com Semana (tabela) e Mês (grade), visão e data na URL, montagem em funções puras | Recarregar e voltar funcionam, sem estado no navegador; a regra fica testável sem tela |
 | Aulas tiradas por feriado aparecem riscadas, calculadas na hora (`ghostLessons()`), não gravadas | O estudante vê o que perdeu; aula que não existe não vira linha no banco |
-| Botão de remover neutro, com confirmação que diz o que sai | Terracota é só para problema que exige ação; remover é uma escolha |
+| Botão de remover neutro, com confirmação que diz o que sai | Terracota é só para problema que exige ação; remover é uma escolha. Só apagar marcas de presença leva o botão terracota |
 | Revisão da leitura numa rota própria, com o arquivo ao lado e a correção dentro do item | O estudante confere a origem sem trocar de aba (princípio 2) e não perde de vista a lista enquanto corrige |
 | Edições da revisão só na tela até o Confirmar | Nada da leitura vai ao banco antes da confirmação (princípio 1); custo: recarregar a página volta ao rascunho |
 | Disciplina nova proposta: um seletor por disciplina, numa caixa acima dos horários | A escolha vale para todos os horários dela; um seletor por item mudaria os outros sem aviso |
@@ -1153,7 +1153,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Regras de cor (cada cor tem um único significado)
 
 - **Amarelo `#F59E0B`:** o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar") e, no menu grafite, a borda do item ativo ("você está aqui", 6,8:1 sobre o grafite). Nunca fundo, nunca texto sobre fundo claro. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
-- **Terracota `#B4441F`:** só "problema que exige ação do usuário": "em risco" e erro de formulário. Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn.
+- **Terracota `#B4441F`:** só "problema que exige ação do usuário": "em risco" e erro de formulário. Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
 - **"Precisa de X"** é neutro, sem cor.
 - **Leitura incerta da IA:** fundo `#FEF3C7`, ícone e a frase "confira isto".
 - **Azul `#1D4ED8`:** fontes, links e foco. O azul `feature` (`#2563EB`) é outro token: só o cartão de destaque da tela, nunca link ou botão.
