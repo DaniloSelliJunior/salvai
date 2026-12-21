@@ -46,6 +46,7 @@ export type EditorState = {
     mode: SubstituteMode | null;
     leafIds: string[];
     requiresDocument: boolean;
+    replacedLower: boolean; // the saved rule has onlyIfHigher: false, which saving here changes
   };
   complementary: {
     on: boolean;
@@ -148,6 +149,7 @@ export function initialEditorState({
       mode: substitute?.mode ?? null,
       leafIds: (substitute?.componentIds ?? []).map((id) => collapsed.get(id) ?? id),
       requiresDocument: substitute?.requiresDocument ?? false,
+      replacedLower: substitute?.onlyIfHigher === false,
     },
     // The range and the average are only a suggestion until the switch is on.
     // 5.99 and not 5.9: averages are compared with 2 decimals.

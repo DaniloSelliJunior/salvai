@@ -212,6 +212,17 @@ describe("substitute exam", () => {
     expect(save.mock.calls[0][1].rule.substituteExam).toEqual({ mode, componentIds: ["P2"], requiresDocument: true, onlyIfHigher: true });
   });
 
+  it("warns when the saved rule also replaced a higher grade, and saving changes it", async () => {
+    const text = /^Esta regra troca a nota mesmo quando a da substitutiva é menor\. Salvar pelo editor passa a trocar só quando for maior\.$/;
+    showSaved();
+    expect(screen.queryByText(text)).toBeNull();
+    cleanup();
+    showSaved({ rule: { ...SAVED, substituteExam: { ...SAVED.substituteExam!, onlyIfHigher: false } } });
+    expect(within(screen.getByRole("region", { name: "Prova substitutiva" })).getByText(text)).toBeTruthy();
+    await submit();
+    expect(save.mock.calls[0][1].rule.substituteExam?.onlyIfHigher).toBe(true);
+  });
+
   it("chooses among the exams that are not linked", async () => {
     show();
     await click(toggle(SUBSTITUTE));

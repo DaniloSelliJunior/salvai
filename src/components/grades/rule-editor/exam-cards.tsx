@@ -50,6 +50,15 @@ export function SubstituteCard({
     >
       {substitute.on && (
         <>
+          {substitute.replacedLower && (
+            <p className={NOTICE}>
+              <TriangleAlert aria-hidden />
+              <span className="min-w-0">
+                Esta regra troca a nota mesmo quando a da substitutiva é menor. Salvar pelo editor passa a trocar só quando for
+                maior.
+              </span>
+            </p>
+          )}
           <ExamSelect
             label="Qual avaliação cadastrada é a substitutiva?"
             value={substitute.assessmentId}
