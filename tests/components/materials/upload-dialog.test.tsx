@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UploadDialog, afterUploadHref } from "@/components/materials/upload-dialog";
+import { contentSizedGrids } from "../../helpers/narrow-grids";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -55,4 +56,12 @@ describe("after the upload", () => {
     expect(afterUploadHref("t1", null)).toBeNull();
     expect(afterUploadHref("t1", { aiJob: { id: 3 } })).toBeNull();
   });
+});
+
+it("a long course name cannot widen the dialog on a phone", async () => {
+  render(<UploadDialog termId={TERM} courses={[{ id: "c1", name: "Algoritmos e Estruturas de Dados Avançadas" }] as never} defaultCourseId="c1" />);
+  fireEvent.click(screen.getByRole("button", { name: /Enviar arquivo/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(contentSizedGrids(screen.getByRole("combobox"), dialog)).toEqual([]);
+  expect(contentSizedGrids(screen.getByLabelText("Arquivo"), dialog)).toEqual([]);
 });

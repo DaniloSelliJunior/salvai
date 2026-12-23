@@ -111,12 +111,12 @@ export function ScheduleReview({
   return (
     <ReviewLayout file={file} page={page}>
       {shownNewCourses.length > 0 && (
-        <section aria-labelledby="new-courses-title" className="grid gap-3">
+        <section aria-labelledby="new-courses-title" className="grid grid-cols-1 gap-3">
           <h2 id="new-courses-title" className="flex items-center gap-2 text-base font-extrabold">
             <BookPlus className="size-5 text-muted-foreground" aria-hidden />
             Disciplinas que o semestre ainda não tem
           </h2>
-          <ul className="grid gap-3">
+          <ul className="grid grid-cols-1 gap-3">
             {shownNewCourses.map((course) => {
               const id = `link-${course.nameKey}`;
               const linkItems = [
@@ -124,7 +124,7 @@ export function ScheduleReview({
                 ...courses.map((existing) => ({ value: existing.id, label: `Ligar a ${existing.name}` })),
               ];
               return (
-                <li key={course.nameKey} className="grid gap-2 rounded-[18px] border-2 border-border px-4 py-3">
+                <li key={course.nameKey} className="grid grid-cols-1 gap-2 rounded-[18px] border-2 border-border px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold break-words">{course.name}</span>
                     {(links[course.nameKey] ?? CREATE_COURSE) === CREATE_COURSE && (

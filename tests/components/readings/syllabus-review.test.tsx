@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
 import type { ExistingAssessment, SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
+import { contentSizedGrids } from "../../helpers/narrow-grids";
 
 const confirm = vi.fn();
 vi.mock("@/actions/readings", () => ({
@@ -336,4 +337,9 @@ describe("SyllabusReview", () => {
     expect(screen.getAllByText("<b>P1</b>").length).toBeGreaterThan(0);
     expect(document.querySelector("b")).toBeNull();
   });
+});
+
+it("a long course name cannot widen the page on a phone", () => {
+  const { container } = renderReview([item("P1", {})]);
+  expect(contentSizedGrids(screen.getByRole("combobox", { name: "Disciplina do plano" }), container)).toEqual([]);
 });

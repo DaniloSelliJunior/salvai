@@ -44,7 +44,8 @@ export function ReviewLayout({
 }) {
   const url = fileUrl(file);
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-12">
+    // grid-cols-1 (minmax(0, 1fr)) keeps a long course name inside the column.
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
       <aside className="grid gap-3 lg:sticky lg:top-6 lg:col-span-5" aria-label="Arquivo lido">
         <a
           href={page && file.isPdf ? `${url}#page=${page}` : url}
@@ -72,7 +73,7 @@ export function ReviewLayout({
           )}
         </div>
       </aside>
-      <div className="grid min-w-0 gap-5 lg:col-span-7">{children}</div>
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:col-span-7">{children}</div>
     </div>
   );
 }

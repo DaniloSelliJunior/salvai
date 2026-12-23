@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScheduleReview } from "@/components/readings/schedule-review";
 import type { ScheduleReviewItem } from "@/domain/reading-review";
+import { contentSizedGrids } from "../../helpers/narrow-grids";
 
 const confirm = vi.fn();
 vi.mock("@/actions/readings", () => ({
@@ -111,4 +112,9 @@ describe("ScheduleReview", () => {
     expect(within(row("Cálculo I, item 1")).getByText("imagem")).toBeTruthy();
     expect(screen.getByAltText("Arquivo enviado: horario.png").getAttribute("src")).toBe("/api/materials/m2/file");
   });
+});
+
+it("a long course name cannot widen the page on a phone", () => {
+  const { container } = renderReview([slot("s0", physics)]);
+  expect(contentSizedGrids(screen.getByRole("combobox", { name: "É uma que você já tem?" }), container)).toEqual([]);
 });

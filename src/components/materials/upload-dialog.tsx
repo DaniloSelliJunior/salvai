@@ -183,9 +183,11 @@ export function UploadDialog({
           <Upload />
           Enviar arquivo
         </DialogTrigger>
-        <DialogContent>
+        {/* grid-cols-1 (minmax(0, 1fr)) here and below: a long course or file
+            name is cut inside the column instead of widening it. */}
+        <DialogContent className="grid-cols-1">
           <form
-            className="grid gap-5"
+            className="grid grid-cols-1 gap-5"
             onSubmit={(event) => {
               event.preventDefault();
               void send({ allowDuplicate: false, acceptAiPrivacy: false });
@@ -200,7 +202,7 @@ export function UploadDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <Label htmlFor="upload-course">Disciplina</Label>
               <Select items={items} value={courseId} onValueChange={(v) => setCourseId(String(v))}>
                 <SelectTrigger id="upload-course" className="w-full">
@@ -216,7 +218,7 @@ export function UploadDialog({
               </Select>
             </div>
 
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <Label htmlFor="upload-file">Arquivo</Label>
               <input
                 id="upload-file"
