@@ -7,6 +7,8 @@ import { type GradedAssessment, toGrades } from "@/domain/grading/to-grades";
 
 const assessment = (id: string, values: Partial<GradedAssessment> = {}): GradedAssessment => ({
   id,
+  name: id,
+  weight: 1,
   role: "regular",
   ruleKey: null,
   grade: null,

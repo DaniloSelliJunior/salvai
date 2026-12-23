@@ -2,6 +2,8 @@ import type { GradeEntry, Grades } from "./compute-grades";
 
 export type GradedAssessment = {
   id: string;
+  name: string;
+  weight: number | null;
   role: "regular" | "substitute" | "complementary";
   ruleKey: string | null;
   grade: number | null;
@@ -31,5 +33,7 @@ export function toGrades(assessments: readonly GradedAssessment[], isDefaultRule
     ),
     substitute: byRole("substitute"),
     complementary: byRole("complementary"),
+    // A saved rule has its own weights.
+    withoutWeight: isDefaultRule ? assessments.flatMap((a) => (a.role === "regular" && a.weight === null ? [a.name] : [])) : [],
   };
 }

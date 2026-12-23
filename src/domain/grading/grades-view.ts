@@ -1,5 +1,5 @@
 import type { AssessmentKind } from "../schemas";
-import { type AttendanceInput, type GradeResult, computeGrades, gradePercent, gradeText, leafNames, round2 } from "./compute-grades";
+import { type AttendanceInput, type GradeResult, computeGrades, gradePercent, gradeText, leafNames, nameList, round2 } from "./compute-grades";
 import { gradeInputText } from "./grade-text";
 import { neededGrade } from "./needed-grade";
 import { type GradingComponent, type GradingRule, leafIds } from "./rule";
@@ -11,9 +11,7 @@ import { type GradedAssessment, leafIdOf, toGrades } from "./to-grades";
 // neededGrade(); here they only become rows and sentences.
 
 export type ViewAssessment = GradedAssessment & {
-  name: string;
   kind: AssessmentKind;
-  weight: number | null;
   date: string | null;
 };
 
@@ -41,25 +39,19 @@ export type GradeRow = {
 export type GradeRowGroup = { row: GradeRow; items: GradeRow[] | null; partialText: string | null };
 
 export type GradesSummary = {
-  complete: boolean; // everything the average needs has a grade
+  complete: boolean; // the average is final: every grade is in and the weights are closed
+  allGraded: boolean; // nothing is waiting for a grade
   averageLabel: string;
   averageText: string | null; // null = nothing graded yet
   pointsText: string;
   status: GradeResult["status"];
-  explanation: string;
+  explanation: string; // starts with openWeights, when there is one
+  openWeights: string | null; // "Os pesos cadastrados somam 30%. Faltam 70%..."
   neededText: string | null;
   calculation: string[]; // "Ver conta", one line each; empty without grades
 };
 
 export type GradesView = { summary: GradesSummary | null; groups: GradeRowGroup[] };
-
-const listFormat = new Intl.ListFormat("pt-BR", { type: "conjunction" });
-const MAX_NAMES = 4;
-
-function nameList(names: string[]): string {
-  if (names.length <= MAX_NAMES) return listFormat.format(names);
-  return listFormat.format([...names.slice(0, MAX_NAMES), `mais ${names.length - MAX_NAMES}`]);
-}
 
 // One decimal, unless rounding would seem to cross the passing grade: 5.96
 // fails, and must not show as "6,0".
@@ -104,17 +96,20 @@ function buildSummary(
   const names = leafNames(rule);
   const missed = new Set(assessments.flatMap((a) => (a.missed ? [leafIdOf(a, isDefaultRule)] : [])));
   const missing = result.pendingIds.map((id) => (missed.has(id) ? `a substitutiva de ${names.get(id)}` : names.get(id)!));
+  const points = `Já vale ${gradeText(result.accumulatedPoints)} pontos de ${gradeInputText(round2(totalWeight * rule.scale))}`;
   return {
     complete,
+    allGraded: result.pendingIds.length === 0,
     averageLabel: complete ? "Média final" : "Média parcial (só o que já tem nota)",
     averageText: average === null ? null : averageText(average, rule.passingGrade),
     pointsText: complete
       ? "Todas as notas já entraram na conta."
-      : `Já vale ${gradeText(result.accumulatedPoints)} pontos de ${gradeInputText(round2(totalWeight * rule.scale))} · ${
-          missing.length === 1 ? "falta" : "faltam"
-        } ${nameList(missing)}`,
+      : missing.length === 0
+        ? points
+        : `${points} · ${missing.length === 1 ? "falta" : "faltam"} ${nameList(missing)}`,
     status: result.status,
     explanation: gradeExplanation(rule, result),
+    openWeights: result.openWeights,
     neededText: neededText(rule, result, assessments, isDefaultRule, attendance),
     calculation: calculation(rule, result),
   };
@@ -129,6 +124,8 @@ function neededText(
 ): string | null {
   // Nothing left to grade, or no grade can change the situation.
   if (result.pendingIds.length === 0 || result.status === "failed_attendance") return null;
+  // Part of the weights is unknown: any number here would be a guess.
+  if (result.openWeights !== null) return null;
   const target = gradeText(rule.passingGrade);
   const grades = toGrades(assessments, isDefaultRule);
   const needed = neededGrade(rule, grades, result.pendingIds, attendance);

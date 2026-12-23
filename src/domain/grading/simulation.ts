@@ -85,9 +85,10 @@ export function applySimulation(
 const readTyped = (text: string, max: number): GradeTextReading =>
   parseGradeText(text.trim().replace(/^(\d+)[.,]$/, "$1"), max);
 
-// What the simulation says about passing; null while something is pending.
-export function simulationVerdict({ complete, status }: Pick<GradesSummary, "complete" | "status">): string | null {
-  if (!complete) return null;
+// What the simulation says about passing; null while a grade or a weight is
+// missing. Failing by absence does not depend on the weights.
+export function simulationVerdict({ complete, allGraded, status }: Pick<GradesSummary, "complete" | "allGraded" | "status">): string | null {
+  if (!complete && !(allGraded && status === "failed_attendance")) return null;
   switch (status) {
     case "passed":
       return "Você passaria";

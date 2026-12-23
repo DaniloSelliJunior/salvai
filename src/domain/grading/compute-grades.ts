@@ -16,6 +16,9 @@ export type Grades = {
   byId: Record<string, GradeEntry>; // by leaf id (see rule.ts)
   substitute?: GradeEntry | null;
   complementary?: GradeEntry | null;
+  // Names of the regular assessments the default rule leaves out because they
+  // have no weight: the average cannot close without them.
+  withoutWeight?: string[];
 };
 
 // Attendance comes from outside the rule: the minimum from
@@ -25,7 +28,7 @@ export type Grades = {
 export type AttendanceInput = { attended: number | null; minimum: number | null };
 
 export type GradeStatus =
-  | "in_progress" // something has no grade yet
+  | "in_progress" // something has no grade yet, or the weights are not all there
   | "at_risk" // failing now, but a substitute or complementary exam can still fix it
   | "passed"
   | "failed" // average below the passing grade, nothing left to do
@@ -34,6 +37,7 @@ export type GradeStatus =
 
 export type GradeReasonCode =
   | "no_grades"
+  | "weights_open"
   | "weights_sum"
   | "item_weights_sum"
   | "grade_not_in_rule"
@@ -57,7 +61,9 @@ export type GradeResult = {
   partialAverage: number | null; // only what has a grade; null without any
   accumulatedPoints: number; // sum of weight x grade
   coveredWeight: number; // how much of the weights has a grade
-  finalAverage: number | null; // only when everything has a grade
+  finalAverage: number | null; // only when everything has a grade and the weights are closed
+  // Why the average cannot close yet, whatever the grades; null = it can.
+  openWeights: string | null;
   status: GradeStatus;
   reasons: GradeReason[];
   pendingMinimums: { componentId: string; minimum: number }[];
@@ -84,6 +90,39 @@ export const gradeText = (value: number) => {
   return (text.includes(".") ? text : `${text}.0`).replace(".", ",");
 };
 export const gradePercent = (value: number) => `${String(round2(value * 100)).replace(".", ",")}%`;
+
+const listFormat = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+const MAX_NAMES = 4;
+
+export function nameList(names: string[]): string {
+  if (names.length <= MAX_NAMES) return listFormat.format(names);
+  return listFormat.format([...names.slice(0, MAX_NAMES), `mais ${names.length - MAX_NAMES}`]);
+}
+
+// ------------------------------------------------- are the weights all there?
+
+const sumOf = (weights: number[]) => weights.reduce((total, weight) => total + weight, 0);
+const sumIsOne = (weights: number[]) => Math.abs(sumOf(weights) - 1) < 1e-6;
+
+// Weights written with one decimal may miss 100% by rounding: three of 33.3%
+// add up to 99.9%.
+const WEIGHTS_TOLERANCE = 0.001;
+
+// With one exam of 30%, an average of 7 says nothing about passing: the other
+// 70% are not registered. More than 100% closes, in the proportion.
+function openWeightsOf(rule: GradingRule, withoutWeight: string[] = []): string | null {
+  const sum = sumOf(rule.components.map((component) => component.weight));
+  const sentences: string[] = [];
+  if (sum < 1 - WEIGHTS_TOLERANCE - 1e-9) {
+    const missing = 1 - sum;
+    sentences.push(
+      `Os pesos cadastrados somam ${gradePercent(sum)}. ${missing < 0.02 - 1e-9 ? "Falta" : "Faltam"} ${gradePercent(missing)} para fechar a média.`,
+    );
+  }
+  if (withoutWeight.length > 0)
+    sentences.push(`${nameList(withoutWeight)} ${withoutWeight.length === 1 ? "está" : "estão"} sem peso.`);
+  return sentences.length === 0 ? null : sentences.join(" ");
+}
 
 // ------------------------------------------------- the grade of each leaf
 
@@ -287,10 +326,11 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
   const result = averageOf(rule, values);
   const { components, belowMinimum, complete } = result;
 
-  const sumIsOne = (weights: number[]) => Math.abs(weights.reduce((total, weight) => total + weight, 0) - 1) < 1e-6;
-  const sumText = (weights: number[]) => gradePercent(weights.reduce((total, weight) => total + weight, 0));
+  const sumText = (weights: number[]) => gradePercent(sumOf(weights));
   const weights = rule.components.map((component) => component.weight);
-  if (!sumIsOne(weights))
+  const openWeights = openWeightsOf(rule, grades.withoutWeight);
+  if (openWeights !== null) reasons.push({ code: "weights_open", message: openWeights });
+  else if (!sumIsOne(weights))
     reasons.push({
       code: "weights_sum",
       message: `Os pesos somam ${sumText(weights)}, não 100%. A média foi calculada na proporção dos pesos.`,
@@ -313,7 +353,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
       message: `${component.name}: nota ${gradeText(grade!)}, abaixo do mínimo de ${gradeText(component.minimumGrade!)}.`,
     });
 
-  let finalAverage = complete ? round2(result.average!) : null;
+  let finalAverage = complete && openWeights === null ? round2(result.average!) : null;
   const passes = (average: number) => average >= round2(rule.passingGrade);
   let fixedByComplementary = false;
   const complementaryGrade = onScale(rule, grades.complementary);
@@ -353,6 +393,8 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
       });
       return "failed_attendance";
     }
+    // Neither "Aprovado" nor any "Reprovado por nota" on part of the weights.
+    if (openWeights !== null) return "in_progress";
     if (fixedByComplementary) return "passed";
     if (belowMinimum.length === 0) {
       if (finalAverage === null) return "in_progress";
@@ -374,6 +416,7 @@ export function computeGrades(rule: GradingRule, grades: Grades, attendance?: At
     accumulatedPoints: round2(result.points),
     coveredWeight: Math.round(result.weight * 1e4) / 1e4,
     finalAverage,
+    openWeights,
     status,
     reasons,
     pendingMinimums: components.flatMap(({ component, complete: done }) =>

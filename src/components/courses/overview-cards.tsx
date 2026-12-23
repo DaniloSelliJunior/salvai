@@ -39,6 +39,7 @@ export function AverageCard({
             {GRADE_STATUS_STYLE[summary.status].icon}
             {GRADE_STATUS_LABELS[summary.status]}
           </p>
+          {summary.openWeights && <p className="text-[15px] break-words">{summary.openWeights}</p>}
           {summary.neededText && <p className="text-[15px]">{summary.neededText}</p>}
         </div>
       ) : (

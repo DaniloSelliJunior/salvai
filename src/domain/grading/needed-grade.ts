@@ -15,6 +15,8 @@ export type NeededGrade = { possible: true; grade: number } | { possible: false 
 //   substitute's.
 // - The complementary exam is not counted on: it only exists after the final
 //   average.
+// - With the weights still open (GradeResult.openWeights) nothing passes, and
+//   the answer is "not possible": the screen does not ask.
 export function neededGrade(
   rule: GradingRule,
   grades: Grades,

@@ -64,6 +64,15 @@ const leave = (name: string) => act(async () => void fireEvent.blur(field(name))
 const DEFAULT_NOTICE = /Regra padrão: média ponderada das avaliações, aprovação com 6,0/;
 
 describe("summary", () => {
+  it("never closes the average while the weights do not reach 100%", () => {
+    show([assessment("P1", { weight: 0.3, grade: 7 }), assessment("P2", { weight: null })]);
+    expect(screen.getByRole("region", { name: "Média" }).textContent).toContain("Média parcial");
+    const situation = screen.getByRole("region", { name: "Situação" });
+    expect(within(situation).getByText("Em andamento")).toBeTruthy();
+    expect(situation.textContent).toContain("Os pesos cadastrados somam 30%. Faltam 70% para fechar a média. P2 está sem peso.");
+    expect(document.body.textContent).not.toMatch(/Aprovado|Reprovado|você precisa/);
+  });
+
   it("shows the partial average, the points and the situation in words", () => {
     show([assessment("P1", { grade: 6.5 }), assessment("P2")]);
     const card = screen.getByRole("region", { name: "Média" });

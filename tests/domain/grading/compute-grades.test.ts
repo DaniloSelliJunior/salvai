@@ -24,6 +24,7 @@ describe("averages", () => {
       accumulatedPoints: 0,
       coveredWeight: 0,
       finalAverage: null,
+      openWeights: null,
       status: "in_progress",
       reasons: [{ code: "no_grades", message: "Nenhuma avaliação tem nota ainda." }],
       pendingMinimums: [],
@@ -69,20 +70,20 @@ describe("averages", () => {
     expect(round2(5.994)).toBe(5.99);
   });
 
-  it("warns about weights that do not add up to 100% and keeps the proportion", () => {
+  it("warns about weights that pass 100% and keeps the proportion", () => {
     const result = computeGrades(
       gradingRuleSchema.parse({
         version: 1,
         passingGrade: 6,
         components: [
           { id: "P1", name: "P1", weight: 0.3 },
-          { id: "P2", name: "P2", weight: 0.5 },
+          { id: "P2", name: "P2", weight: 0.9 },
         ],
       }),
       grades({ P1: 10, P2: 6 }),
     );
-    expect(result).toMatchObject({ finalAverage: 7.5, accumulatedPoints: 6, coveredWeight: 0.8, status: "passed" });
-    expect(result.reasons[0]).toMatchObject({ code: "weights_sum", message: expect.stringContaining("somam 80%") });
+    expect(result).toMatchObject({ finalAverage: 7, accumulatedPoints: 8.4, coveredWeight: 1.2, status: "passed" });
+    expect(result.reasons[0]).toMatchObject({ code: "weights_sum", message: expect.stringContaining("somam 120%") });
   });
 
   it("points out a grade that is not in the rule", () => {

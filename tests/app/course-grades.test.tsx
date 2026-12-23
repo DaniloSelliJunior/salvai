@@ -118,6 +118,7 @@ describe("assessments in the Notas tab", () => {
     expect(ctx.db.select().from(events).all()).toEqual([]);
     expect(find("P2")?.grade).toBe(7);
     expect(screen.queryByRole("rowheader", { name: "P1" })).toBeNull();
-    expect(summary()).toContain("Média final");
+    // Without P1, half of the weights is gone: the average does not close.
+    expect(summary()).toContain("Os pesos cadastrados somam 50%.");
   });
 });

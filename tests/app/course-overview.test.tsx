@@ -212,3 +212,17 @@ it("keeps the notice of a confirmed reading on top, and the anchors of the secti
   expect(container.querySelector("#horario")).toBeTruthy();
   expect(container.querySelector("#materiais")).toBeTruthy();
 });
+
+describe("weights that do not reach 100% yet", () => {
+  it.each([7, 5])("grade %d in the only exam: partial average, in progress, and what is missing", async (grade) => {
+    assess("P1", null);
+    assess("P2", null, null);
+    ctx.db.update(assessments).set({ grade }).where(eq(assessments.name, "P1")).run();
+    await show();
+    const card = region("Média").textContent!;
+    expect(card).toContain("Média parcial");
+    expect(card).toContain("Em andamento");
+    expect(card).toContain("Os pesos cadastrados somam 30%. Faltam 70% para fechar a média. P2 está sem peso.");
+    expect(card).not.toMatch(/Aprovado|Reprovado|Média final|você precisa/);
+  });
+});
