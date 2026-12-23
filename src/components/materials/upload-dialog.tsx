@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Upload, UploadCloud, X } from "lucide-react";
 import { AiPrivacyDialog } from "@/components/forms/ai-privacy-dialog";
 import { FieldError } from "@/components/forms/field";
+import { leaveUnlessUnsaved } from "@/components/forms/unsaved-guard";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -138,7 +139,7 @@ export function UploadDialog({
         // With a reading, straight to its screen (waiting, then the review);
         // "Só guardar" stays where it is.
         const next = afterUploadHref(termId, await response.json().catch(() => null));
-        if (next) router.push(next);
+        if (next) leaveUnlessUnsaved(() => router.push(next));
         else router.refresh();
         return;
       }

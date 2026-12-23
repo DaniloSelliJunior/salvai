@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScheduleReview } from "@/components/readings/schedule-review";
 import type { ScheduleReviewItem } from "@/domain/reading-review";
+import { browserWarns } from "../../helpers/leaving";
 import { contentSizedGrids } from "../../helpers/narrow-grids";
 
 const confirm = vi.fn();
@@ -10,6 +11,8 @@ vi.mock("@/actions/readings", () => ({
   confirmReadingAction: (...args: unknown[]) => confirm(...args),
   discardReadingAction: vi.fn(),
 }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(() => {
   cleanup();
@@ -117,4 +120,17 @@ describe("ScheduleReview", () => {
 it("a long course name cannot widen the page on a phone", () => {
   const { container } = renderReview([slot("s0", physics)]);
   expect(contentSizedGrids(screen.getByRole("combobox", { name: "É uma que você já tem?" }), container)).toEqual([]);
+});
+
+it("leaving warns about a changed item or a correction being typed, not about an open form", () => {
+  renderReview([slot("s0", {}), slot("s1", { weekday: 2 })]);
+  expect(browserWarns()).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Editar Cálculo I, item 1" }));
+  expect(browserWarns()).toBe(false);
+  fireEvent.change(screen.getByLabelText("Local"), { target: { value: "Sala 2" } });
+  expect(browserWarns()).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(browserWarns()).toBe(false);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Incluir Cálculo I, item 2" }));
+  expect(browserWarns()).toBe(true);
 });

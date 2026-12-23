@@ -8,6 +8,7 @@ import { saveGradingRuleWithLinksAction } from "@/actions/grades";
 import type { GradingRuleResponse } from "@/ai/grading-rule";
 import { FieldError } from "@/components/forms/field";
 import { StayDialog } from "@/components/forms/stay-dialog";
+import { UnsavedGuard } from "@/components/forms/unsaved-guard";
 import { ComponentRow } from "@/components/grades/rule-editor/component-row";
 import { RecoveryCard, SubstituteCard } from "@/components/grades/rule-editor/exam-cards";
 import { EditorCard, EditorField, flaggedControl, flaggedTitles } from "@/components/grades/rule-editor/fields";
@@ -79,6 +80,7 @@ export function RuleEditor({
   // "Salvar com N campos por conferir?"; N stays while the dialog closes.
   const [asking, setAsking] = useState({ open: false, count: 0 });
   const goesToFlag = useRef(false);
+  const [saved, setSaved] = useState(false); // on the way to Notas
 
   const result = editorToRule(state, { assessments, minimumAttendance });
   const errors = tries > 0 && !result.ok ? result.errors : refused;
@@ -117,9 +119,10 @@ export function RuleEditor({
     const { rule, links } = result;
     startTransition(async () => {
       try {
-        const saved = await saveGradingRuleWithLinksAction(courseId, { rule, links });
-        if (saved.done) router.push(gradesHref);
-        else setRefused(saved.errors);
+        const answer = await saveGradingRuleWithLinksAction(courseId, { rule, links });
+        if (!answer.done) return setRefused(answer.errors);
+        setSaved(true);
+        router.push(gradesHref);
       } catch {
         setRefused({ form: "Não foi possível salvar a regra. Nada foi alterado. Tente de novo." });
       }
@@ -131,6 +134,7 @@ export function RuleEditor({
   const weights = weightsSum(state);
   const cards = { state, assessments, errors, flags };
   const typed = JSON.stringify(state);
+  const changed = typed !== JSON.stringify(initial);
 
   return (
     <form
@@ -173,7 +177,7 @@ export function RuleEditor({
           courseId={courseId}
           planRule={planRule}
           typed={typed}
-          asksFirst={!isDefaultRule || typed !== JSON.stringify(initial)}
+          asksFirst={!isDefaultRule || changed}
           onProposal={showProposal}
         />
       )}
@@ -258,6 +262,7 @@ export function RuleEditor({
         </Button>
       </div>
 
+      <UnsavedGuard hasChanges={() => changed && !saved} />
       <StayDialog
         open={asking.open}
         title={`Salvar com ${asking.count} ${asking.count === 1 ? "campo" : "campos"} por conferir?`}

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
 import type { ExistingAssessment, SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
+import { browserWarns } from "../../helpers/leaving";
 import { contentSizedGrids } from "../../helpers/narrow-grids";
 
 const confirm = vi.fn();
@@ -10,6 +11,8 @@ vi.mock("@/actions/readings", () => ({
   confirmReadingAction: (...args: unknown[]) => confirm(...args),
   discardReadingAction: vi.fn(),
 }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(() => {
   cleanup();
@@ -342,4 +345,33 @@ describe("SyllabusReview", () => {
 it("a long course name cannot widen the page on a phone", () => {
   const { container } = renderReview([item("P1", {})]);
   expect(contentSizedGrids(screen.getByRole("combobox", { name: "Disciplina do plano" }), container)).toEqual([]);
+});
+
+describe("leaving without confirming", () => {
+  it("warns about anything changed, and stops when it is changed back", () => {
+    renderReview([item("P1", {})]);
+    expect(browserWarns()).toBe(false);
+    const include = screen.getByRole("checkbox", { name: "Incluir P1" });
+    fireEvent.click(include);
+    expect(browserWarns()).toBe(true);
+    fireEvent.click(include);
+    expect(browserWarns()).toBe(false);
+  });
+
+  it("warns about the workload", () => {
+    renderReview([item("P1", {})], { workload: { text: "60 h", value: "60" } });
+    expect(browserWarns()).toBe(false);
+    fireEvent.change(screen.getByLabelText("Carga horária (horas)"), { target: { value: "64" } });
+    expect(browserWarns()).toBe(true);
+  });
+
+  it("counts what is typed in an open correction, not opening it", () => {
+    renderReview([item("P1", {})]);
+    fireEvent.click(screen.getByRole("button", { name: "Editar P1" }));
+    expect(browserWarns()).toBe(false);
+    fireEvent.change(screen.getByLabelText("Peso (%)"), { target: { value: "35" } });
+    expect(browserWarns()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(browserWarns()).toBe(false);
+  });
 });

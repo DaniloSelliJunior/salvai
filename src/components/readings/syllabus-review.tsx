@@ -5,6 +5,7 @@ import { BookOpen } from "lucide-react";
 import { confirmReadingAction, discardReadingAction } from "@/actions/readings";
 import { DateField } from "@/components/forms/date-field";
 import { Field, SelectField } from "@/components/forms/field";
+import { UnsavedGuard, useOpenForm } from "@/components/forms/unsaved-guard";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DraftFlag } from "@/domain/draft-flag";
@@ -80,6 +81,9 @@ export function SyllabusReview({
   const [page, setPage] = useState<number | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
+  const correctionForm = useOpenForm();
+  const decided = JSON.stringify([items, workload, courseId]);
+  const [initial] = useState(decided);
 
   const course = courses.find((candidate) => candidate.id === courseId);
   const workloadReview = reviewWorkload(workload, course?.workloadHours ?? null);
@@ -257,6 +261,7 @@ export function SyllabusReview({
               >
                 {isEditing && (
                   <form
+                    ref={correctionForm.ref}
                     className="grid gap-4 rounded-[18px] border-2 border-border bg-surface p-4"
                     aria-label={`Corrigir ${item.name}`}
                     noValidate
@@ -317,6 +322,7 @@ export function SyllabusReview({
         onConfirm={confirm}
         onDiscard={async () => failureMessage(await discardReadingAction(jobId))}
       />
+      <UnsavedGuard hasChanges={() => decided !== initial || correctionForm.changed()} />
     </ReviewLayout>
   );
 }

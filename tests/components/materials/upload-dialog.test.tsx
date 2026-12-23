@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UnsavedGuard } from "@/components/forms/unsaved-guard";
 import { UploadDialog, afterUploadHref } from "@/components/materials/upload-dialog";
 import { contentSizedGrids } from "../../helpers/narrow-grids";
 
@@ -41,6 +42,16 @@ describe("after the upload", () => {
     await upload("Ler plano");
     await waitFor(() => expect(push).toHaveBeenCalledWith("/terms/t1/readings/job-1"));
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("asks before leaving a screen with something not saved", async () => {
+    fetchMock.mockResolvedValue(created({ id: "job-1" }));
+    render(<UnsavedGuard hasChanges={() => true} />);
+    await upload("Ler plano");
+    expect(await screen.findByRole("alertdialog", { name: "Sair sem salvar?" })).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sair sem salvar" }));
+    expect(push).toHaveBeenCalledWith("/terms/t1/readings/job-1");
   });
 
   it("stays on the page for 'Só guardar'", async () => {

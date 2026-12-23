@@ -7,6 +7,7 @@ import { type GradingRuleResponse, gradingRuleResponseSchema } from "@/ai/gradin
 import { RuleEditor } from "@/components/grades/rule-editor/rule-editor";
 import { defaultGradingRule } from "@/domain/grading/default-rule";
 import type { EditorAssessment } from "@/domain/grading/rule-editor";
+import { browserWarns } from "../../helpers/leaving";
 
 const propose = vi.fn<(courseId: string) => Promise<RuleProposalAnswer>>();
 const accept = vi.fn(async () => {});
@@ -309,4 +310,12 @@ describe('saving with "Confira" still on the screen', () => {
     expect(dialog()).toBeNull();
     expect(save).toHaveBeenCalledTimes(1);
   });
+});
+
+it("a proposal on the screen is something to lose, until it is undone", async () => {
+  show();
+  await click(button(PROPOSE));
+  expect(browserWarns()).toBe(true);
+  await click(button("Voltar ao que estava antes"));
+  expect(browserWarns()).toBe(false);
 });

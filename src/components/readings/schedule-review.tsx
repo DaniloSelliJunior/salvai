@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { BookPlus } from "lucide-react";
 import { confirmReadingAction, discardReadingAction } from "@/actions/readings";
 import { Field, SelectField } from "@/components/forms/field";
+import { UnsavedGuard, useOpenForm } from "@/components/forms/unsaved-guard";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -64,6 +65,9 @@ export function ScheduleReview({
   const [page, setPage] = useState<number | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
+  const correctionForm = useOpenForm();
+  const decided = JSON.stringify([items, links]);
+  const [initial] = useState(decided);
 
   const review = useMemo(
     () => reviewSchedule(items, links, { term, existingSlots }),
@@ -204,6 +208,7 @@ export function ScheduleReview({
               >
                 {isEditing && (
                   <form
+                    ref={correctionForm.ref}
                     className="grid gap-4 rounded-[18px] border-2 border-border bg-surface p-4"
                     aria-label={`Corrigir ${label}`}
                     noValidate
@@ -251,6 +256,7 @@ export function ScheduleReview({
         onConfirm={confirm}
         onDiscard={async () => failureMessage(await discardReadingAction(jobId))}
       />
+      <UnsavedGuard hasChanges={() => decided !== initial || correctionForm.changed()} />
     </ReviewLayout>
   );
 }

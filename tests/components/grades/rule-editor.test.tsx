@@ -6,6 +6,7 @@ import { RuleEditor } from "@/components/grades/rule-editor/rule-editor";
 import { defaultGradingRule } from "@/domain/grading/default-rule";
 import { type GradingRule, gradingRuleSchema } from "@/domain/grading/rule";
 import type { EditorAssessment, RuleLinks } from "@/domain/grading/rule-editor";
+import { browserWarns, clickLink } from "../../helpers/leaving";
 
 type Payload = { rule: GradingRule; links: RuleLinks };
 const save = vi.fn<(courseId: string, payload: Payload) => Promise<FormState>>();
@@ -295,5 +296,32 @@ describe("saving", () => {
     for (const name of ["Cancelar", "Voltar para Notas"])
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("/notas");
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving without saving", () => {
+  const question = () => screen.queryByRole("alertdialog", { name: "Sair sem salvar?" });
+
+  it("asks on 'Cancelar' and 'Voltar para Notas' only while something is different", async () => {
+    show();
+    expect(await clickLink(screen.getByRole("link", { name: "Cancelar" }))).toBe(false);
+    type(field("Notas de 0 a"), "100");
+    expect(await clickLink(screen.getByRole("link", { name: "Voltar para Notas" }))).toBe(true);
+    expect(question()).toBeTruthy();
+    await click(button("Continuar aqui"));
+    type(field("Notas de 0 a"), "10");
+    expect(await clickLink(screen.getByRole("link", { name: "Cancelar" }))).toBe(false);
+    expect(browserWarns()).toBe(false);
+  });
+
+  it("does not ask after saving, and still does when the server refuses", async () => {
+    save.mockResolvedValueOnce({ errors: { form: "Não deu." } });
+    show();
+    type(field("Média para aprovar"), "7,0");
+    await submit();
+    expect(browserWarns()).toBe(true);
+    await submit();
+    expect(push).toHaveBeenCalledWith("/notas");
+    expect(browserWarns()).toBe(false);
   });
 });
