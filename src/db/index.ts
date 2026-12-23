@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { connection } from "next/server";
+import { isLocalHost } from "../http/same-origin";
 import { assertMigrated, databaseFile, openDatabase, type Db } from "./open";
 
 // The dev server reloads modules on every change. Keeping the client on
@@ -22,7 +24,13 @@ export function sharedDb(): Db {
 // data and could prerender it at build time, freezing the data of that
 // moment. `connection()` marks the caller as request-time (ƒ in the build).
 // Code outside a request (the AI processor) uses sharedDb() directly.
+//
+// Also the one place where pages and Server Functions refuse a foreign Host
+// (DNS rebinding), with the check of the file routes: without the database
+// there is nothing to show or change.
 export async function getDb(): Promise<Db> {
   await connection();
+  if (!isLocalHost({ headers: await headers() }))
+    throw new Error("Pedido recusado: o endereço (Host) não é o deste computador. Abra http://127.0.0.1:3000 ou http://localhost:3000.");
   return sharedDb();
 }

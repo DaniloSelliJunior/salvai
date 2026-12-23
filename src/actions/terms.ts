@@ -1,7 +1,8 @@
 "use server";
 
 // Server Functions called by the forms. Next.js checks that they come from
-// this app's own pages (Origin vs Host), so they need no extra guard.
+// this app's own pages (Origin vs Host), and getDb() that the Host is this
+// computer.
 // File uploads do not come here: they use POST /api/materials, because
 // Server Functions accept at most 1 MB.
 

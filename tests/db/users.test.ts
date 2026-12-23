@@ -6,6 +6,7 @@ import { createTestDb } from "../helpers/test-db";
 
 // Outside a request, Next's connection() has nothing to wait for.
 vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "127.0.0.1:3000" }) }));
 
 let ctx: ReturnType<typeof createTestDb>;
 

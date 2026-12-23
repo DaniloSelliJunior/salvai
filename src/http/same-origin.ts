@@ -9,8 +9,8 @@ const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // Blocks DNS rebinding: a page from evil.example whose DNS points to
 // 127.0.0.1 looks same-origin to the browser (so it could even read the
 // response), but it still sends Host: evil.example. Every route checks this,
-// reads included.
-export function isLocalHost(request: Request): boolean {
+// reads included; pages and Server Functions, in getDb() (src/db/index.ts).
+export function isLocalHost(request: { headers: Pick<Headers, "get"> }): boolean {
   const host = request.headers.get("host");
   if (!host) return false;
   try {
@@ -22,7 +22,7 @@ export function isLocalHost(request: Request): boolean {
 
 // For routes that change data: local Host and a request started by the app's
 // own pages.
-export function isLocalSameOriginRequest(request: Request): boolean {
+export function isLocalSameOriginRequest(request: { headers: Pick<Headers, "get"> }): boolean {
   if (!isLocalHost(request)) return false;
 
   // Sent by every current browser: who started the request.
