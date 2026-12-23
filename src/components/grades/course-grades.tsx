@@ -8,7 +8,7 @@ import { type PlanRuleText, RuleSource } from "@/components/grades/rule-source";
 import { EmptyState } from "@/components/layout/empty-state";
 import { SectionTitle } from "@/components/layout/page-header";
 import type { AttendanceInput } from "@/domain/grading/compute-grades";
-import { type ViewAssessment, buildGradesView } from "@/domain/grading/grades-view";
+import { type ViewAssessment, buildGradesView, inSavedRule } from "@/domain/grading/grades-view";
 import type { GradingRule } from "@/domain/grading/rule";
 import { formatPercent } from "@/lib/format";
 
@@ -80,7 +80,17 @@ export function CourseGrades({
         </SectionTitle>
         <GradesTable
           groups={view.groups}
-          actions={(id) => <AssessmentActions courseId={courseId} term={term} assessment={byId.get(id)!} />}
+          actions={(id) => {
+            const assessment = byId.get(id)!;
+            return (
+              <AssessmentActions
+                courseId={courseId}
+                term={term}
+                assessment={assessment}
+                inSavedRule={inSavedRule(rule, isDefaultRule, assessment)}
+              />
+            );
+          }}
         />
         <RuleSource {...source} editHref={`${gradesHref}/rule`} />
       </section>

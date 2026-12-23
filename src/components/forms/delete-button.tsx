@@ -20,16 +20,21 @@ import { Button } from "@/components/ui/button";
 
 // Trash icon in a list row and a confirmation that names what goes away.
 // Neutral colors: terracotta is only for "a problem the user must act on"
-// (AGENTS.md, section 16), and removing is a choice, not a problem.
+// (AGENTS.md, section 16), and removing is a choice, not a problem. The
+// exception is `destructive`.
 export function DeleteButton({
   action,
   what,
   description,
+  warning,
+  destructive = false,
 }: {
   // Called again with `true` after the student accepts losing marks.
   action: (confirmLostMarks: boolean) => Promise<FormState>;
   what: string;
   description: string;
+  warning?: string; // what the student typed that goes away too
+  destructive?: boolean; // removing erases what the student typed
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
@@ -64,7 +69,18 @@ export function DeleteButton({
         <AlertDialogHeader>
           <AlertDialogTitle>{lostMarks ? LOST_MARKS_TITLE : `Remover ${what}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {lostMarks ? <LostMarksMessage message={lostMarks} /> : description}
+            {lostMarks ? (
+              <LostMarksMessage message={lostMarks} />
+            ) : (
+              <span className="grid min-w-0 gap-3">
+                <span className="min-w-0 break-words">{description}</span>
+                {warning && (
+                  <strong className="justify-self-center font-semibold sm:justify-self-start">
+                    <LostMarksMessage message={warning} />
+                  </strong>
+                )}
+              </span>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <FieldError id="delete-error" message={error} />
@@ -74,7 +90,7 @@ export function DeleteButton({
           ) : (
             <>
               <AlertDialogCancel>Manter</AlertDialogCancel>
-              <AlertDialogAction variant="outline" disabled={pending} onClick={() => remove(false)}>
+              <AlertDialogAction variant={destructive ? "destructive" : "outline"} disabled={pending} onClick={() => remove(false)}>
                 <Trash2 aria-hidden />
                 {pending ? "Removendo…" : "Remover"}
               </AlertDialogAction>

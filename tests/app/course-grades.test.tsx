@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CourseGradesPage from "@/app/terms/[termId]/courses/[courseId]/grades/page";
 import type { Db } from "@/db/open";
-import { assessments, events } from "@/db/schema";
+import { assessments, courses, events } from "@/db/schema";
+import { gradingRuleSchema } from "@/domain/grading/rule";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
 
@@ -41,7 +42,8 @@ afterEach(() => {
 const click = (name: string, inside: HTMLElement = document.body) =>
   act(async () => void fireEvent.click(within(inside).getByRole("button", { name })));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const row = (name: string) => screen.getByRole("rowheader", { name }).closest("tr")!;
+// The row header may also hold a note ("Fora da média: ...").
+const row = (name: string) => screen.getByRole("rowheader", { name: (text) => text.startsWith(name) }).closest("tr")!;
 const find = (name: string) => ctx.db.select().from(assessments).where(eq(assessments.name, name)).get();
 const summary = () => screen.getByRole("region", { name: "Média" }).textContent + screen.getByRole("region", { name: "Situação" }).textContent!;
 
@@ -120,5 +122,55 @@ describe("assessments in the Notas tab", () => {
     expect(screen.queryByRole("rowheader", { name: "P1" })).toBeNull();
     // Without P1, half of the weights is gone: the average does not close.
     expect(summary()).toContain("Os pesos cadastrados somam 50%.");
+  });
+
+  describe("what the question before removing says", () => {
+    async function ask(name: string) {
+      await click("Remover avaliação", row(name));
+      return screen.getByRole("alertdialog");
+    }
+    const GRADE = "também será apagada.";
+    const RULE = "A regra ficará sem esta parte.";
+
+    it("the grade that goes away too, in the destructive style", async () => {
+      await add("P1", "50");
+      await add("P2", "50");
+      await grade("P1", "5");
+      const dialog = await ask("P1");
+      expect(dialog.textContent).toContain('"P1" sai da disciplina.');
+      expect(dialog.textContent).toContain("A nota 5,0 também será apagada.");
+      expect(dialog.textContent).not.toContain(RULE); // the default rule is not a saved one
+      expect(within(dialog).getByRole("button", { name: "Remover" }).className).toContain("text-destructive");
+      await click("Manter", dialog);
+      expect((await ask("P2")).textContent).not.toContain(GRADE);
+    });
+
+    it("the grade kept behind an exam marked as missed counts", async () => {
+      await add("P1", "50");
+      await grade("P1", "7,5");
+      await click("Marcar prova perdida: P1", row("P1"));
+      await refresh();
+      expect((await ask("P1")).textContent).toContain("A nota 7,5 também será apagada.");
+    });
+
+    it("the saved rule that loses a part, only for what is linked to it", async () => {
+      for (const name of ["P1", "P2", "Sub", "Rec"]) await add(name, "50");
+      const link = (name: string, values: object) => ctx.db.update(assessments).set(values).where(eq(assessments.name, name)).run();
+      link("P1", { ruleKey: "a" });
+      link("Sub", { role: "substitute" });
+      link("Rec", { role: "complementary" }); // but the rule has no recovery
+      const gradingRule = gradingRuleSchema.parse({
+        version: 1, scale: 10, passingGrade: 6, components: [{ id: "a", name: "P1", weight: 1 }],
+        substituteExam: { mode: "replaces_lowest", componentIds: ["a"], requiresDocument: false },
+      });
+      ctx.db.update(courses).set({ gradingRule }).run();
+      await refresh();
+      for (const [name, says] of [["P1", true], ["P2", false], ["Sub", true], ["Rec", false]] as const) {
+        const dialog = await ask(name);
+        expect([name, dialog.textContent!.includes(RULE)]).toEqual([name, says]);
+        expect(dialog.textContent).not.toContain(GRADE);
+        await click("Manter", dialog);
+      }
+    });
   });
 });

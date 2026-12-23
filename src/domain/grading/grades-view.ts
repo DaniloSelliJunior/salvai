@@ -239,6 +239,15 @@ function buildGroups(
   ];
 }
 
+// True when removing the assessment leaves a hole in the rule the student
+// saved: one of its parts, its substitute or its recovery.
+export function inSavedRule(rule: GradingRule | null, isDefaultRule: boolean, { role, ruleKey }: ViewAssessment): boolean {
+  if (!rule || isDefaultRule) return false;
+  if (role === "substitute") return rule.substituteExam != null;
+  if (role === "complementary") return rule.complementary != null;
+  return ruleKey !== null && leafIds(rule).includes(ruleKey);
+}
+
 function rowAssessment(assessment: ViewAssessment, scale: number): RowAssessment {
   return {
     id: assessment.id,
