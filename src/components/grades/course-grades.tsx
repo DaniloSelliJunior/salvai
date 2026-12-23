@@ -2,7 +2,7 @@ import { ClipboardCheck } from "lucide-react";
 import { createAssessmentAction } from "@/actions/calendar";
 import { AssessmentDialog } from "@/components/calendar/assessment-dialog";
 import { AssessmentActions } from "@/components/grades/assessment-actions";
-import { GradesSummary } from "@/components/grades/grades-summary";
+import { GradeSimulation } from "@/components/grades/grade-simulation";
 import { GradesTable } from "@/components/grades/grades-table";
 import { type PlanRuleText, RuleSource } from "@/components/grades/rule-source";
 import { EmptyState } from "@/components/layout/empty-state";
@@ -57,14 +57,23 @@ export function CourseGrades({
   const byId = new Map(assessments.map((assessment) => [assessment.id, assessment]));
   // The weights in use: with a saved rule, the ones of its components.
   const weighed = rule && !isDefaultRule ? rule.components : assessments;
+  const weightsText = weightSummary(weighed);
+  const source = { isDefaultRule, savedRuleInvalid, planRule };
   const view = buildGradesView(rule, assessments, isDefaultRule, attendance);
   return (
-    <>
-      <GradesSummary summary={view.summary} />
+    <GradeSimulation
+      summary={view.summary}
+      rule={rule}
+      assessments={assessments}
+      isDefaultRule={isDefaultRule}
+      attendance={attendance}
+      weightsText={weightsText}
+      ruleSource={<RuleSource {...source} />}
+    >
       <section id="avaliacoes" className="grid scroll-mt-6 gap-4">
         <SectionTitle
           icon={<ClipboardCheck />}
-          description={["A nota é salva ao sair do campo.", weightSummary(weighed)].filter(Boolean).join(" ")}
+          description={["A nota é salva ao sair do campo.", weightsText].filter(Boolean).join(" ")}
           action={add}
         >
           Avaliações
@@ -73,8 +82,8 @@ export function CourseGrades({
           groups={view.groups}
           actions={(id) => <AssessmentActions courseId={courseId} term={term} assessment={byId.get(id)!} />}
         />
-        <RuleSource isDefaultRule={isDefaultRule} savedRuleInvalid={savedRuleInvalid} planRule={planRule} editHref={`${gradesHref}/rule`} />
+        <RuleSource {...source} editHref={`${gradesHref}/rule`} />
       </section>
-    </>
+    </GradeSimulation>
   );
 }

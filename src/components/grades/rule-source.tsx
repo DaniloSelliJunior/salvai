@@ -11,7 +11,9 @@ export const NOTICE =
 const LONG = 240;
 
 // Where the rule in use comes from: the default one is announced, never
-// passed off as the plan's; "Editar regra" opens the editor; and the text copied from the plan, as text.
+// passed off as the plan's; "Editar regra" opens the editor (without
+// `editHref`, as in the simulation, no button); and the text copied from the
+// plan, as text.
 export function RuleSource({
   isDefaultRule,
   savedRuleInvalid,
@@ -21,9 +23,9 @@ export function RuleSource({
   isDefaultRule: boolean;
   savedRuleInvalid: boolean;
   planRule: PlanRuleText | null;
-  editHref: string;
+  editHref?: string;
 }) {
-  const edit = (
+  const edit = editHref && (
     <Link href={editHref} className={cn(buttonVariants({ variant: "outline" }))}>
       <Pencil aria-hidden />
       Editar regra

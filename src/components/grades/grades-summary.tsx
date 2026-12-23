@@ -2,6 +2,7 @@ import { CircleCheck, CircleX, Hourglass, Scale, TriangleAlert } from "lucide-re
 import { Badge } from "@/components/ui/badge";
 import type { GradesSummary as Summary } from "@/domain/grading/grades-view";
 import { GRADE_STATUS_LABELS } from "@/domain/grading/status-labels";
+import { cn } from "@/lib/utils";
 
 // The color never says it alone: icon and the whole label go with it.
 export const GRADE_STATUS_STYLE: Record<Summary["status"], { variant: "uncertain" | "ok" | "risk"; icon: React.ReactNode; className?: string }> = {
@@ -15,7 +16,7 @@ export const GRADE_STATUS_STYLE: Record<Summary["status"], { variant: "uncertain
 
 // The two cards on top of "Notas": the average on the one solid highlight
 // card of the screen, and the situation with its reasons.
-export function GradesSummary({ summary }: { summary: Summary | null }) {
+export function GradesSummary({ summary, action }: { summary: Summary | null; action?: React.ReactNode }) {
   const status = summary && GRADE_STATUS_STYLE[summary.status];
   return (
     <div className="grid gap-5 lg:grid-cols-12">
@@ -61,20 +62,27 @@ export function GradesSummary({ summary }: { summary: Summary | null }) {
         {summary?.explanation && <p className="text-[15px] break-words">{summary.explanation}</p>}
         {/* "Precisa de X" stays neutral, without a color (section 16). */}
         {summary?.neededText && <p className="text-[15px] font-semibold">{summary.neededText}</p>}
-        {summary && summary.calculation.length > 0 && (
-          <details className="text-sm">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-semibold text-link outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-              <Scale className="size-4" aria-hidden />
-              Ver conta
-            </summary>
-            <ul className="grid gap-1 rounded-[14px] bg-muted px-4 py-3 break-words tabular-nums">
-              {summary.calculation.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {summary && <Calculation lines={summary.calculation} />}
+        {action}
       </section>
     </div>
+  );
+}
+
+// "Ver conta": the formula with the numbers used.
+export function Calculation({ lines, className }: { lines: string[]; className?: string }) {
+  if (lines.length === 0) return null;
+  return (
+    <details className="text-sm">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-semibold text-link outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Scale className="size-4" aria-hidden />
+        Ver conta
+      </summary>
+      <ul className={cn("grid gap-1 rounded-[14px] bg-muted px-4 py-3 break-words tabular-nums", className)}>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </details>
   );
 }

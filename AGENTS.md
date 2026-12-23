@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas, editor da regra de média e "Propor regra com IA" prontos; falta "Simular nota" ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas, editor da regra de média, "Propor regra com IA" e "Simular nota" prontos; falta a aprovação do autor para fechar a etapa ("Etapa 3 em detalhe", seção 13).
 
 ## 1. Como trabalhar neste repositório
 
@@ -427,7 +427,13 @@ Na etapa 3 (passo 5), a tela segue o protótipo aprovado e fica em `/terms/[term
   - **"Prova substitutiva" e "Recuperação":** desligadas por padrão; o interruptor abre os campos. Modo e componentes da substitutiva não vêm escolhidos. A faixa 3,0 a 5,99 (as médias são comparadas com 2 casas) e a média 6,0 da recuperação são só sugestão. Não há campo de porcentagem de presença: "Exige a presença mínima da disciplina" copia a da disciplina, e a tela avisa quando ela mudou depois de salvar.
   - **Erros** ao lado do campo na primeira tentativa de salvar (o foco vai para o primeiro) e somem conforme são corrigidos; o que o servidor recusa aparece no topo ou no campo, e nada do que foi digitado se perde.
 - **O peso da avaliação e o peso na regra podem ser diferentes.** Com regra salva, só o do componente conta na média. O da avaliação (`assessments.weight`) continua guardado e aparece no calendário, na Visão geral, na revisão do plano e nas linhas "fora da média"; o editor não o altera.
-- **"Simular nota" não aparece** até existir. Sem avaliações, só o estado vazio compacto, com o botão "Adicionar avaliação", que abre o diálogo ali mesmo.
+- **"Simular nota"** (protótipo aprovado pelo autor; `GradeSimulation`, `src/components/grades/grade-simulation.tsx`; regra na seção 9): o estudante testa as notas que ainda não tem. **Nada é salvo:** nenhuma ação de servidor, nada no navegador; sair ou recarregar descarta tudo.
+  - **Botão** no cartão "Situação", só quando há regra e alguma nota a simular. Uma disciplina com tudo lançado ainda o mostra se a regra prevê substitutiva ou recuperação sem nota.
+  - **Durante a simulação,** um cartão só, de borda tracejada azul, toma o lugar dos dois do topo: etiqueta "Simulação: nada é salvo", "Sair da simulação", a média, os pontos, os motivos, o "quanto preciso" e "Ver conta", refeitos a cada tecla. Faltando nota: "Média parcial nesta simulação", sem dizer se passa. Com a média fechada: "Média final nesta simulação" e "Você passaria", "Você não passaria", "Você ficaria em risco: ainda haveria recurso" ou "Você reprovaria por falta".
+  - **Lista:** linha simulada com fundo azul-claro, "simulada" ao lado do nome e campo de borda azul; "não cadastrada" no que a regra prevê e não tem avaliação. As notas reais viram texto, e somem adicionar, editar, remover, "Marcar prova perdida" e "Editar regra".
+  - **Foco:** vai para o primeiro campo ao entrar e volta para o botão ao sair. O resultado é `aria-live="polite"`.
+  - A lista real fica escondida, não desmontada, para uma nota ainda sendo salva não perder a mensagem de erro.
+- Sem avaliações, só o estado vazio compacto, com o botão "Adicionar avaliação", que abre o diálogo ali mesmo.
 - **Abaixo de 1024 px,** a mesma tabela vira um cartão por componente, com os itens do grupo dentro dele.
 - **Presença** (passo 6): cartão próprio, na aba "Presença" (`/terms/[termId]/courses/[courseId]/attendance`); até as abas existirem, ficava no fim desta tela.
   - **Topo:** a situação por extenso com ícone (`ATTENDANCE_LABELS`), a barra de horas faltadas sobre as permitidas (decorativa: a frase diz o mesmo), "Você faltou 4 h de 15 h permitidas. Ainda pode faltar 11 h (cerca de 2 aulas de 4 h)." e "Ver conta". Sem carga horária ou presença mínima, no lugar disso, a frase do que falta e o formulário abaixo, já aberto; as aulas continuam podendo ser marcadas.
@@ -1046,8 +1052,11 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Medição:** `ai:measure -- --regras`, com o gabarito em `src/ai/measure-rules.ts` (seção 11). Não foi rodada com um modelo de verdade.
    - **Aviso de privacidade:** sem o aceite, a ação responde `privacy_required`, e a tela mostra o aviso e o grava com `acceptAiPrivacyAction()` antes de pedir de novo. É raro: quem tem o texto da regra já fez uma leitura.
 
+11. **"Simular nota"** (seções 7.6 e 9), sem migração, sem ação de servidor e sem dependência nova.
+   - **Domínio** `simulation.ts`: os campos, as notas digitadas como entrada do `buildGradesView()` e a frase do resultado. O resumo passou a dizer se a média está fechada (`complete`).
+   - **Tela:** `GradeSimulation` (no navegador) recebe a lista real pronta do servidor. A mesma `GradesTable` serve aos dois modos (`simulation`), e a conta virou um componente comum (`Calculation`).
+
 **Pendências para os passos 5 a 9 (telas),** além das perguntas da seção 15:
-- **"Simular nota"** na tela Notas.
 - **Presença na tela "Hoje"** (seção 15).
 
 ## 14. Decisões tomadas
@@ -1219,6 +1228,8 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Proposta da regra só com o texto já copiado do plano, sem o arquivo | Pedido menor, menos dado enviado ao Google, e a IA não precisa ler o PDF de novo |
 | A proposta liga avaliação a componente só por nome idêntico | Uma ligação errada mudaria a média sem ninguém notar; o parecido vira "Confira" |
 | A proposta preenche o editor e nunca é gravada sozinha | Princípio 1: só "Salvar regra" grava, pela mesma ação de sempre |
+| Simulação de notas só na memória da tela, com a mesma conta do app (decidido pelo autor) | Uma nota inventada nunca se mistura com as reais, e o resultado é o que o app daria |
+| Simulação nunca em verde, nem quando passaria (decidido pelo autor) | Verde é resultado de verdade |
 | Casos de regra do `ai:measure` atrás de `--regras` | A medição normal continua gastando 4 chamadas das 20 do dia |
 
 ## 15. Em aberto
@@ -1276,7 +1287,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | `highlight-soft` | `#FEF3C7` | fundo de "confira isto" (leitura incerta da IA, regra padrão em uso) e das situações "Em andamento" e "Em risco" |
 | `risk` (`destructive`) | `#B4441F` | "Reprovado…", erro de formulário e confirmar apagar marcas |
 | `ok` | `#166534` | "confirmado" e "Aprovado" |
-| `link` (`ring`) | `#1D4ED8` | fontes, links, foco, "onde você está" no calendário e a opção escolhida num grupo; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
+| `link` (`ring`) | `#1D4ED8` | fontes, links, foco, "onde você está" no calendário, a opção escolhida num grupo e a simulação de notas; fundo `link-soft` (`#EAF0FD`), borda `link-edge` (`#93C5FD`) |
 | `border` | `#EEE9E1` | bordas de cartões e divisórias; nunca a borda de um controle |
 | `border-strong` (`input`) | `#7B8798` | borda dos controles neutros (botões e campos), 3,6:1 sobre branco e 3,4:1 sobre o papel; também a linha tracejada das caixas vazias e da área de envio |
 | `control-edge` | `#5B6678` | degrau de baixo do botão neutro (`outline`), 5,8:1 sobre branco |
@@ -1307,6 +1318,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 - **Ícones:** biblioteca `lucide-react` (já instalada com o shadcn). Toda seção (`SectionTitle icon`), título de cartão de formulário, botão e metadado tem ícone: seções e cartões de formulário com o ícone num quadrado `muted` de 36 px; botões e metadados com o ícone solto, ao lado do texto. Ícone nunca substitui o texto.
 - **Verde `#166534`:** só "confirmado" e "Aprovado".
 - **Todo controle clicável neutro tem borda firme; opção escolhida num grupo de opções fica azul** (decidido com o autor). Controle neutro: fundo branco, borda `border-strong`, degrau `control-edge` e texto grafite (`Button outline`), inclusive "Cancelar", "Editar" e "Dispensar"; nenhum aparece só como texto. Grupo de opções (marcas da presença, Semana/Mês, abas da disciplina, "Só guardar / Ler horário / Ler plano", opções do editor da regra): a escolhida com fundo `link-soft`, borda, degrau e texto `link` e o ícone `Check`; as outras, brancas. O estilo fica num lugar só, `choiceStyle()` (`src/components/forms/choice-style.ts`). Ficam sem borda própria: links azuis ("Editar horas", "Ver conta") e botões só de ícone dentro de um cartão, campo ou diálogo (lápis, setas, lixeira, calendário, fechar).
+- **Simulação de notas:** azul-claro (`link-soft`) com borda `link`, tracejada no cartão do resultado; etiquetas brancas com borda e texto `link`. Durante a simulação não há o cartão azul sólido nem verde.
 - **Interruptor** (`Switch`, `src/components/grades/rule-editor/fields.tsx`): 48 × 28 px com alvo de toque de 44 px, `role="switch"`; ligado com fundo `link-soft`, borda e botão `link`, à direita; desligado branco com borda firme, à esquerda. A posição diz o estado, não só a cor.
 - **Etiqueta de avaliação ligada:** a `neutral` de sempre, mais alta (44 px), com o "x" para desligar.
 - **Presença:** "Dentro do limite" neutro, "No limite" em amarelo suave com borda `highlight-edge` (e "Falta marcar", sem a borda), "Estourou o limite" em terracota; sempre com o texto. A barra segue a mesma cor.
