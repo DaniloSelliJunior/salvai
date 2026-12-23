@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { closeReadingIn, findUserReading } from "../db/ai-jobs";
+import { closeReadingIn, findUserReading, setConfirmedCourseIn } from "../db/ai-jobs";
 import { insertAssessmentIn, insertSlotIn, listCourseAssessments, updateAssessmentIn } from "../db/calendar";
 import { syncTermLessonsIn } from "../db/lessons";
 import type { Db } from "../db/open";
@@ -187,6 +187,7 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
     }
   });
   const workloadSaved = saveWorkload(tx, course.id, workload.data);
+  setConfirmedCourseIn(tx, job.id, course.id);
   return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved };
 }
 

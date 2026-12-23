@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { type CourseLesson, lessonHours } from "../domain/attendance";
 import { defaultGradingRule } from "../domain/grading/default-rule";
 import { parseGradeText } from "../domain/grading/grade-text";
@@ -6,6 +6,7 @@ import { type GradingRule, gradingRuleSchema } from "../domain/grading/rule";
 import { type RuleLinks, foreignLink, linkProblems } from "../domain/grading/rule-editor";
 import { readingDraft } from "../domain/reading-review";
 import type { AssessmentKind } from "../domain/schemas";
+import { confirmedCourseId } from "./ai-jobs";
 import type { Tx } from "./lessons";
 import type { Db } from "./open";
 import {
@@ -16,7 +17,6 @@ import {
   courses,
   events,
   lessons,
-  materials,
   scheduleSlots,
   terms,
 } from "./schema";
@@ -151,16 +151,30 @@ function toCourseLesson(row: {
   return { ...base, mark: row.attendance };
 }
 
-// From the last confirmed reading of a plan that gave this course an
-// assessment. Not by the course of the file: the student may have linked the
-// plan to another course in the review.
+// From the last plan confirmed for this course in the review (the draft says
+// which one). Not by the course of the file: the student may have linked the
+// plan to another. A reading confirmed before the draft kept the course is
+// found by an assessment it gave to this one.
 function findPlanRule(db: Db, courseId: string): CourseGrades["planRule"] {
   const readings = db
-    .selectDistinct({ materialId: materials.id, draft: aiJobs.draft, updatedAt: aiJobs.updatedAt })
+    .select({ materialId: aiJobs.materialId, draft: aiJobs.draft })
     .from(aiJobs)
-    .innerJoin(materials, eq(materials.id, aiJobs.materialId))
-    .innerJoin(assessments, eq(assessments.sourceMaterialId, materials.id))
-    .where(and(eq(assessments.courseId, courseId), eq(aiJobs.flow, "syllabus"), eq(aiJobs.status, "completed")))
+    .where(
+      and(
+        eq(aiJobs.flow, "syllabus"),
+        eq(aiJobs.status, "completed"),
+        or(
+          eq(confirmedCourseId, courseId),
+          and(
+            isNull(confirmedCourseId),
+            inArray(
+              aiJobs.materialId,
+              db.select({ id: assessments.sourceMaterialId }).from(assessments).where(eq(assessments.courseId, courseId)),
+            ),
+          ),
+        ),
+      ),
+    )
     .orderBy(desc(aiJobs.updatedAt))
     .all();
   for (const { materialId, draft } of readings) {

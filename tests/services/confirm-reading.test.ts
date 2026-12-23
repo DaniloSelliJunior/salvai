@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAiJob } from "@/db/ai-jobs";
 import { createAssessment } from "@/db/calendar";
+import { findCourseGrades } from "@/db/grades";
 import type { Db } from "@/db/open";
 import { aiJobs, assessments, courses, events, lessons, scheduleSlots } from "@/db/schema";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
@@ -37,11 +38,11 @@ const jobStatus = (id: string) => db.select().from(aiJobs).where(eq(aiJobs.id, i
 const count = (table: typeof assessments | typeof events | typeof scheduleSlots | typeof courses | typeof lessons) =>
   db.select().from(table).all().length;
 
-function syllabusJob(workloadText: string | null = null) {
+function syllabusJob(workloadText: string | null = null, gradingRule: { text: string; page: number | null } | null = null) {
   const { s, term, calc } = setup();
   const material = s.material(term.id, calc.id);
   const draft = buildSyllabusDraft(
-    { courseName: "Cálculo I", professor: null, workloadText, workloadPage: null, assessments: [], gradingRule: null, absenceLimit: null },
+    { courseName: "Cálculo I", professor: null, workloadText, workloadPage: null, assessments: [], gradingRule, absenceLimit: null },
     { term, courses: [calc], materialCourseId: calc.id },
   );
   return { s, term, calc, material, jobId: awaiting(material.id, "syllabus", draft) };
@@ -154,6 +155,49 @@ describe("confirmReading: syllabus", () => {
       expect(confirmReading(db, s.userId, jobId, payload).ok).toBe(false);
       discardReading(db, s.userId, jobId);
       expect(workload(calc.id)).toBeNull();
+    });
+  });
+
+  describe("the rule copied from the plan", () => {
+    const RULE = { text: "MF = 0,3 P1 + 0,7 P2", page: 3 };
+    const planRule = (userId: string, courseId: string) => findCourseGrades(db, userId, courseId)!.planRule;
+
+    it("is found when only the workload was saved", () => {
+      const { s, calc, material, jobId } = syllabusJob("60 h", RULE);
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: [] });
+      expect(planRule(s.userId, calc.id)).toEqual({ ...RULE, materialId: material.id });
+    });
+
+    it("is found when every assessment was already there, typed by hand", () => {
+      const { s, term, calc, material, jobId } = syllabusJob(null, RULE);
+      createAssessment(db, { id: calc.id, termId: term.id }, { name: "P1", kind: "exam", date: "2026-10-02", weight: null });
+      expect(confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] })).toMatchObject({ count: 0, updated: 1 });
+      expect(planRule(s.userId, calc.id)).toEqual({ ...RULE, materialId: material.id });
+    });
+
+    it("stays when the assessments that came from the plan are removed", () => {
+      const { s, calc, jobId } = syllabusJob(null, RULE);
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1] });
+      db.delete(assessments).run();
+      expect(planRule(s.userId, calc.id)).toMatchObject(RULE);
+    });
+
+    it("belongs to the course chosen in the review, not to the one of the file", () => {
+      const { s, term, calc, jobId } = syllabusJob("60 h", RULE);
+      const other = s.course(term.id, "Física");
+      confirmReading(db, s.userId, jobId, { courseId: other.id, workload: "60", items: [] });
+      expect(planRule(s.userId, calc.id)).toBeNull();
+      expect(planRule(s.userId, other.id)).toMatchObject(RULE);
+    });
+
+    it("is the one of the last plan confirmed", () => {
+      const { s, term, calc, jobId } = syllabusJob("60 h", RULE);
+      confirmReading(db, s.userId, jobId, { courseId: calc.id, workload: "60", items: [] });
+      db.update(aiJobs).set({ updatedAt: new Date(1000) }).where(eq(aiJobs.id, jobId)).run();
+      const draft = { ...(db.select().from(aiJobs).get()!.draft as object), gradingRule: { text: "MF = P1", page: 1 } };
+      const second = awaiting(s.material(term.id, calc.id).id, "syllabus", draft);
+      confirmReading(db, s.userId, second, { courseId: calc.id, items: [p1] });
+      expect(planRule(s.userId, calc.id)).toMatchObject({ text: "MF = P1" });
     });
   });
 

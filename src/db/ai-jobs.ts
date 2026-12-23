@@ -248,3 +248,15 @@ export function closeReadingIn(tx: Tx, jobId: string, from: AiJobStatus, to: AiJ
 export function closeReading(db: Db, jobId: string, from: AiJobStatus, to: AiJobStatus): boolean {
   return db.transaction((tx) => closeReadingIn(tx, jobId, from, to), { behavior: "immediate" });
 }
+
+// The course a plan was confirmed for, kept inside its draft: the rule copied
+// from the plan belongs to it even when no assessment came from the plan.
+// Null in a reading confirmed before this was kept.
+export const confirmedCourseId = sql<string | null>`json_extract(${aiJobs.draft}, '$.confirmedCourseId')`;
+
+export function setConfirmedCourseIn(tx: Tx, jobId: string, courseId: string) {
+  tx.update(aiJobs)
+    .set({ draft: sql`json_set(${aiJobs.draft}, '$.confirmedCourseId', ${courseId})` })
+    .where(eq(aiJobs.id, jobId))
+    .run();
+}

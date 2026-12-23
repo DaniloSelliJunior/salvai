@@ -33,6 +33,8 @@ export type SyllabusDraft = {
   absenceLimit: LiteralText | null;
   // Stage 3, step 2. Missing in a draft saved before it.
   workload?: WorkloadDraft;
+  // The course chosen in the review. Only in a confirmed reading.
+  confirmedCourseId?: string;
 };
 
 // The workload as read and in whole hours; both null when the plan has none.
