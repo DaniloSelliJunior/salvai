@@ -41,6 +41,7 @@ export type GradeRow = {
 export type GradeRowGroup = { row: GradeRow; items: GradeRow[] | null; partialText: string | null };
 
 export type GradesSummary = {
+  complete: boolean; // everything the average needs has a grade
   averageLabel: string;
   averageText: string | null; // null = nothing graded yet
   pointsText: string;
@@ -104,6 +105,7 @@ function buildSummary(
   const missed = new Set(assessments.flatMap((a) => (a.missed ? [leafIdOf(a, isDefaultRule)] : [])));
   const missing = result.pendingIds.map((id) => (missed.has(id) ? `a substitutiva de ${names.get(id)}` : names.get(id)!));
   return {
+    complete,
     averageLabel: complete ? "Média final" : "Média parcial (só o que já tem nota)",
     averageText: average === null ? null : averageText(average, rule.passingGrade),
     pointsText: complete
@@ -128,11 +130,12 @@ function neededText(
   // Nothing left to grade, or no grade can change the situation.
   if (result.pendingIds.length === 0 || result.status === "failed_attendance") return null;
   const target = gradeText(rule.passingGrade);
-  const needed = neededGrade(rule, toGrades(assessments, isDefaultRule), result.pendingIds, attendance);
+  const grades = toGrades(assessments, isDefaultRule);
+  const needed = neededGrade(rule, grades, result.pendingIds, attendance);
   if (!needed.possible)
     return (
       `Não é possível fechar com média ${target} só com o que falta, mesmo com ${gradeInputText(rule.scale)} em tudo.` +
-      (rule.complementary ? " A recuperação não entra nesta conta." : "")
+      (rule.complementary && grades.complementary?.grade == null ? " A recuperação não entra nesta conta." : "")
     );
   if (needed.grade === 0) return `Qualquer nota no que falta já fecha com média ${target}.`;
   return `Para fechar com média ${target}, tirando a mesma nota em tudo que falta, você precisa de ${gradeText(needed.grade)}.`;

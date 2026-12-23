@@ -574,6 +574,11 @@ A IA preenche um formulário e o resultado é salvo como dados validados (`gradi
 - **Arredondamento:** 2 casas antes de comparar com qualquer limite, para 5,999999 não reprovar. Efeito: 5,995 vira 6,0 e aprova.
 - **Frequência:** `computeGrades()` recebe `{ attended, minimum }`: a fração da carga, contando que o estudante não falte mais, e a presença mínima. **A presença mínima tem uma fonte só, `courses.minimum_attendance`** (decidido com o autor); a regra não tem esse campo na raiz e o recusa. `complementary.minimumAttendance` continua na regra, porque é outra condição. Com mínimo e sem frequência conhecida, a situação considera só as notas e um motivo avisa.
 - **"Quanto preciso"** (`neededGrade()`): testa a mesma nota em todas as pendentes, de 0 até a máxima, em passos de 0,1, e devolve a menor que aprova (0 se já passou), ou diz que não é possível. Usa a mesma `computeGrades()`, então nunca responde abaixo do mínimo do componente. Não conta com a complementar, e avaliação sem nota que não está entre as pendentes vale zero.
+- **"Simular nota"** (`src/domain/grading/simulation.ts`, pura, roda no navegador): não calcula nada, só prepara a entrada do `buildGradesView()`, e nada é gravado.
+  - **`startSimulation()`** diz o que ganha campo: avaliação que entra na regra, sem nota e não marcada como perdida; parte da regra sem avaliação; e a substitutiva e a recuperação previstas na regra, enquanto não têm nota. O que não está cadastrado entra como avaliação provisória, só em memória (`registered: false`). Regra padrão não tem substitutiva nem recuperação.
+  - **`applySimulation()`** devolve cópias com as notas digitadas e a mensagem de cada campo inválido, que fica sem nota. Nota real nunca muda. "7," no meio da digitação vale 7, para "7,5" não passar por um erro; o resto segue `parseGradeText()`.
+  - **`simulationVerdict()`** só responde com a média final fechada (`complete` do resumo, isto é, sem nada em `pendingIds`): a substitutiva de uma prova perdida é obrigatória; a recuperação, não.
+  - A frase "A recuperação não entra nesta conta." do "quanto preciso" some quando a recuperação já tem nota (na simulação, digitada).
 - Testes obrigatórios: substitutiva (os três modos), descarte, nota mínima, complementar, pesos aninhados, pesos que não somam 1 e disciplina sem nenhuma nota.
 
 ### Exemplo real: plano de ES1 (sem dados pessoais)
