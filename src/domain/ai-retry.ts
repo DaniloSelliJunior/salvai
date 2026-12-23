@@ -58,6 +58,10 @@ export function decideAfterFailure(
 // loop.
 export const INTERRUPTED_MESSAGE = "A leitura foi interrompida no meio (o app reiniciou).";
 
+// The same count for a reading whose result the database refused (a full
+// disk, say): the processor puts it back in the queue before the next one.
+export const NOT_SAVED_MESSAGE = "A leitura foi interrompida no meio (o app não conseguiu gravar o resultado).";
+
 // The reading needs a provider that is not configured yet (stage 2, step 11).
 export const NOT_CONFIGURED_MESSAGE = "A leitura por IA ainda não está configurada.";
 

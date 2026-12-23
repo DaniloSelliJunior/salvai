@@ -60,22 +60,23 @@ export type ProcessorDeps = {
 export const DEFAULT_LOCK_TTL_MS = 5 * 60_000;
 export const DEFAULT_IDLE_MS = 10_000;
 
-export type StepResult = "locked" | "idle" | "processed" | "lost_lock";
+export type StepResult = "locked" | "idle" | "processed" | "lost_lock" | "save_failed";
 
 export function createAiProcessor(deps: ProcessorDeps) {
   const lockTtlMs = deps.lockTtlMs ?? DEFAULT_LOCK_TTL_MS;
   const idleMs = deps.idleMs ?? DEFAULT_IDLE_MS;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
 
-  const renewLock = () => {
+  const renewLock = (betweenReadings = false) => {
     const lock = acquireAiJobsLock(deps.db, {
       ownerId: deps.ownerId,
       now: deps.now(),
       ttlMs: lockTtlMs,
       random: deps.random(),
+      betweenReadings,
     });
     if (lock.requeued > 0)
-      deps.log(`Processador de IA: trava obtida; ${lock.requeued} leitura(s) interrompida(s) voltaram para a fila.`);
+      deps.log(`Processador de IA: ${lock.fresh ? "trava obtida; " : ""}${lock.requeued} leitura(s) interrompida(s) voltaram para a fila.`);
     if (lock.failed > 0)
       deps.log(`Processador de IA: ${lock.failed} leitura(s) interrompida(s) cinco vezes foram para o cadastro manual.`);
     return lock.held;
@@ -83,7 +84,8 @@ export function createAiProcessor(deps: ProcessorDeps) {
 
   // At most one reading. Exported for the tests, which drive it step by step.
   async function step(): Promise<StepResult> {
-    if (!renewLock()) return "locked";
+    // Also puts back in the queue a reading of ours whose result was not saved.
+    if (!renewLock(true)) return "locked";
     const job = claimNextAiJob(deps.db, deps.ownerId, deps.now());
     if (!job) return "idle";
 
@@ -99,8 +101,15 @@ export function createAiProcessor(deps: ProcessorDeps) {
 
     // Renew before saving: a reading slower than expected must not lose the
     // lock between the call and the save.
-    renewLock();
-    const saved = finishAiJob(deps.db, deps.ownerId, job.id, deps.now(), outcome);
+    let saved: boolean;
+    try {
+      renewLock();
+      saved = finishAiJob(deps.db, deps.ownerId, job.id, deps.now(), outcome);
+    } catch (error) {
+      // Still "running": the next step counts the attempt and requeues it.
+      deps.log(`Processador de IA: o resultado da leitura ${job.id} não pôde ser gravado (${(error as Error)?.name ?? "erro"}).`);
+      return "save_failed";
+    }
     if (!saved) {
       deps.log(`Processador de IA: leitura ${job.id} descartada; outro processador assumiu a trava.`);
       return "lost_lock";
@@ -202,18 +211,17 @@ export function createAiProcessor(deps: ProcessorDeps) {
     deps.log("Processador de IA iniciado.");
     while (!signal.aborted) {
       wakeRequested = false;
-      let result: StepResult;
+      let wait = idleMs;
       try {
-        result = await step();
+        const result = await step();
+        if (result === "processed" || result === "lost_lock") continue;
+        if (result === "locked") wait = Math.min(idleMs * 3, lockTtlMs);
+        if (result === "idle") {
+          const due = nextAiJobDueAt(deps.db);
+          if (due !== null) wait = Math.max(0, Math.min(wait, due - deps.now()));
+        }
       } catch (error) {
         deps.log(`Processador de IA: erro no laço (${(error as Error)?.name ?? "erro"}).`);
-        result = "idle";
-      }
-      if (result === "processed" || result === "lost_lock") continue;
-      let wait = result === "locked" ? Math.min(idleMs * 3, lockTtlMs) : idleMs;
-      if (result === "idle") {
-        const due = nextAiJobDueAt(deps.db);
-        if (due !== null) wait = Math.max(0, Math.min(wait, due - deps.now()));
       }
       if (wakeRequested) continue;
       sleeping = new AbortController();

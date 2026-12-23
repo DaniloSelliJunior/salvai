@@ -395,9 +395,105 @@ describe("AI processor", () => {
       // B's takeover put the reading back in the queue; A's answer was not saved.
       expect(job(created.id)).toMatchObject({ status: "pending", draft: null });
     });
+
+    it("keeps the answer when the lock expired during the call and nobody took it", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      let calls = 0;
+      // The notebook slept for 20 minutes in the middle of the call.
+      const suspended: AiProvider = {
+        async generate() {
+          calls++;
+          clock.now += 20 * 60_000;
+          return scheduleReplies.good;
+        },
+      };
+      expect(await processor(suspended, "A").step()).toBe("processed");
+      expect(job(created.id)).toMatchObject({ status: "awaiting_review", attempts: 0 });
+      expect(calls).toBe(1);
+    });
+  });
+
+  describe("a result that could not be saved", () => {
+    // Refuses to save any result, as a full disk would, until dropped.
+    const breakSaving = () =>
+      db.$client.exec(`CREATE TRIGGER no_save BEFORE UPDATE ON ai_jobs WHEN old.status = 'running' AND new.status <> 'pending'
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+    const fixSaving = () => db.$client.exec("DROP TRIGGER no_save");
+
+    it("goes back to the queue with one more attempt and is read again", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const p = processor(fake(textReply(scheduleReplies.good), textReply(scheduleReplies.good)));
+      breakSaving();
+      expect(await p.step()).toBe("save_failed");
+      expect(job(created.id).status).toBe("running");
+      fixSaving();
+
+      // The same processor, still holding its lock, puts it back in the queue.
+      expect(await p.step()).toBe("idle");
+      expect(job(created.id)).toMatchObject({
+        status: "pending",
+        attempts: 1,
+        errorKind: "network",
+        error: "A leitura foi interrompida no meio (o app não conseguiu gravar o resultado).",
+      });
+      clock.now += 30_000;
+      expect(await p.step()).toBe("processed");
+      expect(job(created.id)).toMatchObject({ status: "awaiting_review", error: null });
+    });
+
+    it("counts in the five attempts, so it never loops spending the quota", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      db.update(aiJobs).set({ attempts: 4 }).where(eq(aiJobs.id, created.id)).run();
+      const p = processor(fake(textReply(scheduleReplies.good)));
+      breakSaving();
+      expect(await p.step()).toBe("save_failed");
+      fixSaving();
+      expect(await p.step()).toBe("idle");
+      expect(job(created.id)).toMatchObject({ status: "failed", attempts: 5 });
+    });
+
+    it("does not hold back the other readings", async () => {
+      const { term } = setup();
+      const stuck = await addJob("schedule", term.id);
+      clock.now += 1000;
+      const next = await addJob("syllabus", term.id);
+      const p = processor(fake(textReply(scheduleReplies.good), textReply(syllabusReplies.good)));
+      breakSaving();
+      await p.step();
+      fixSaving();
+      expect(await p.step()).toBe("processed");
+      expect(job(next.id).status).toBe("awaiting_review");
+      expect(job(stuck.id).status).toBe("pending");
+    });
   });
 
   describe("run loop", () => {
+    it("survives a database error while looking for the next reading", async () => {
+      setup();
+      const controller = new AbortController();
+      const sleeps: number[] = [];
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider: fake(),
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: async (ms) => {
+          sleeps.push(ms);
+          if (sleeps.length === 1) db.$client.exec("ALTER TABLE ai_jobs_away RENAME TO ai_jobs");
+          else controller.abort();
+        },
+        random: () => 0.5,
+        log: (message) => logs.push(message),
+      });
+      db.$client.exec("ALTER TABLE ai_jobs RENAME TO ai_jobs_away");
+      await p.run(controller.signal);
+      expect(sleeps).toEqual([10_000, 10_000]);
+    });
+
     it("processes, sleeps until the next reading is due and stops on abort", async () => {
       const { term } = setup();
       const created = await addJob("schedule", term.id);

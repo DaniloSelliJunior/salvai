@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { INTERRUPTED_MESSAGE, type RetryDecision, decideAfterFailure } from "@/domain/ai-retry";
+import { INTERRUPTED_MESSAGE, NOT_SAVED_MESSAGE, type RetryDecision, decideAfterFailure } from "@/domain/ai-retry";
 import type { Db } from "./open";
 import { type AiJobErrorKind, type AiJobFlow, type AiJobStatus, AI_JOB_ERROR_MAX, aiJobs, materials, processorLocks, terms } from "./schema";
 import type { Tx } from "./lessons";
@@ -14,7 +14,15 @@ export function createAiJob(db: Db, materialId: string, flow: AiJobFlow, now = n
   return db.insert(aiJobs).values({ materialId, flow, createdAt: now, updatedAt: now }).returning().get();
 }
 
-export type LockRequest = { ownerId: string; now: number; ttlMs: number; random?: number };
+export type LockRequest = {
+  ownerId: string;
+  now: number;
+  ttlMs: number;
+  random?: number;
+  // The caller is not reading anything now: a reading still "running" is one
+  // of its own whose result could not be saved.
+  betweenReadings?: boolean;
+};
 
 const lockHeld = (tx: Tx, ownerId: string, now: number) => {
   const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
@@ -26,18 +34,21 @@ const lockHeld = (tx: Tx, ownerId: string, now: number) => {
 // When the lock changes hands, readings left "running" go back to "pending"
 // with one more attempt (5 at most, then "falhou"): whoever was running them
 // is gone. A renewal does not touch them, since the running reading is this
-// processor's own.
+// processor's own, unless it says it is between readings. The owner renews
+// even an expired lock: if nobody took it (the notebook was suspended in the
+// middle of a call), the reading is still its own and its answer counts.
 export function acquireAiJobsLock(
   db: Db,
-  { ownerId, now, ttlMs, random = 0.5 }: LockRequest,
+  { ownerId, now, ttlMs, random = 0.5, betweenReadings = false }: LockRequest,
 ): { held: boolean; fresh: boolean; requeued: number; failed: number } {
   return db.transaction(
     (tx) => {
       const lock = tx.select().from(processorLocks).where(eq(processorLocks.name, AI_JOBS_LOCK)).get();
       const expiresAt = new Date(now + ttlMs);
-      if (lock && lock.ownerId === ownerId && lock.expiresAt.getTime() > now) {
+      if (lock?.ownerId === ownerId) {
         tx.update(processorLocks).set({ expiresAt }).where(eq(processorLocks.name, AI_JOBS_LOCK)).run();
-        return { held: true, fresh: false, requeued: 0, failed: 0 };
+        const counts = betweenReadings ? requeueRunningIn(tx, now, random, NOT_SAVED_MESSAGE) : { requeued: 0, failed: 0 };
+        return { held: true, fresh: false, ...counts };
       }
       if (lock && lock.expiresAt.getTime() > now) return { held: false, fresh: false, requeued: 0, failed: 0 };
 
@@ -48,33 +59,38 @@ export function acquireAiJobsLock(
           set: { ownerId, acquiredAt: new Date(now), expiresAt },
         })
         .run();
-      let requeued = 0;
-      let failed = 0;
-      const interrupted = tx
-        .select({ id: aiJobs.id, attempts: aiJobs.attempts, invalidResponses: aiJobs.invalidResponses })
-        .from(aiJobs)
-        .where(eq(aiJobs.status, "running"))
-        .all();
-      for (const job of interrupted) {
-        const decision = decideAfterFailure(job, "network", now, random);
-        tx.update(aiJobs)
-          .set({
-            status: decision.status,
-            attempts: decision.attempts,
-            nextAttemptAt: decision.nextAttemptAt === null ? null : new Date(decision.nextAttemptAt),
-            errorKind: "network",
-            error: INTERRUPTED_MESSAGE,
-            updatedAt: new Date(now),
-          })
-          .where(eq(aiJobs.id, job.id))
-          .run();
-        if (decision.status === "pending") requeued++;
-        else failed++;
-      }
-      return { held: true, fresh: true, requeued, failed };
+      return { held: true, fresh: true, ...requeueRunningIn(tx, now, random, INTERRUPTED_MESSAGE) };
     },
     { behavior: "immediate" },
   );
+}
+
+// Readings left "running" go back to the queue as one more failed attempt.
+function requeueRunningIn(tx: Tx, now: number, random: number, message: string): { requeued: number; failed: number } {
+  let requeued = 0;
+  let failed = 0;
+  const interrupted = tx
+    .select({ id: aiJobs.id, attempts: aiJobs.attempts, invalidResponses: aiJobs.invalidResponses })
+    .from(aiJobs)
+    .where(eq(aiJobs.status, "running"))
+    .all();
+  for (const job of interrupted) {
+    const decision = decideAfterFailure(job, "network", now, random);
+    tx.update(aiJobs)
+      .set({
+        status: decision.status,
+        attempts: decision.attempts,
+        nextAttemptAt: decision.nextAttemptAt === null ? null : new Date(decision.nextAttemptAt),
+        errorKind: "network",
+        error: message,
+        updatedAt: new Date(now),
+      })
+      .where(eq(aiJobs.id, job.id))
+      .run();
+    if (decision.status === "pending") requeued++;
+    else failed++;
+  }
+  return { requeued, failed };
 }
 
 export function releaseAiJobsLock(db: Db, ownerId: string) {
