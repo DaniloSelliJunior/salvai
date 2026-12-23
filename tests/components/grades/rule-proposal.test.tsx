@@ -36,7 +36,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const assessment = (name: string): EditorAssessment => ({ id: name, name, kind: "exam", role: "regular", ruleKey: null, date: null });
+const assessment = (name: string, weight: number | null = null): EditorAssessment => ({
+  id: name, name, kind: "exam", role: "regular", ruleKey: null, date: null, weight,
+});
 const DEFAULT = defaultGradingRule([{ id: "P1", name: "P1", weight: 1 }]);
 const PLAN = { text: "Média = 0,6·P1 + 0,4·Listas", page: 2, materialId: "m" };
 const show = (props: Partial<React.ComponentProps<typeof RuleEditor>> = {}) =>
@@ -47,7 +49,7 @@ const show = (props: Partial<React.ComponentProps<typeof RuleEditor>> = {}) =>
       rule={DEFAULT}
       isDefaultRule
       savedRuleInvalid={false}
-      assessments={["P1", "Lista 1", "Lista 2"].map(assessment)}
+      assessments={["P1", "Lista 1", "Lista 2"].map((name) => assessment(name))}
       minimumAttendance={null}
       planRule={PLAN}
       {...props}
@@ -185,6 +187,7 @@ describe("the proposal", () => {
     expect(save).not.toHaveBeenCalled(); // the mode of the substitute is missing
     await click(button("Prova que faltei"));
     await click(button("Salvar regra"));
+    await click(button("Salvar mesmo assim")); // no assessment is linked to "Listas"
     expect(save).toHaveBeenCalledTimes(1);
     const [courseId, { rule, links }] = save.mock.calls[0] as [string, { rule: { passingGrade: number; components: { id: string }[] }; links: { leafLinks: object } }];
     expect([courseId, rule.passingGrade]).toEqual(["c", 5]);
@@ -193,7 +196,7 @@ describe("the proposal", () => {
 
   it("fills every part of a full rule", async () => {
     propose.mockResolvedValue(proposed(response(JSON.parse(gradingRuleReplies.good))));
-    show({ minimumAttendance: 0.75, assessments: ["P1", "P2", "Lista 1", "Lista 2"].map(assessment) });
+    show({ minimumAttendance: 0.75, assessments: ["P1", "P2", "Lista 1", "Lista 2"].map((name) => assessment(name)) });
     await click(button(PROPOSE));
     expect(flags()).toBe(0);
     await click(button("Salvar regra"));
@@ -241,5 +244,69 @@ describe("the question before replacing", () => {
     show();
     await click(button(PROPOSE));
     expect(dialog()).toBeNull();
+  });
+});
+
+describe('saving with "Confira" still on the screen', () => {
+  // Everything that would stop the save is solved; what is left is a warning.
+  async function ready(props: Parameters<typeof show>[0] = {}) {
+    show(props);
+    await click(button(PROPOSE));
+    type(field("Peso (%)", component("Listas")), "40");
+    await click(button("Prova que faltei"));
+  }
+
+  it("asks first, with how many fields and what stays out of the average", async () => {
+    await ready({ assessments: [assessment("P1"), assessment("Lista 1", 0.4), assessment("Lista 2")] });
+    expect(flags()).toBe(1);
+    await click(button("Salvar regra"));
+    expect(save).not.toHaveBeenCalled();
+    expect(dialog()!.textContent).toContain("Salvar com 1 campo por conferir?");
+    expect(dialog()!.textContent).toContain('"Lista 1" (peso 40%) e "Lista 2" vão ficar fora da média.');
+    await click(button("Salvar mesmo assim"));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
+  });
+
+  it("'Voltar e conferir' has the focus and goes to the first field to check", async () => {
+    propose.mockResolvedValue(proposed(response({ ...PROPOSAL, scaleText: null })));
+    await ready({ assessments: [assessment("P1"), assessment("Trabalho em grupo", 0.4)] });
+    await click(button("Salvar regra"));
+    expect(dialog()!.textContent).toContain("Salvar com 2 campos por conferir?");
+    expect(dialog()!.textContent).toContain('"Trabalho em grupo" (peso 40%) vai ficar fora da média.');
+    await vi.waitFor(() => expect(document.activeElement).toBe(button("Voltar e conferir")));
+    await click(button("Voltar e conferir"));
+    expect(dialog()).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement).toBe(field("Notas de 0 a")));
+  });
+
+  it("goes to the button that links when the first one is about the assessments", async () => {
+    await ready();
+    await click(button("Salvar regra"));
+    await click(button("Voltar e conferir"));
+    await vi.waitFor(() => expect(document.activeElement).toBe(button("Ligar avaliação", component("Listas"))));
+  });
+
+  it("counts only the flags on the screen, and says nothing of the average when all are in", async () => {
+    propose.mockResolvedValue(proposed(response({
+      components: [{ name: "P1", weightText: "100%" }],
+      recovery: { requiresAttendance: false },
+      passingText: "6,0",
+    })));
+    show({ assessments: [assessment("P1")] });
+    await click(button(PROPOSE));
+    expect(flags()).toBe(3);
+    await click(screen.getByRole("switch", { name: "A disciplina tem recuperação" })); // its two flags leave with it
+    await click(button("Salvar regra"));
+    expect(dialog()!.textContent).toContain("Salvar com 1 campo por conferir?");
+    expect(dialog()!.textContent).not.toContain("fora da média");
+  });
+
+  it("does not ask when nothing is left to check, even with an assessment out of the rule", async () => {
+    show({ assessments: [assessment("P1"), assessment("P2")] });
+    await click(button("Salvar regra"));
+    expect(dialog()).toBeNull();
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

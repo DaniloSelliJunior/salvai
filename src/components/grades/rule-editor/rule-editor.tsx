@@ -7,9 +7,10 @@ import { ArrowLeft, CircleCheck, ListChecks, Plus, SlidersHorizontal, TriangleAl
 import { saveGradingRuleWithLinksAction } from "@/actions/grades";
 import type { GradingRuleResponse } from "@/ai/grading-rule";
 import { FieldError } from "@/components/forms/field";
+import { StayDialog } from "@/components/forms/stay-dialog";
 import { ComponentRow } from "@/components/grades/rule-editor/component-row";
 import { RecoveryCard, SubstituteCard } from "@/components/grades/rule-editor/exam-cards";
-import { EditorCard, EditorField } from "@/components/grades/rule-editor/fields";
+import { EditorCard, EditorField, flaggedControl, flaggedTitles } from "@/components/grades/rule-editor/fields";
 import { PlanText } from "@/components/grades/rule-editor/plan-text";
 import { ProposalNotice } from "@/components/grades/rule-editor/proposal-notice";
 import { NOTICE, type PlanRuleText } from "@/components/grades/rule-source";
@@ -25,6 +26,7 @@ import {
   initialEditorState,
   linkAssessment,
   outsideAssessments,
+  outsideText,
   removeComponent,
   unlinkItem,
   updateComponent,
@@ -74,6 +76,9 @@ export function RuleEditor({
   const [tries, setTries] = useState(0);
   const [refused, setRefused] = useState<EditorErrors>({}); // by the server
   const [pending, startTransition] = useTransition();
+  // "Salvar com N campos por conferir?"; N stays while the dialog closes.
+  const [asking, setAsking] = useState({ open: false, count: 0 });
+  const goesToFlag = useRef(false);
 
   const result = editorToRule(state, { assessments, minimumAttendance });
   const errors = tries > 0 && !result.ok ? result.errors : refused;
@@ -104,9 +109,11 @@ export function RuleEditor({
     else first?.scrollIntoView?.({ block: "center" });
   }, [tries]);
 
-  function save() {
+  function save(unchecked = false) {
     if (!result.ok) return setTries((count) => count + 1);
     setTries(0);
+    const count = flaggedTitles(form.current).length;
+    if (count > 0 && !unchecked) return setAsking({ open: true, count });
     const { rule, links } = result;
     startTransition(async () => {
       try {
@@ -250,6 +257,27 @@ export function RuleEditor({
           {pending ? "Salvando…" : "Salvar regra"}
         </Button>
       </div>
+
+      <StayDialog
+        open={asking.open}
+        title={`Salvar com ${asking.count} ${asking.count === 1 ? "campo" : "campos"} por conferir?`}
+        description={outsideText(outside)}
+        stay="Voltar e conferir"
+        go="Salvar mesmo assim"
+        onStay={(byButton) => {
+          goesToFlag.current = byButton;
+          setAsking((now) => ({ ...now, open: false }));
+        }}
+        onGo={() => {
+          goesToFlag.current = false;
+          setAsking((now) => ({ ...now, open: false }));
+          save(true);
+        }}
+        finalFocus={() => {
+          const first = goesToFlag.current && flaggedTitles(form.current)[0];
+          return first ? flaggedControl(first) : true;
+        }}
+      />
     </form>
   );
 }

@@ -26,6 +26,7 @@ const assessment = (id: string, values: Partial<EditorAssessment> = {}): EditorA
   kind: "exam",
   role: "regular",
   ruleKey: null,
+  weight: null,
   date: null,
   ...values,
 });

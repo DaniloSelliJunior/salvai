@@ -23,7 +23,7 @@ export default async function GradingRulePage({ params }: PageProps<"/terms/[ter
         rule={found.rule}
         isDefaultRule={found.isDefaultRule}
         savedRuleInvalid={found.savedRuleInvalid}
-        assessments={found.assessments.map(({ id, name, kind, role, ruleKey, date }) => ({ id, name, kind, role, ruleKey, date }))}
+        assessments={found.assessments.map(({ id, name, kind, role, ruleKey, date, weight }) => ({ id, name, kind, role, ruleKey, date, weight }))}
         minimumAttendance={found.minimumAttendance}
         planRule={found.planRule}
       />

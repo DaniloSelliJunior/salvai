@@ -11,6 +11,7 @@ const assessment = (name: string, values: Partial<EditorAssessment> = {}): Edito
   kind: "exam",
   role: "regular",
   ruleKey: null,
+  weight: null,
   date: null,
   ...values,
 });

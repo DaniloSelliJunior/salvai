@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const assessment = (id: string, values: Partial<EditorAssessment> = {}): EditorAssessment => ({
-  id, name: id, kind: "exam", role: "regular", ruleKey: null, date: null, ...values,
+  id, name: id, kind: "exam", role: "regular", ruleKey: null, date: null, weight: null, ...values,
 });
 const LIST = [
   assessment("P1", { date: "2026-10-02" }),

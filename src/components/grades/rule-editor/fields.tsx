@@ -61,7 +61,7 @@ export const flagBox = (flag: string | undefined, className?: string) =>
 // field below its neighbours.
 export function FlagTitle({ flag, children }: { flag?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+    <div tabIndex={flag ? -1 : undefined} data-flagged={flag ? "" : undefined} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 outline-none">
       {children}
       {flag && (
         <Badge variant="uncertain" className="border-highlight-edge sm:-my-1.5">
@@ -71,6 +71,20 @@ export function FlagTitle({ flag, children }: { flag?: string; children: React.R
       )}
     </div>
   );
+}
+
+// The titles with "Confira" on the screen now. A flag of a part that is
+// closed (a recovery turned off) is not there, so it does not count.
+export const flaggedTitles = (form: HTMLElement | null) => [...(form?.querySelectorAll<HTMLElement>("[data-flagged]") ?? [])];
+
+// Where the student changes a flagged field: the closest control around its
+// title, or the title itself when that control is disabled.
+export function flaggedControl(title: HTMLElement): HTMLElement {
+  for (let box = title.parentElement; box; box = box.parentElement) {
+    const control = box.querySelector<HTMLButtonElement | HTMLInputElement>("input, [aria-haspopup]") ?? box.querySelector("button");
+    if (control) return control.disabled ? title : control;
+  }
+  return title;
 }
 
 export function FlagText({ id, flag }: { id?: string; flag?: string }) {

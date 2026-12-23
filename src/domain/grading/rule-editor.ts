@@ -1,4 +1,5 @@
 import type { AssessmentKind } from "../schemas";
+import { gradePercent, nameList } from "./compute-grades";
 import { gradeInputText, gradeRangeMessage } from "./grade-text";
 import { type GradingRule, gradingRuleSchema, leafIds } from "./rule";
 import { type GradedAssessment, leafIdOf } from "./to-grades";
@@ -10,8 +11,7 @@ import { type GradedAssessment, leafIdOf } from "./to-grades";
 // leaf by rule_key. The substitute and the complementary exam have no leaf:
 // toGrades() finds them by their role.
 
-export type EditorAssessment = Pick<GradedAssessment, "id" | "role" | "ruleKey"> & {
-  name: string;
+export type EditorAssessment = Pick<GradedAssessment, "id" | "name" | "weight" | "role" | "ruleKey"> & {
   kind: AssessmentKind;
   date: string | null;
 };
@@ -244,6 +244,13 @@ export function outsideAssessments<T extends { id: string }>(state: EditorState,
   if (state.substitute.on) used.add(state.substitute.assessmentId);
   if (state.complementary.on) used.add(state.complementary.assessmentId);
   return assessments.filter((assessment) => !used.has(assessment.id));
+}
+
+// What saving leaves out of the average, with the weight the assessment has.
+export function outsideText(outside: readonly EditorAssessment[]): string | undefined {
+  if (outside.length === 0) return undefined;
+  const names = outside.map(({ name, weight }) => `"${name}"${weight === null ? "" : ` (peso ${gradePercent(weight)})`}`);
+  return `${nameList(names)} ${outside.length === 1 ? "vai" : "vão"} ficar fora da média.`;
 }
 
 // The rule carries a copy of the minimum attendance of the course; true when
