@@ -168,7 +168,7 @@ Na primeira versão, **só no notebook do autor**: o app é iniciado por um coma
 - **Nunca publicar na internet sem login.** Quem achasse o endereço veria os documentos e gastaria a cota de IA.
 - **Login e HTTPS ainda serão feitos, na etapa 10**, junto com a hospedagem e os colegas. Rodando só em `localhost`, não são necessários.
 - **Aceitar conexões só do próprio notebook** (`next dev -H 127.0.0.1` e o equivalente em `next start`), já nos scripts do `package.json`. Importa principalmente na rede da faculdade.
-- **Fazer cópia da pasta `data/`.** Ela fica fora do Git. Enquanto não houver exportação pelo app, copiar à mão.
+- **Fazer cópia da pasta `data/`.** Ela fica fora do Git. Enquanto não houver exportação pelo app, copiar à mão, **com o app parado**: em modo WAL, as últimas gravações podem estar no `salvai.db-wal`, e copiar com o app aberto pode dar uma cópia incompleta.
 - **A pasta `data/` precisa de um sistema de arquivos com hard links** (ext4, btrfs, XFS, APFS, NTFS). FAT e exFAT, comuns em pendrives e cartões, não servem: o armazenamento usa `link()` para gravar com segurança e mostra uma mensagem clara se não puder.
 - **Vercel e hospedagens sem disco persistente não servem para este desenho:** o app usa SQLite e uma pasta local.
 

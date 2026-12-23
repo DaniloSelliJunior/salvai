@@ -49,7 +49,7 @@ Depois de um `git pull` que traga migração, rode `npm run db:migrate` de novo 
 
 Para a versão otimizada: `npm run build` e depois `npm start`. Testes: `npm test`. A lista completa de comandos está na seção 6 do [AGENTS.md](AGENTS.md).
 
-Banco e arquivos enviados ficam em `data/`, fora do Git. Copie essa pasta de vez em quando: é a sua cópia de segurança até existir a exportação pelo app.
+Banco e arquivos enviados ficam em `data/`, fora do Git. Copie essa pasta de vez em quando: é a sua cópia de segurança até existir a exportação pelo app. **Pare o app antes de copiar** (`Ctrl+C` no terminal onde ele roda): com o app aberto, o que foi gravado por último pode estar num arquivo à parte (`salvai.db-wal`), e a cópia pode sair incompleta. Copie a pasta inteira, não só o `salvai.db`.
 
 ## Roteiro: enviar, reiniciar, abrir
 
