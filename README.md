@@ -2,22 +2,35 @@
 
 O amigo nerd que te salva antes da prova.
 
-Salvaí é um aplicativo web de estudos: o estudante envia os arquivos da faculdade (horário, plano de ensino, slides, listas, provas) e a IA organiza tudo por semestre e disciplina. Nada é salvo sem o estudante confirmar.
+Salvaí é um aplicativo web de estudos: o estudante guarda os arquivos da faculdade por semestre e disciplina, e a IA lê o horário e o plano de ensino para montar o calendário e as avaliações. Nada do que a IA lê é salvo sem o estudante confirmar.
 
-**Status:** etapa 1 de 10 pronta; etapa 2 pronta e conferida com um semestre real; etapa 3 (notas e presença) em andamento: cada disciplina tem as abas Visão geral, Notas (média, situação e quanto falta) e Presença (aula a aula); o editor da regra de média aceita uma proposta da IA, que só vale depois de conferida e salva. Já dá para criar semestres e disciplinas, enviar PDFs e imagens e abri-los depois, montar o horário e as avaliações à mão, ver o calendário e pedir à IA (Gemini) que leia o horário ou o plano de ensino, com revisão antes de salvar.
+**Status:** etapas 1 a 3 de 10 prontas (base, calendário, notas e presença). A próxima é a etapa 4, com os tópicos e a história da matéria, que ainda não começou.
 
-## O que a primeira versão vai fazer
+## O que já dá para fazer
 
-- Organizar materiais por semestre e disciplina
-- Montar o calendário de aulas e provas a partir do horário e do plano de ensino
-- Calcular a média e quanto falta para passar
+- Criar semestres e disciplinas, enviar PDFs e imagens (até 20 MB) e abri-los depois
+- Pedir à IA (Gemini) que leia o print do horário ou o plano de ensino, e revisar tudo com o arquivo ao lado antes de salvar
+- Ver aulas, provas, trabalhos e feriados no calendário, por semana e por mês
+- Lançar notas e ver a média, a situação e quanto falta para passar
+- Montar a regra de média da disciplina (pesos, nota mínima, descarte, substitutiva e recuperação), à mão ou a partir de uma proposta da IA, que só vale depois de conferida e salva
+- Simular as notas que faltam, sem salvar nada
+- Marcar a presença aula a aula e ver quantas horas ainda dá para faltar
+
+Tudo tem cadastro manual: o app funciona sem IA.
+
+## O que ainda não existe
+
+Previsto para as próximas etapas da primeira versão:
+
 - Contar a história da matéria, aula a aula
 - Mostrar os tópicos em um mapa mental clicável
 - Tirar dúvidas citando o arquivo e a página, e resolver listas para praticar
 
+Também não há login, exportação dos dados nem a tela "Hoje".
+
 ## Stack
 
-TypeScript, Next.js, Tailwind CSS, shadcn/ui, SQLite com Drizzle ORM, React Flow, FullCalendar, Zod e Vitest. O provedor de IA fica atrás de uma interface própria, para poder ser trocado.
+TypeScript, Next.js, Tailwind CSS, shadcn/ui, SQLite com Drizzle ORM, Zod e Vitest. O provedor de IA fica atrás de uma interface própria, para poder ser trocado.
 
 ## Como rodar
 
@@ -44,7 +57,7 @@ Confere o critério de pronto da etapa 1: um arquivo enviado aparece na discipli
 
 1. Com o banco migrado, rode `npm run dev` e abra http://127.0.0.1:3000. Sem semestre, o app abre "Novo semestre".
 2. Crie o semestre (ex.: nome `2026/2`, início 03/08/2026, fim 18/12/2026). A página do semestre abre.
-3. No menu lateral, clique em **+ Disciplina** e crie `Cálculo I`. A disciplina aparece no menu com a bolinha de cor, e a página dela abre.
+3. No menu lateral, clique em **+ Disciplina** e crie `Cálculo I`. A disciplina aparece no menu com um selo colorido com as iniciais, e a página dela abre.
 4. Clique em **Enviar arquivo**, escolha um PDF ou uma imagem (JPEG, PNG ou WebP, até 20 MB) e clique em **Enviar**. O arquivo aparece em "Materiais".
 5. Envie o mesmo arquivo de novo: o app avisa que ele já foi enviado e pergunta se envia mesmo assim. Clique em **Não enviar**.
 6. No terminal, pare o servidor com `Ctrl+C` e rode `npm run dev` de novo.

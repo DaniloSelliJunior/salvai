@@ -2,7 +2,7 @@
 
 Instruções e especificação para quem (pessoa ou agente de IA) for desenvolver este repositório. Este arquivo é a fonte da verdade do projeto.
 
-**Estado atual:** etapa 1 (base) pronta: semestres, disciplinas e envio de arquivos. Etapa 2 (calendário) pronta em 20/12/2026: o autor montou um semestre real com horário e planos, só corrigindo detalhes (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença) em andamento: regras (passos 1 a 4b), telas de notas e de presença (passo 5, parte 1, e passo 6), abas, editor da regra de média, "Propor regra com IA" e "Simular nota" prontos; falta a aprovação do autor para fechar a etapa ("Etapa 3 em detalhe", seção 13).
+**Estado atual:** etapas 1 a 3 prontas e aprovadas pelo autor. Etapa 1 (base): semestres, disciplinas e envio de arquivos. Etapa 2 (calendário), em 20/12/2026: leitura do horário e do plano com revisão, e o calendário (resultado no fim da etapa 2, seção 13). Etapa 3 (notas e presença), aprovada em 23/12/2026: abas da disciplina, notas, média e "quanto preciso", editor da regra de média, "Propor regra com IA", "Simular nota" e presença aula a aula (fim da etapa 3, seção 13). A etapa 4 (tópicos e história da matéria) não começou: tópicos, mapa mental, chat, listas, história e a tela "Hoje" ainda não existem no app.
 
 ## 1. Como trabalhar neste repositório
 
@@ -84,8 +84,8 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 | --- | --- | --- |
 | Aplicação | Next.js (React) + TypeScript | Telas e rotas de servidor no mesmo projeto |
 | Interface | Tailwind CSS + shadcn/ui | Componentes prontos e consistentes |
-| Mapa mental | React Flow (`@xyflow/react`, MIT) + dagre | Nós clicáveis e arrastáveis, com posicionamento automático |
-| Calendário | FullCalendar, plugins padrão (MIT) | Visões de mês e semana |
+| Mapa mental | React Flow (`@xyflow/react`, MIT) + dagre, previstos para a etapa 5 e ainda não instalados | Nós clicáveis e arrastáveis, com posicionamento automático |
+| Calendário | Componentes próprios (`src/components/calendar/`), com a montagem em funções puras (seção 7.5); sem FullCalendar | Visões de mês e semana sem dependência nova |
 | Banco | SQLite + Drizzle ORM, driver better-sqlite3 | Arquivo local, sem servidor para configurar |
 | Arquivos | Pasta local | Basta para um usuário |
 | IA | Interface própria; começar pela camada gratuita do Gemini | Lê PDF e imagem; permite trocar de provedor |
@@ -274,7 +274,9 @@ Requisitos: Node 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` s
 
 ## 7. Telas
 
-Navegação: menu lateral com o semestre atual, suas disciplinas, o calendário e o botão de envio. Os desenhos mostram conteúdo e posição, não o visual final.
+Navegação: menu lateral com o semestre atual, suas disciplinas e o calendário; o botão de envio fica no cabeçalho do semestre e da disciplina. Os desenhos mostram conteúdo e posição, não o visual final.
+
+**O que já existe:** novo semestre (7.2, só com nome e datas), envio e revisão (7.3), disciplina (7.4), calendário (7.5) e notas com presença (7.6). **Ainda não existem:** "Hoje" (7.1; o item do menu fica desativado, com "em breve"), mapa mental (7.7), chat e prática (7.8) e história da matéria (7.9).
 
 **Semestre atual:** por padrão, o semestre cujo período contém a data de hoje; se mais de um contiver (sobreposição é permitida), vale o de início mais recente; se nenhum contiver, o de início mais recente entre todos. O seletor do menu pode trocar.
 
@@ -310,7 +312,7 @@ Nome [2027/1]   Início [__/__]   Fim [__/__]
                                           [ Ler com IA ]
 ```
 
-Sem calendário acadêmico, feriados são cadastrados à mão, na tela Calendário (7.5), um a um ou pelo botão "Adicionar feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
+Hoje a tela tem só o nome e as datas. O print do horário é enviado depois, na página do semestre ("Enviar arquivo" e "Ler horário"), e a leitura do calendário acadêmico não existe: feriados são cadastrados à mão, na tela Calendário (7.5), um a um ou pelo botão "Feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
 
 ### 7.3 Envio e revisão
 
@@ -807,7 +809,7 @@ Cada etapa termina com algo utilizável.
 | Etapa | Entrega | Pronta quando |
 | --- | --- | --- |
 | 1. Base | Semestres, disciplinas, envio de arquivos | Um arquivo enviado aparece na disciplina após reiniciar o app |
-| 2. Calendário | Leitura de horário e plano, tela de revisão, lista de aulas e avaliações por semana (a tela de calendário 7.5 fica para depois) | Um semestre real é montado só corrigindo detalhes |
+| 2. Calendário | Leitura de horário e plano, tela de revisão, calendário com semana e mês (seção 7.5) | Um semestre real é montado só corrigindo detalhes |
 | 3. Notas | Formulário, média, "quanto preciso", presença por aula (seção 9) | Testes cobrem substitutiva, descarte, mínimo e recuperação |
 | 4. Tópicos | Tópicos ligados aos materiais e história da matéria | Clicar no tópico abre o material na página certa |
 | 5. Mapa mental | Visão em mapa com painel lateral | Edições e posições persistem |
@@ -1000,7 +1002,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
 
 ### Etapa 3 em detalhe
 
-Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depois de um protótipo aprovado pelo autor.
+Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passos 6 a 11) vieram depois, a partir de protótipos aprovados pelo autor.
 
 1. **Banco** (feito em 21/12/2026): migração `0006_stage3_grades_attendance`, só com colunas novas, todas opcionais, menos `missed`.
    - **`courses`:** `workload_hours` (inteiro, maior que 0), `minimum_attendance` (0 a 1) e `grading_rule` (JSON; o banco só confere que é JSON, e o formato é do Zod).
@@ -1056,8 +1058,10 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
    - **Domínio** `simulation.ts`: os campos, as notas digitadas como entrada do `buildGradesView()` e a frase do resultado. O resumo passou a dizer se a média está fechada (`complete`).
    - **Tela:** `GradeSimulation` (no navegador) recebe a lista real pronta do servidor. A mesma `GradesTable` serve aos dois modos (`simulation`), e a conta virou um componente comum (`Calculation`).
 
-**Pendências para os passos 5 a 9 (telas),** além das perguntas da seção 15:
-- **Presença na tela "Hoje"** (seção 15).
+**Etapa 3 fechada (23/12/2026).**
+- **Critério "Pronta quando":** os testes de `tests/domain/grading/` cobrem substitutiva (os três modos), descarte, nota mínima e recuperação, e o autor aprovou a etapa.
+- **O que ficou para depois:** marcar a presença na tela "Hoje", que ainda não existe (seção 15).
+- **Ainda sem medição real:** a carga horária no `ai:measure` e a proposta da regra (`--regras`) nunca foram medidas com um modelo de verdade (seção 11).
 
 ## 14. Decisões tomadas
 
@@ -1115,7 +1119,7 @@ Primeiro as regras, sem telas (passos 1 a 4); as telas (passos 5 a 8) vêm depoi
 | Feriados nacionais calculados no código (fixos por lei e móveis pela Páscoa), com confirmação antes de gravar | Dispensa digitar os mesmos feriados todo semestre, sem API externa; o estudante desmarca o que não vale |
 | Carnaval e Corpus Christi oferecidos desmarcados, como "ponto facultativo" | Não são feriados por lei federal, mas muitas faculdades não têm aula; o estudante decide |
 | Feriado nacional numa data que já tem feriado é ignorado, qualquer que seja o nome | A aula daquele dia já saiu; dois feriados no mesmo dia só repetiriam a lista |
-| Sem FullCalendar na etapa 2: lista de aulas e avaliações por semana; a tela 7.5 fica para depois | Entrega o que a US03 pede sem dependência nova |
+| Sem FullCalendar: primeiro uma lista por semana, depois a tela 7.5 com componentes próprios | Entrega o que a US03 pede sem dependência nova |
 | Processador dentro do servidor do Next (`instrumentation.ts`) | Um comando só para rodar o app |
 | Tentativas: 429, rede ou servidor contam nas 5, espera crescente até 15 min; resposta inválida tem uma nova tentativa e vai para o cadastro manual | Respeita o limite gratuito sem esconder resposta ruim |
 | Sem biblioteca de PDF na etapa 2: página citada só como referência; `[!]` marca página ausente | Conferir a página depende da extração de texto (etapa 4 ou 6) |
@@ -1264,7 +1268,7 @@ Ideias do autor para etapas futuras, **sem nada implementado**. Detalhar com ele
 | --- | --- |
 | **Presença por aula**, já decidida: regras em "Presença" (seção 9) | 3 |
 | **Notas por avaliação e média**, como já previsto (US06 e US07) | 3 |
-| **Tela "Hoje":** botões rápidos para marcar a presença das aulas do dia e a lista de "aulas sem marcar" | com a tela "Hoje" (seção 16), depois da presença da etapa 3 |
+| **Tela "Hoje":** botões rápidos para marcar a presença das aulas do dia e a lista de "aulas sem marcar" | com a tela "Hoje" (seção 16), ainda sem etapa definida |
 | **Tópicos do plano de ensino** (a estrutura da matéria) e **mapa mental**, como já previsto | 4 e 5 |
 | **Extração de texto do PDF no código** (sem IA), para ler o conteúdo dos materiais e conferir as páginas citadas | 4 |
 | **Provedor de texto de reserva** (Groq ou Mistral, pela interface compatível com a da OpenAI), para quando o Gemini estiver sem cota: recebe o texto extraído, não o arquivo. **Só para arquivos de conteúdo, nunca para a imagem do horário** (sem texto para extrair). Exige dizer a dependência e a privacidade de cada provedor antes | 4 |
@@ -1348,7 +1352,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 | Revisão da leitura, ao lado do título (`PageHeader before`) | `ideia` | 130 / 72 |
 | Leitura confirmada: aviso verde depois do Confirmar (`ConfirmedNotice`) e leitura já concluída | `positivo` | 96 / 64 no aviso; 120 / 100 na leitura concluída |
 | Semestre totalmente configurado | `comemorando` | **pendente** (abaixo) |
-| Etapa 3 | `correndo` e `formatura` | reservadas, ainda sem uso |
+| Nenhuma (reservadas na etapa 3) | `correndo` e `formatura` | sem uso |
 
 - **Pendente:** `comemorando` aparece uma vez só, quando o semestre fica totalmente configurado. Isso exige guardar que já foi mostrado (estado novo, no banco ou no navegador) e definir o que é "totalmente configurado" (disciplinas, horários, planos lidos?). A pose está pronta no componente; decidir com o autor antes de usar.
 - **Pendente:** a página 404 é a padrão do Next, em inglês ("This page could not be found"). Uma `not-found.tsx` em português, com ou sem Toni, fica para quando o autor decidir a pose.
