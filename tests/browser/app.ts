@@ -50,11 +50,14 @@ async function startApp(settings: Record<string, string>): Promise<Server> {
     app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], { env });
     for (const output of [app.stdout, app.stderr]) output?.on("data", (text) => (log += text));
     // The first page starts the AI processor too, and its first line says
-    // which provider it has: nothing goes on with a real one.
+    // which provider it has: nothing goes on with a real one. Without a
+    // provider (settings with AI_PROVIDER empty) it names none.
     await expect(async () => {
       if (app?.exitCode !== null) throw new Error(`O app não subiu. Rode "npm run build" antes.\n${log}`);
       expect((await fetch(`${url}/terms/new`)).status).toBe(200);
-      expect(log).toContain("provedor de demonstração");
+      expect(log).toContain("Processador de IA iniciado");
+      expect(log.includes("provedor de demonstração")).toBe(env.AI_PROVIDER === "fake");
+      expect(log).not.toContain("Gemini");
     }).toPass({ timeout: 20_000 });
     return { url, log: () => log, stop };
   } catch (error) {

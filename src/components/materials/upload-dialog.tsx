@@ -38,7 +38,7 @@ import { AI_MAX_FILE_BYTES } from "@/domain/ai-reading";
 import { TERM_WIDE, TERM_WIDE_LABEL } from "@/domain/material-place";
 import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ReadingChoice, type ReadingChoiceValue } from "./reading-choice";
+import { ReadingChoice, type ReadingChoiceValue, ReadingOff } from "./reading-choice";
 
 // Where to go after a 201: the reading screen when the upload created a
 // reading (stage 2, step 11), nowhere otherwise.
@@ -62,20 +62,23 @@ const submitLabel: Record<ReadingChoiceValue, string> = {
   syllabus: "Enviar e ler plano",
 };
 
-// The yellow "Enviar arquivo" button and its dialog. Sends the file to
+// The "Enviar arquivo" button and its dialog. Sends the file to
 // POST /api/materials, optionally asking for an AI reading ("Ler horário",
 // "Ler plano"). The server decides what to ask, and the dialog resends with
 // the answer: 409 ai_privacy_required shows the privacy notice (first
 // reading only) and resends with acceptAiPrivacy=true; 409 duplicate asks
 // before resending with allowDuplicate=true. Each resend keeps the earlier
-// answers.
+// answers. Without an AI provider the dialog says so before anything is sent,
+// and only stores the file.
 export function UploadDialog({
   termId,
   courses,
+  aiConfigured,
   defaultCourseId,
 }: {
   termId: string;
   courses: { id: string; name: string }[];
+  aiConfigured: boolean;
   defaultCourseId?: string;
 }) {
   const router = useRouter();
@@ -281,12 +284,16 @@ export function UploadDialog({
               <FieldError id="upload-error" message={error} />
             </div>
 
-            <ReadingChoice value={flow} onChange={setFlow} fileSize={chosen?.size} />
+            {aiConfigured ? (
+              <ReadingChoice value={flow} onChange={setFlow} fileSize={chosen?.size} />
+            ) : (
+              <ReadingOff />
+            )}
 
             <DialogFooter>
               <Button type="submit" disabled={pending} className="w-full sm:w-auto">
                 <Upload />
-                {pending ? "Enviando…" : submitLabel[flow]}
+                {pending ? "Enviando…" : aiConfigured ? submitLabel[flow] : "Só guardar o arquivo"}
               </Button>
             </DialogFooter>
           </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Check, ClipboardList, Info, Save } from "lucide-react";
+import { CalendarClock, Check, ClipboardList, Info, PowerOff, Save } from "lucide-react";
 import { choiceStyle } from "@/components/forms/choice-style";
 import { AI_MAX_FILE_BYTES, type ReadingFlow, TOO_LARGE_FOR_AI_MESSAGE } from "@/domain/ai-reading";
 
@@ -68,5 +68,20 @@ export function ReadingChoice({
         </p>
       )}
     </fieldset>
+  );
+}
+
+// In the place of the choice, when no AI provider is configured.
+export function ReadingOff() {
+  return (
+    <div className="flex items-start gap-3 rounded-[16px] border-2 border-border bg-muted px-4 py-3">
+      <PowerOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="grid gap-0.5">
+        <p className="font-semibold">A leitura por IA está desligada</p>
+        <p className="text-sm text-muted-foreground">
+          Falta configurar a chave. O README explica como. O arquivo será guardado mesmo assim.
+        </p>
+      </div>
+    </div>
   );
 }

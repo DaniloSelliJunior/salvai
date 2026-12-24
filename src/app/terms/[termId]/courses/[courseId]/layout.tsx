@@ -5,6 +5,7 @@ import { CourseEditor } from "@/components/courses/course-editor";
 import { CourseTabs } from "@/components/courses/course-tabs";
 import { PageHeader } from "@/components/layout/page-header";
 import { UploadDialog } from "@/components/materials/upload-dialog";
+import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { courseContents } from "@/db/course-edits";
 import { findUserCourse, listTermCourses } from "@/db/terms";
@@ -37,7 +38,7 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/t
               course={{ id: course.id, name: course.name, professor: course.professor }}
               contents={courseContents(db, course.id)}
             />
-            <UploadDialog termId={termId} courses={courses} defaultCourseId={course.id} />
+            <UploadDialog termId={termId} courses={courses} aiConfigured={aiConfigured()} defaultCourseId={course.id} />
           </>
         }
       />

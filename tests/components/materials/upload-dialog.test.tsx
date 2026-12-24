@@ -27,7 +27,7 @@ const created = (aiJob: { id: string } | null) =>
   new Response(JSON.stringify({ material: { id: "m1" }, aiJob }), { status: 201 });
 
 async function upload(choice: "Só guardar" | "Ler plano") {
-  render(<UploadDialog termId={TERM} courses={[{ id: "c1", name: "Cálculo I" }] as never} defaultCourseId="c1" />);
+  render(<UploadDialog aiConfigured termId={TERM} courses={[{ id: "c1", name: "Cálculo I" }] as never} defaultCourseId="c1" />);
   fireEvent.click(screen.getByRole("button", { name: /Enviar arquivo/ }));
   const file = new File(["%PDF-1.4"], "plano.pdf", { type: "application/pdf" });
   fireEvent.change(await screen.findByLabelText("Arquivo"), { target: { files: [file] } });
@@ -70,9 +70,27 @@ describe("after the upload", () => {
 });
 
 it("a long course name cannot widen the dialog on a phone", async () => {
-  render(<UploadDialog termId={TERM} courses={[{ id: "c1", name: "Algoritmos e Estruturas de Dados Avançadas" }] as never} defaultCourseId="c1" />);
+  render(<UploadDialog aiConfigured termId={TERM} courses={[{ id: "c1", name: "Algoritmos e Estruturas de Dados Avançadas" }] as never} defaultCourseId="c1" />);
   fireEvent.click(screen.getByRole("button", { name: /Enviar arquivo/ }));
   const dialog = await screen.findByRole("dialog");
   expect(contentSizedGrids(screen.getByRole("combobox"), dialog)).toEqual([]);
   expect(contentSizedGrids(screen.getByLabelText("Arquivo"), dialog)).toEqual([]);
+});
+
+describe("without an AI provider", () => {
+  it("says so before sending, offers no reading, and only stores the file", async () => {
+    fetchMock.mockResolvedValue(created(null));
+    render(<UploadDialog aiConfigured={false} termId={TERM} courses={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Enviar arquivo" }));
+    expect(await screen.findByText("A leitura por IA está desligada")).toBeTruthy();
+    expect(screen.getByText("Falta configurar a chave. O README explica como. O arquivo será guardado mesmo assim.")).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText(/vai para o Google/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Arquivo"), { target: { files: [new File(["%PDF-1.4"], "horario.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Só guardar o arquivo" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect((fetchMock.mock.calls[0][1].body as FormData).has("aiFlow")).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+  });
 });

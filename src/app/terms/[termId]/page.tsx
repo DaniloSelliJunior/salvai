@@ -41,7 +41,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
               contents={termContents(db, term.id)}
               today={localIsoDate()}
             />
-            <UploadDialog termId={term.id} courses={courses} />
+            <UploadDialog termId={term.id} courses={courses} aiConfigured={aiConfigured()} />
           </>
         }
       />

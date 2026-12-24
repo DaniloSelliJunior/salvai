@@ -68,7 +68,7 @@ Se algo falhar: "faltam migrações" pede `npm run db:migrate`; formato recusado
 
 ## Ligar a leitura por IA (Gemini)
 
-Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falhou" e leva ao cadastro manual. Para ligar o Gemini (camada gratuita):
+Sem configurar nada, o app funciona sem IA: a tela de envio avisa que a leitura está desligada, o arquivo é só guardado, e tudo pode ser cadastrado à mão. Para ligar o Gemini (camada gratuita):
 
 1. Crie uma chave no Google AI Studio e escreva no `.env` (ou no `.env.local`): `GEMINI_API_KEY=<sua chave>`. A chave fica só nesse arquivo, que está fora do Git; o app nunca a mostra.
 2. Rode `npm run ai:check`. Ele faz **quatro pedidos reais** (duas por fluxo; com uma lista de modelos, cada troca é mais uma chamada), com um PDF e uma imagem inventados na hora, e mostra quatro linhas por fluxo:
@@ -132,7 +132,7 @@ Confere o critério de pronto da etapa 2: um semestre real é montado só corrig
 3. **Planos de ensino:** em cada disciplina, envie o plano e **Ler plano**. Confira datas e pesos com o PDF ao lado (o **p. N** leva à página), corrija ou aceite os `[!]` e **Confirmar**. As avaliações aparecem na aba **Notas** da disciplina e as provas no Calendário.
 4. **Calendário:** passe pelas semanas e pelo mês. Feriados riscam as aulas do dia; provas e trabalhos aparecem com a bandeira.
 5. **Sem IA:** acrescente à mão um horário, uma avaliação e um feriado que faltaram. Tudo funciona igual.
-6. **Falha:** com `AI_PROVIDER` vazio, peça uma leitura. Ela termina em "Falhou" com **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
+6. **IA desligada:** com `AI_PROVIDER` vazio, abra **Enviar arquivo**. A tela diz "A leitura por IA está desligada", e o botão é **Só guardar o arquivo**.
 7. **Troca de horário:** se algum horário mudou no meio do semestre, use as setas da linha (seção acima).
 
 Anote o que precisou corrigir em cada leitura: é a medida real da etapa.
