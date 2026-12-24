@@ -1,7 +1,14 @@
 import type { GradingRuleResponse } from "@/ai/grading-rule";
 import { nameKey } from "../name-key";
 import { gradeInputText } from "./grade-text";
-import { parseDropText, parseGradeValueText, parseScaleText, parseWeightText } from "../transcribed-values";
+import {
+  type RelativeWeights,
+  parseDropText,
+  parseGradeValueText,
+  parseRelativeWeights,
+  parseScaleText,
+  parseWeightText,
+} from "../transcribed-values";
 import {
   type EditorAssessment,
   type EditorComponent,
@@ -24,6 +31,9 @@ import {
 // short sentence next to "Confira".
 export type ProposalFlags = Partial<Record<string, string>>;
 export type RuleProposal = { state: EditorState; flags: ProposalFlags };
+
+// The plan averages in a way the editor cannot hold. Nothing is proposed.
+export const UNSUPPORTED_RULE = "A regra do plano não cabe no formulário do app, então nada foi proposto.";
 
 type ResponseComponent = GradingRuleResponse["components"][number];
 
@@ -49,11 +59,16 @@ export function proposalToEditor({
   newId: () => string;
 }): RuleProposal {
   const flags: ProposalFlags = {};
+  const weights = parseRelativeWeights(response.components.map((component) => component.weightText));
 
   // ---- General ----
-  const readScale = response.scaleText === null ? null : parseScaleText(response.scaleText);
+  // Points ("30 pontos", "70 pontos") without a scale: the most one can add up.
+  const points = weights?.points ? weights.sum : null;
+  const readScale = response.scaleText === null ? points : parseScaleText(response.scaleText);
   const scale = readScale === null ? base.scale : gradeInputText(readScale);
-  if (response.scaleText === null) flags.scale = "O plano não diz a nota máxima.";
+  if (points !== null && readScale !== null)
+    flags.scale = `O plano soma pontos até ${gradeInputText(points)}. Aqui, cada nota é lançada de 0 a ${scale}, não em pontos.`;
+  else if (response.scaleText === null) flags.scale = "O plano não diz a nota máxima.";
   else if (readScale === null) flags.scale = said(response.scaleText, "Digite a nota máxima.");
 
   const readPassing = response.passingText === null ? null : parseGradeValueText(response.passingText);
@@ -61,20 +76,28 @@ export function proposalToEditor({
   else if (readPassing === null) flags.passingGrade = said(response.passingText, "Digite a média para aprovar.");
 
   // ---- Components, and the assessments with exactly their names ----
-  // The exams already chosen as substitute or recovery are never taken.
-  const reserved = new Set([
-    response.substitute && base.substitute.assessmentId,
-    response.recovery && base.complementary.assessmentId,
-  ]);
-  const free = new Map(assessments.filter(({ id }) => !reserved.has(id)).map((a) => [nameKey(a.name), a]));
+  const free = new Map(assessments.map((a) => [nameKey(a.name), a]));
+  const known = new Set(free.keys());
   const take = (name: string) => {
     const found = free.get(nameKey(name));
     if (found) free.delete(nameKey(name));
     return found;
   };
+  // The substitute and the recovery come first: never a part of the average.
+  const exam = (read: { assessmentName: string | null } | null, current: string | null, field: string) => {
+    if (read === null) return current;
+    const found = read.assessmentName === null ? undefined : take(read.assessmentName);
+    if (found && found.kind !== "exam") flags[field] = `"${found.name}" está como trabalho, e aqui precisa ser uma prova.`;
+    else if (!found && read.assessmentName !== null) flags[field] = `Nenhuma avaliação com este nome: ${read.assessmentName}.`;
+    const id = found ? (found.kind === "exam" ? found.id : null) : current;
+    for (const [key, assessment] of free) if (assessment.id === id) free.delete(key);
+    return id;
+  };
+  const substituteId = exam(response.substitute, base.substitute.assessmentId, "substitute.assessment");
+  const recoveryId = exam(response.recovery, base.complementary.assessmentId, "complementary.assessment");
   const seen = new Set<string>();
-  const components = response.components.map((read) => {
-    const component = toComponent(read, { take, newId, flags });
+  const components = response.components.map((read, index) => {
+    const component = toComponent(read, shareOf(weights, index), { take, known, newId, flags });
     const key = nameKey(read.name);
     if (seen.has(key)) flags[componentField(component.id, "name")] = "Este nome aparece mais de uma vez na regra.";
     seen.add(key);
@@ -86,7 +109,7 @@ export function proposalToEditor({
     const alike = [...free.values()].filter((a) => looksPartOf(a.name, component.name)).map((a) => a.name);
     flags[componentField(component.id, "links")] =
       alike.length === 0
-        ? "Nenhuma avaliação com este nome."
+        ? (repeated(response.components[index].items, known) ?? "Nenhuma avaliação com este nome.")
         : alike.length === 1
           ? `1 avaliação parece ser deste componente (${alike[0]}).`
           : `${alike.length} avaliações parecem ser deste componente (${alike.join(", ")}).`;
@@ -99,14 +122,31 @@ export function proposalToEditor({
       scale,
       passingGrade: readPassing === null ? base.passingGrade : gradeFieldText(readPassing),
       components,
-      substitute: toSubstitute(response.substitute, response.components, components, base, flags),
-      complementary: toRecovery(response.recovery, base, minimumAttendance, flags),
+      substitute: toSubstitute(response.substitute, response.components, components, substituteId, flags),
+      complementary: toRecovery(response.recovery, base, recoveryId, minimumAttendance, flags),
     },
     flags,
   };
 }
 
-function weightField(text: string | null, field: string, flags: ProposalFlags): string {
+type Share = { fraction: number; sum: number; points: boolean };
+const shareOf = (weights: RelativeWeights | null, index: number): Share | undefined =>
+  weights ? { fraction: weights.fractions[index], sum: weights.sum, points: weights.points } : undefined;
+
+// Named by the plan in two parts: only one of them gets the assessment.
+function repeated(items: readonly { name: string }[], known: ReadonlySet<string>): string | undefined {
+  const names = items.filter((item) => known.has(nameKey(item.name))).map((item) => item.name);
+  return names.length > 0 ? `O plano usa em mais de uma parte: ${names.join(", ")}. Aqui, cada avaliação entra uma vez só.` : undefined;
+}
+
+function weightField(text: string | null, share: Share | undefined, field: string, flags: ProposalFlags): string {
+  if (share) {
+    const weight = percentText(share.fraction);
+    // "30 de 100" is 30% whichever way it is read; "3 de 10" was turned into it.
+    if (share.points || share.sum !== 100)
+      flags[field] = `Peso "${text}" de um total de ${gradeInputText(share.sum)}: o app fez a conta, ${gradeInputText(Number((share.fraction * 100).toFixed(2)))}%.`;
+    return weight;
+  }
   if (text === null) {
     flags[field] = "O plano não diz o peso.";
     return "";
@@ -119,14 +159,20 @@ function weightField(text: string | null, field: string, flags: ProposalFlags): 
 
 function toComponent(
   read: ResponseComponent,
-  { take, newId, flags }: { take: (name: string) => EditorAssessment | undefined; newId: () => string; flags: ProposalFlags },
+  share: Share | undefined,
+  {
+    take,
+    known,
+    newId,
+    flags,
+  }: { take: (name: string) => EditorAssessment | undefined; known: ReadonlySet<string>; newId: () => string; flags: ProposalFlags },
 ): EditorComponent {
   const id = newId();
   const drops = read.dropLowestText === null ? null : parseDropText(read.dropLowestText);
   const component: EditorComponent = {
     id,
     name: read.name,
-    weight: weightField(read.weightText, componentField(id, "weight"), flags),
+    weight: weightField(read.weightText, share, componentField(id, "weight"), flags),
     minimum: "",
     items: [],
     aggregation: read.aggregationText === "weighted" ? "weighted" : "average",
@@ -156,23 +202,27 @@ function toComponent(
 
   const weighted = read.aggregationText === "weighted" || (read.aggregationText === null && parts.some((part) => part.weightText !== null));
   component.aggregation = weighted ? "weighted" : "average";
-  component.items = parts.map((part): EditorItem => {
+  const weights = weighted ? parseRelativeWeights(parts.map((part) => part.weightText)) : null;
+  component.items = parts.map((part, index): EditorItem => {
     const itemId = newId();
     return {
       id: itemId,
       assessmentId: part.assessment?.id ?? null,
       name: part.assessment?.name ?? part.name,
-      weight: weighted ? weightField(part.weightText, itemField(itemId), flags) : "",
+      weight: weighted ? weightField(part.weightText, shareOf(weights, index), itemField(itemId), flags) : "",
     };
   });
   flagAggregation(read, component, flags);
-  const missing = parts.filter((part) => !part.assessment).map((part) => part.name);
-  if (missing.length > 0) flags[componentField(id, "links")] = `Nenhuma avaliação com este nome: ${missing.join(", ")}.`;
+  const unlinked = parts.filter((part) => !part.assessment);
+  const missing = unlinked.filter((part) => !known.has(nameKey(part.name))).map((part) => part.name);
+  const twice = repeated(unlinked, known);
+  if (twice) flags[componentField(id, "links")] = twice;
+  else if (missing.length > 0) flags[componentField(id, "links")] = `Nenhuma avaliação com este nome: ${missing.join(", ")}.`;
   return component;
 }
 
 function flagAggregation(read: ResponseComponent, component: EditorComponent, flags: ProposalFlags) {
-  if (read.aggregationText === null) flags[componentField(component.id, "aggregation")] = "O plano não diz como as notas do grupo entram.";
+  if (read.aggregationText === null) flags[componentField(component.id, "aggregation")] = `O plano não diz como as notas do grupo entram. Ficou média ${component.aggregation === "weighted" ? "ponderada" : "simples"}.`;
 }
 
 // "Lista 1" may be a part of "Listas": the same start, up to where a word
@@ -194,10 +244,9 @@ function toSubstitute(
   read: GradingRuleResponse["substitute"],
   readComponents: readonly ResponseComponent[],
   components: readonly EditorComponent[],
-  base: EditorState,
+  assessmentId: string | null,
   flags: ProposalFlags,
 ): EditorState["substitute"] {
-  const { assessmentId } = base.substitute;
   if (read === null) return { on: false, assessmentId, mode: null, leafIds: [], requiresDocument: false, replacedLower: false };
 
   if (read.appliesTo === null) flags["substitute.mode"] = "O plano não diz se vale para a menor nota também.";
@@ -209,7 +258,7 @@ function toSubstitute(
     const found = components.flatMap((component, index) => {
       const leaves = component.items.length > 1 ? component.items.map((item) => leafIdIn(component, item)) : [component.id];
       if (nameKey(readComponents[index].name) === key) return leaves;
-      return component.items.length > 1 ? leaves.filter((_, i) => nameKey(component.items[i].name) === key) : [];
+      return leaves.filter((_, i) => component.items[i] && nameKey(component.items[i].name) === key);
     });
     if (found.length === 0) unknown.push(name);
     for (const id of found) leafIds.add(id);
@@ -229,6 +278,7 @@ function toSubstitute(
 function toRecovery(
   read: GradingRuleResponse["recovery"],
   base: EditorState,
+  assessmentId: string | null,
   minimumAttendance: number | null,
   flags: ProposalFlags,
 ): EditorState["complementary"] {
@@ -250,7 +300,7 @@ function toRecovery(
   const field = (value: number | null) => (value === null ? "" : gradeFieldText(value));
   return {
     on: true,
-    assessmentId: base.complementary.assessmentId,
+    assessmentId,
     from: field(from),
     to: field(to),
     setAverageTo: field(result),
@@ -269,9 +319,11 @@ function fieldValues(state: EditorState): Map<string, string> {
   const values: [string, unknown][] = [
     ["scale", state.scale],
     ["passingGrade", state.passingGrade],
+    ["substitute.assessment", substitute.assessmentId],
     ["substitute.mode", substitute.mode],
     ["substitute.leaves", covered.map(({ id }) => id)],
     ["substitute.document", substitute.requiresDocument],
+    ["complementary.assessment", complementary.assessmentId],
     ["complementary.range", [complementary.from, complementary.to]],
     ["complementary.setAverageTo", complementary.setAverageTo],
     ["complementary.attendance", complementary.requiresAttendance],

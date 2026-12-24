@@ -174,6 +174,9 @@ export const syllabusReplies = {
   // Longer than any grading rule: out of format.
   tooLongGradingRule: json(syllabus({ gradingRule: { text: "a".repeat(LITERAL_RESPONSE_MAX + 1), page: 3 } })),
 
+  // The rule out of format (a number where a text goes): only it is lost.
+  brokenRule: json(syllabus({ assessments: [assessment({})], rule: { components: [{ name: "P1", weightText: 0.3 }] } })),
+
   extraFields: json({
     ...syllabus({ assessments: [{ ...assessment({ weightText: "100%" }), weight: 0.3, flags: ["ok"] }] }),
     topics: [{ name: "Limites", page: 4 }],
@@ -197,6 +200,7 @@ const gradingRule = (fields: Record<string, unknown>) => ({
   components: [],
   substitute: null,
   recovery: null,
+  unsupportedReason: null,
   notes: null,
   ...fields,
 });
@@ -217,7 +221,7 @@ export const gradingRuleReplies = {
           items: [{ name: "Lista 1", weightText: null }, { name: "Lista 2", weightText: null }],
         }),
       ],
-      substitute: { requiresDocument: true, appliesTo: "missed", componentNames: ["P1", "P2"] },
+      substitute: { assessmentName: null, requiresDocument: true, appliesTo: "missed", componentNames: ["P1", "P2"] },
       recovery: { fromText: "3,0", toText: "5,9", resultText: "6,0", requiresAttendance: true },
       notes: "O texto não diz quando é a substitutiva.",
     }),

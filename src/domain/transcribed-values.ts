@@ -85,6 +85,25 @@ export function parseWeightText(text: string): WeightReading {
   return { kind: "weight", fraction: Math.round(result * 1e6) / 1e6 };
 }
 
+// Weights that only mean something together: "3" and "2", "peso 1" and "peso
+// 2", or "30 pontos" and "70 pontos". Each one becomes its share of the sum.
+// Null unless there are two or more, all numbers written the same way.
+const RELATIVE_WEIGHT = /^(?:pesos?\s*:?\s*)?(\d+(?:[.,]\d+)?)\s*(p(?:on)?tos?\.?|pts?\.?)?$/i;
+
+export type RelativeWeights = { fractions: number[]; sum: number; points: boolean };
+
+export function parseRelativeWeights(texts: readonly (string | null)[]): RelativeWeights | null {
+  const read = texts.map((text) => (text === null ? null : RELATIVE_WEIGHT.exec(text.trim())));
+  if (read.length < 2 || read.some((match) => match === null)) return null;
+  const numbers = read.map((match) => Number(match![1].replace(",", ".")));
+  const points = read.map((match) => match![2] !== undefined);
+  if (new Set(points).size > 1 || numbers.some((number) => number <= 0)) return null;
+  // Already fractions of the whole ("0,3" and "0,7"): parseWeightText() reads them.
+  if (!points[0] && numbers.every((number) => number < 1)) return null;
+  const sum = Number(numbers.reduce((total, number) => total + number, 0).toFixed(6));
+  return { fractions: numbers.map((number) => number / sum), sum, points: points[0] };
+}
+
 export type WorkloadReading = { kind: "workload"; hours: number } | { kind: "unrecognized" };
 
 // The workload of a course in whole hours: "60 h", "60h", "60 horas", "60

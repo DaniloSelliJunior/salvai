@@ -253,24 +253,29 @@ export function ExamSelect({
   exams,
   onChange,
   error,
+  flag,
 }: {
   label: string;
   value: string | null;
   exams: readonly { id: string; name: string }[];
   onChange: (value: string | null) => void;
   error?: string;
+  flag?: string;
 }) {
   const id = useId();
   const items = [{ value: NONE, label: "Ainda não cadastrada" }, ...exams.map((exam) => ({ value: exam.id, label: exam.name }))];
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className={flagBox(flag, "grid gap-2")}>
+      <FlagTitle flag={flag}>
+        <Label htmlFor={id}>{label}</Label>
+      </FlagTitle>
+      <FlagText id={`${id}-flag`} flag={flag} />
       <Select items={items} value={value ?? NONE} onValueChange={(next) => onChange(next === NONE ? null : next)}>
         <SelectTrigger
           id={id}
           className="w-full sm:max-w-md"
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={describedBy(id, error, flag)}
         >
           <SelectValue />
         </SelectTrigger>

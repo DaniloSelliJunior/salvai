@@ -40,6 +40,36 @@ export function knownCourseNames(instructions: string): string[] {
   }
 }
 
+const DEMO_RULE_TEXT =
+  "Média final = 0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho. A prova substitutiva entra no lugar da menor nota de prova. Aprovado com média 6,0.";
+
+// The rule of the demo plan, as the model would copy it. With `linked`, as in
+// "Ler plano": each part says which assessment of the same answer enters it.
+function demoRule(linked: boolean) {
+  const component = (name: string, weightText: string, assessment = name) => ({
+    name,
+    weightText,
+    minimumText: null,
+    aggregationText: null,
+    dropLowestText: null,
+    items: linked ? [{ name: assessment, weightText: null }] : [],
+  });
+  return {
+    scaleText: null,
+    passingText: "6,0",
+    components: [component("P1", "0,3"), component("P2", "0,3"), component("Trabalho", "0,4", "Trabalho em grupo")],
+    substitute: {
+      assessmentName: linked ? "Prova substitutiva" : null,
+      requiresDocument: null,
+      appliesTo: "lowest",
+      componentNames: ["P1", "P2"],
+    },
+    recovery: null,
+    unsupportedReason: null,
+    notes: "O texto não diz a escala das notas.",
+  };
+}
+
 export function demoSyllabusReply(today: Date): string {
   const page = 2;
   return JSON.stringify({
@@ -59,30 +89,15 @@ export function demoSyllabusReply(today: Date): string {
         page: 3,
       },
     ],
-    gradingRule: { text: "Média final = 0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho. Aprovado com média 6,0.", page: 1 },
+    gradingRule: { text: DEMO_RULE_TEXT, page: 1 },
+    rule: demoRule(true),
+    contradictions: ["A página 1 fala em um trabalho, e o cronograma da página 3 traz dois."],
     absenceLimit: { text: "Reprovado com mais de 25% de faltas.", page: 1 },
   });
 }
 
-// The rule written in demoSyllabusReply(), as the model would copy it.
-export function demoGradingRuleReply(): string {
-  const component = (name: string, weightText: string) => ({
-    name,
-    weightText,
-    minimumText: null,
-    aggregationText: null,
-    dropLowestText: null,
-    items: [],
-  });
-  return JSON.stringify({
-    scaleText: null,
-    passingText: "6,0",
-    components: [component("P1", "0,3"), component("P2", "0,3"), component("Trabalho", "0,4")],
-    substitute: null,
-    recovery: null,
-    notes: "O texto não diz a escala das notas.",
-  });
-}
+// "Propor regra com IA", from the text above.
+export const demoGradingRuleReply = (): string => JSON.stringify(demoRule(false));
 
 export function demoScheduleReply(courseNames: string[], isPdf: boolean): string {
   const known = courseNames[0] ?? "Cálculo I";

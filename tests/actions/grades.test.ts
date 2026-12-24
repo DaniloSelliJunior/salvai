@@ -320,7 +320,7 @@ describe("findCourseGrades", () => {
     const { id } = add("P1", 1);
     ctx.db.update(assessments).set({ sourceMaterialId: material.id }).where(eq(assessments.id, id)).run();
     const draft = buildSyllabusDraft(
-      { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: { text: "MF = P1", page: 3 }, absenceLimit: null },
+      { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: { text: "MF = P1", page: 3 }, absenceLimit: null, rule: null, contradictions: [] },
       { term, courses: [course], materialCourseId: null },
     );
     const job = createAiJob(ctx.db, material.id, "syllabus");

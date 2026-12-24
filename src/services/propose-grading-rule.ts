@@ -7,6 +7,7 @@ import {
   type AiProvider,
   describeAttempt,
 } from "@/ai/provider";
+import { UNSUPPORTED_RULE } from "@/domain/grading/rule-proposal";
 import { KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, dailyLimitMessage, failureMessage } from "@/domain/ai-retry";
 
 // "Propor regra com IA" (AGENTS.md, section 11): one call, while the student
@@ -47,7 +48,10 @@ export function createRuleProposer(
     }
     const parsed = parseGradingRuleResponse(answer);
     log(`Proposta de regra: ${parsed.ok ? "pronta" : `resposta fora do formato (${parsed.logText})`}.`);
-    return parsed.ok ? { ok: true, response: parsed.data } : { ok: false, message: OUT_OF_FORMAT_MESSAGE };
+    if (!parsed.ok) return { ok: false, message: OUT_OF_FORMAT_MESSAGE };
+    const { unsupportedReason } = parsed.data;
+    if (unsupportedReason !== null) return { ok: false, message: `${UNSUPPORTED_RULE} A IA disse: ${unsupportedReason}` };
+    return { ok: true, response: parsed.data };
   };
 }
 

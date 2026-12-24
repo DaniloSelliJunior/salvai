@@ -51,6 +51,8 @@ function syllabus(list: Record<string, unknown>[]) {
       assessments: list.map(assessment) as never,
       gradingRule: null,
       absenceLimit: null,
+      rule: null,
+      contradictions: [],
     },
     { term, courses, materialCourseId: CALC },
   );
@@ -435,7 +437,7 @@ describe("reviewWorkload", () => {
 
   it("opens a draft saved before the workload existed as an empty field", () => {
     const old = buildSyllabusDraft(
-      { courseName: null, professor: null, workloadText: "60 h", workloadPage: 2, assessments: [], gradingRule: null, absenceLimit: null },
+      { courseName: null, professor: null, workloadText: "60 h", workloadPage: 2, assessments: [], gradingRule: null, absenceLimit: null, rule: null, contradictions: [] },
       { term, courses, materialCourseId: null },
     );
     expect(workloadReviewState(old)).toEqual({ text: "60 h", page: 2, flags: [], value: "60", accepted: false });
@@ -446,7 +448,7 @@ describe("reviewWorkload", () => {
 describe("readingDraft", () => {
   it("opens a draft of this version and of the same flow, and nothing else", () => {
     const draft = buildSyllabusDraft(
-      { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: null, absenceLimit: null },
+      { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: null, absenceLimit: null, rule: null, contradictions: [] },
       { term, courses, materialCourseId: null },
     );
     expect(readingDraft("syllabus", draft)).toBe(draft);

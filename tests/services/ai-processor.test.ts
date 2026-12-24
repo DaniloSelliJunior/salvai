@@ -662,6 +662,19 @@ describe("AI processor", () => {
     expect(job(added.id).error).not.toContain("assessments");
   });
 
+  it("keeps a reading whose rule came out of the format, saying which fields failed", async () => {
+    const { term } = setup();
+    const added = await addJob("syllabus", term.id);
+    const answer = { assessments: [{ name: "P1" }], rule: { components: [{ name: "MP", weightText: 0.75, [SECRET]: SECRET }], notes: SECRET.repeat(100) } };
+    await processor(fake(textReply(JSON.stringify(answer)))).step();
+    expect(job(added.id)).toMatchObject({ status: "awaiting_review", draft: { response: { rule: null } } });
+    expect(logs.find((text) => text.includes("fora do formato"))).toBe(
+      `Processador de IA: leitura ${added.id} (syllabus): regra de média fora do formato ` +
+        "(components.0.weightText: invalid_type; notes: too_big); a leitura segue sem ela.",
+    );
+    expect(logs.join("\n")).not.toContain(SECRET);
+  });
+
   it("never logs or saves the provider's detail, which only ai:check reads", async () => {
     const { term } = setup();
     const refused = await addJob("syllabus", term.id);

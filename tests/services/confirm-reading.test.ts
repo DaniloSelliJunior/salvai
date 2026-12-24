@@ -43,7 +43,7 @@ function syllabusJob(workloadText: string | null = null, gradingRule: { text: st
   const { s, term, calc } = setup();
   const material = s.material(term.id, calc.id);
   const draft = buildSyllabusDraft(
-    { courseName: "Cálculo I", professor: null, workloadText, workloadPage: null, assessments: [], gradingRule, absenceLimit: null },
+    { courseName: "Cálculo I", professor: null, workloadText, workloadPage: null, assessments: [], gradingRule, absenceLimit: null, rule: null, contradictions: [] },
     { term, courses: [calc], materialCourseId: calc.id },
   );
   return { s, term, calc, material, jobId: awaiting(material.id, "syllabus", draft) };

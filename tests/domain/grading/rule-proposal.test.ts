@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type GradingRuleResponse, gradingRuleResponseSchema } from "@/ai/grading-rule";
 import type { GradingRule } from "@/domain/grading/rule";
-import { type EditorAssessment, editorToRule, initialEditorState, linkAssessment, updateComponent } from "@/domain/grading/rule-editor";
+import { type EditorAssessment, editorToRule, initialEditorState, linkAssessment, updateComponent, weightsSum } from "@/domain/grading/rule-editor";
 import { proposalToEditor, remainingFlags } from "@/domain/grading/rule-proposal";
 import { es1Rule } from "./fixtures";
 
@@ -95,7 +95,7 @@ describe("the links", () => {
     const { component, own } = one({ name: "Listas" }, lists);
     expect(component.items).toEqual([]);
     expect(own("links")).toBe("2 avaliações parecem ser deste componente (Lista 1, Lista 2).");
-    expect(own("aggregation")).toBe("O plano não diz como as notas do grupo entram.");
+    expect(own("aggregation")).toBe("O plano não diz como as notas do grupo entram. Ficou média simples.");
     expect(one({ name: "Trabalho" }, [assessment("Trabalho em grupo")]).own("links")).toBe(
       "1 avaliação parece ser deste componente (Trabalho em grupo).",
     );
@@ -152,7 +152,7 @@ describe("a group", () => {
 
   it("flags how the grades come in when the plan does not say, and does not drop in silence", () => {
     const { own, component } = group({ dropLowestText: "as menores notas" });
-    expect(own("aggregation")).toBe("O plano não diz como as notas do grupo entram.");
+    expect(own("aggregation")).toBe("O plano não diz como as notas do grupo entram. Ficou média simples.");
     expect(own("drop")).toBe('O plano diz "as menores notas". Diga se descarta e quantas.');
     expect(component.drops).toBe(false);
   });
@@ -237,6 +237,60 @@ describe("the recovery", () => {
   it("is off when the plan does not mention it", () => {
     expect(propose({}, { rule: es1Rule }).state.complementary.on).toBe(false);
   });
+});
+
+describe("weights that only mean something together", () => {
+  const weights = (texts: (string | null)[], input: Input = {}) => {
+    const { state, flags } = propose({ components: texts.map((weightText, i) => ({ name: `C${i}`, weightText })), ...input });
+    return { state, flags, read: state.components.map((c) => c.weight), flag: (i: number) => flags[`component:${state.components[i].id}:weight`] };
+  };
+
+  it("turns points into shares of the total, with the scale they add up to", () => {
+    const { read, state, flags, flag } = weights(["30 pontos", "30 pts", "40 pontos"], { passingText: "60 pontos" });
+    expect(read).toEqual(["30", "30", "40"]);
+    expect([state.scale, state.passingGrade]).toEqual(["100", "60,0"]);
+    expect(flags.scale).toBe("O plano soma pontos até 100. Aqui, cada nota é lançada de 0 a 100, não em pontos.");
+    expect(flag(0)).toBe('Peso "30 pontos" de um total de 100: o app fez a conta, 30%.');
+  });
+
+  it("keeps the scale the plan gives", () => {
+    expect(weights(["3 pontos", "7 pontos"], { scaleText: "0 a 10" }).state.scale).toBe("10");
+  });
+
+  it("divides loose weights by their sum, and a third still adds up to 100%", () => {
+    expect(weights(["2", "peso 3"]).read).toEqual(["40", "60"]);
+    const thirds = weights(["1", "1", "1"]);
+    expect(weightsSum(thirds.state)).toEqual({ percent: 100, complete: true });
+    expect(thirds.flag(0)).toBe('Peso "1" de um total de 3: o app fez a conta, 33,33%.');
+    expect(weights(["30", "70"]).flag(0)).toBeUndefined(); // the same number, read either way
+  });
+
+  it.each([[["3", "30%"]], [["3 pontos", "7"]], [["3", null]], [["3"]], [["0", "3"]]])("does not mix %j", (texts) => {
+    expect(weights(texts).read).toContain("");
+  });
+});
+
+describe("the exams outside the average", () => {
+  const exams = [assessment("P1"), assessment("SUB"), assessment("Exame", { kind: "assignment" })];
+
+  it("links them by name, and they never enter a part", () => {
+    const { state } = propose({ components: [{ name: "Provas", items: [{ name: "P1" }, { name: "SUB" }] }], substitute: { assessmentName: "Sub" } }, { assessments: exams });
+    expect(state.substitute.assessmentId).toBe("sub");
+    expect(state.components[0].items.map((item) => item.assessmentId)).toEqual(["p1", null]);
+  });
+
+  it("flags a name nobody has, and one that is not an exam", () => {
+    const { state, flags } = propose({ substitute: { assessmentName: "PS" }, recovery: { assessmentName: "Exame" } }, { assessments: exams });
+    expect([state.substitute.assessmentId, state.complementary.assessmentId]).toEqual([null, null]);
+    expect(flags["substitute.assessment"]).toBe("Nenhuma avaliação com este nome: PS.");
+    expect(flags["complementary.assessment"]).toBe('"Exame" está como trabalho, e aqui precisa ser uma prova.');
+  });
+});
+
+it("says when the plan uses an assessment in two parts", () => {
+  const items = [{ name: "P1" }, { name: "P2" }];
+  const { state, flags } = propose({ components: [{ name: "A", items }, { name: "B", items }] }, { assessments: [assessment("P1"), assessment("P2")] });
+  expect(flags[`component:${state.components[1].id}:links`]).toBe("O plano usa em mais de uma parte: P1, P2. Aqui, cada avaliação entra uma vez só.");
 });
 
 it("gives an empty form for a text without any rule", () => {

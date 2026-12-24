@@ -25,7 +25,7 @@ describe("grading rule response", () => {
     const data = parsed(gradingRuleReplies.good);
     expect(data.components.map((c) => c.weightText)).toEqual(["30%", "30%", "0,4"]);
     expect(data.components[2].items.map((i) => i.name)).toEqual(["Lista 1", "Lista 2"]);
-    expect(data.substitute).toEqual({ requiresDocument: true, appliesTo: "missed", componentNames: ["P1", "P2"] });
+    expect(data.substitute).toEqual({ assessmentName: null, requiresDocument: true, appliesTo: "missed", componentNames: ["P1", "P2"] });
     expect(data.recovery?.toText).toBe("5,9");
   });
 
@@ -34,8 +34,9 @@ describe("grading rule response", () => {
       scaleText: null,
       passingText: null,
       components: [{ name: "P1", weightText: null, minimumText: null, aggregationText: null, dropLowestText: null, items: [] }],
-      substitute: { requiresDocument: null, appliesTo: null, componentNames: [] },
-      recovery: { fromText: null, toText: null, resultText: null, requiresAttendance: null },
+      substitute: { assessmentName: null, requiresDocument: null, appliesTo: null, componentNames: [] },
+      recovery: { assessmentName: null, fromText: null, toText: null, resultText: null, requiresAttendance: null },
+      unsupportedReason: null,
       notes: null,
     });
     expect(parsed(gradingRuleReplies.empty)).toMatchObject({ components: [], substitute: null, recovery: null });

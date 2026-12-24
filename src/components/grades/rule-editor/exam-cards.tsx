@@ -79,6 +79,7 @@ export function SubstituteCard({
             exams={examOptions(state, assessments, substitute.assessmentId)}
             onChange={(assessmentId) => onChange({ assessmentId })}
             error={errors["substitute.assessment"]}
+            flag={flags["substitute.assessment"]}
           />
           <div className="grid gap-2">
             <ChoiceGroup
@@ -155,6 +156,7 @@ export function RecoveryCard({
             exams={examOptions(state, assessments, complementary.assessmentId)}
             onChange={(assessmentId) => onChange({ assessmentId })}
             error={errors["complementary.assessment"]}
+            flag={flags["complementary.assessment"]}
           />
           <div className={flagBox(rangeFlag, "grid gap-2")}>
             <FlagTitle flag={rangeFlag}>

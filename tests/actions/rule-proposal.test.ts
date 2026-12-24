@@ -48,7 +48,7 @@ function readCourse({ text = RULE as string | null, accepted = true } = {}) {
   if (!p1.ok) throw new Error("expected ok");
   ctx.db.update(assessments).set({ sourceMaterialId: material.id }).where(eq(assessments.id, p1.value.id)).run();
   const draft = buildSyllabusDraft(
-    { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: text === null ? null : { text, page: 3 }, absenceLimit: null },
+    { courseName: null, professor: null, workloadText: null, workloadPage: null, assessments: [], gradingRule: text === null ? null : { text, page: 3 }, absenceLimit: null, rule: null, contradictions: [] },
     { term, courses: [course], materialCourseId: null },
   );
   const job = createAiJob(ctx.db, material.id, "syllabus");
@@ -94,6 +94,14 @@ describe("proposeGradingRuleAction", () => {
     expect(await proposeGradingRuleAction(id)).toEqual(failed(message));
     expect(provider.requests).toHaveLength(1);
     expect(log.join()).not.toMatch(/texto do provedor|Segredo|P1/);
+  });
+
+  it("proposes nothing for a rule the editor cannot hold, and says why", async () => {
+    const unsupportedReason = "A nota final é a menor entre duas notas.";
+    answers(textReply(JSON.stringify({ components: [], unsupportedReason })));
+    expect(await proposeGradingRuleAction(readCourse())).toEqual(
+      failed(`A regra do plano não cabe no formulário do app, então nada foi proposto. A IA disse: ${unsupportedReason}`),
+    );
   });
 
   it("the log says which fields were out of the format, never what they had", async () => {

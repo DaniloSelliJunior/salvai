@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { FakeAiProvider, textReply } from "@/ai/fake-provider";
-import { syllabusReplies } from "@/ai/fake-replies";
-import { parseSyllabusResponse, requestSyllabus } from "@/ai/syllabus";
+import { gradingRuleReplies, syllabusReplies } from "@/ai/fake-replies";
+import { gradingRuleInstructions, gradingRuleResponseSchema, ruleFieldInstructions } from "@/ai/grading-rule";
+import { responseJsonSchema } from "@/ai/response";
+import { parseSyllabusResponse, requestSyllabus, syllabusInstructions, syllabusResponseSchema } from "@/ai/syllabus";
 
 const file = { bytes: new Uint8Array([0x25, 0x50]), mimeType: "application/pdf" };
 
@@ -68,6 +70,40 @@ describe("syllabus response", () => {
   });
 });
 
+describe("the rule in parts, in the same answer", () => {
+  it("comes in the format of the rule proposal, and is null when the plan has none", () => {
+    const answer = { assessments: [], rule: JSON.parse(gradingRuleReplies.good), contradictions: ["Fala em 4 trabalhos e lista 5."] };
+    const parsed = parseSyllabusResponse(JSON.stringify(answer));
+    expect(parsed).toMatchObject({ ok: true, data: { rule: gradingRuleResponseSchema.parse(answer.rule), contradictions: answer.contradictions } });
+    const without = parseSyllabusResponse(syllabusReplies.good);
+    expect(without).toMatchObject({ ok: true, data: { rule: null, contradictions: [] } });
+    expect(without).not.toHaveProperty("ruleLogText");
+  });
+
+  it("out of format, loses only the rule, and says which fields failed without any value", () => {
+    const parsed = parseSyllabusResponse(syllabusReplies.brokenRule);
+    expect(parsed).toMatchObject({ ok: true, data: { rule: null }, ruleLogText: "components.0.weightText: invalid_type" });
+    expect(parsed.ok && parsed.data.assessments.map((a) => a.name)).toEqual(["P1"]);
+  });
+
+  it("describes the fields with the same words as the rule proposal, but for who enters each part", () => {
+    const lines = (source: "text" | "plan") => ruleFieldInstructions(source).split("\n");
+    const plan = lines("plan");
+    const different = lines("text").flatMap((line, i) => (line === plan[i] ? [] : [line.trim().split(":")[0]]));
+    expect(different).toEqual(["- items", "- assessmentName"]);
+    expect(syllabusInstructions()).toContain(ruleFieldInstructions("plan"));
+    expect(gradingRuleInstructions()).toContain(ruleFieldInstructions("text"));
+  });
+
+  it("sends only the shape of it, one level deeper than the rule alone", () => {
+    const schema = responseJsonSchema(syllabusResponseSchema) as { properties: Record<string, unknown>; required: string[] };
+    expect(schema.required).toEqual(expect.arrayContaining(["rule", "contradictions"]));
+    expect(schema.properties.contradictions).toEqual({ type: "array", items: { type: "string" } });
+    expect(schema.properties.rule).toMatchObject({ type: ["object", "null"], properties: { components: { type: "array" } } });
+    expect(JSON.stringify(schema)).not.toMatch(/maxItems|maxLength|minLength|anyOf|default/);
+  });
+});
+
 describe("syllabus request", () => {
   it("asks for dates and weights as written, without topics", async () => {
     const provider = new FakeAiProvider([textReply(syllabusReplies.good)]);
@@ -84,7 +120,7 @@ describe("syllabus request", () => {
     expect(sent.instructions).toContain('Se o plano diz "peso 40% da média final", devolva "40%"');
     const properties = (sent.responseSchema as { properties: Record<string, unknown> }).properties;
     expect(Object.keys(properties).sort()).toEqual(
-      ["absenceLimit", "assessments", "courseName", "gradingRule", "professor", "workloadPage", "workloadText"],
+      ["absenceLimit", "assessments", "contradictions", "courseName", "gradingRule", "professor", "rule", "workloadPage", "workloadText"],
     );
   });
 });

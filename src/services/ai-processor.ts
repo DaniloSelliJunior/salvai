@@ -192,6 +192,8 @@ export function createAiProcessor(deps: ProcessorDeps) {
     }
     const parsed = parseSyllabusResponse(text);
     if (!parsed.ok) return outOfFormat(job, parsed.logText);
+    if (parsed.ruleLogText)
+      deps.log(`Processador de IA: leitura ${job.id} (${job.flow}): regra de média fora do formato (${parsed.ruleLogText}); a leitura segue sem ela.`);
     // Where the file is now: the student may have moved it during the reading.
     const material = deps.db
       .select({ courseId: materials.courseId })

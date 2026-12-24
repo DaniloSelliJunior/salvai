@@ -24,6 +24,7 @@ const rule = (values: Partial<GradingRuleResponse>): GradingRuleResponse => ({
   components: [],
   substitute: null,
   recovery: null,
+  unsupportedReason: null,
   notes: null,
   ...values,
 });
@@ -49,12 +50,12 @@ const PERFECT: Record<string, GradingRuleResponse> = {
   "regra-substitutiva": rule({
     passingText: "6,0",
     components: [component("P1", "0,5"), component("P2", "0,5")],
-    substitute: { appliesTo: "missed", requiresDocument: true, componentNames: ["P2", "P1"] },
+    substitute: { assessmentName: null, appliesTo: "missed", requiresDocument: true, componentNames: ["P2", "P1"] },
   }),
   "regra-recuperacao": rule({
     passingText: "6,0",
     components: [component("P1", "40%"), component("P2", "60%")],
-    recovery: { fromText: "3,0", toText: "5,9", resultText: "6,0", requiresAttendance: true },
+    recovery: { assessmentName: null, fromText: "3,0", toText: "5,9", resultText: "6,0", requiresAttendance: true },
   }),
   "regra-ausente": rule({ notes: "O texto não traz a regra." }),
 };
@@ -91,8 +92,8 @@ describe("npm run ai:measure -- --regras (fake providers only)", () => {
         scaleText: "0 a 10",
         passingText: "seis", // the code would not read it: still invented
         components: [component("Participação", "100%")],
-        substitute: { appliesTo: null, requiresDocument: null, componentNames: [] },
-        recovery: { fromText: null, toText: null, resultText: null, requiresAttendance: null },
+        substitute: { assessmentName: null, appliesTo: null, requiresDocument: null, componentNames: [] },
+        recovery: { assessmentName: null, fromText: null, toText: null, resultText: null, requiresAttendance: null },
       }),
     );
     expect(wrong).toEqual([
@@ -126,13 +127,13 @@ describe("npm run ai:measure -- --regras (fake providers only)", () => {
   });
 
   it("flags the substitute and the recovery read wrong, or not read", async () => {
-    const substitute = { appliesTo: "either" as const, requiresDocument: null, componentNames: ["P1"] };
+    const substitute = { assessmentName: null, appliesTo: "either" as const, requiresDocument: null, componentNames: ["P1"] };
     expect(await wrongOf("regra-substitutiva", { ...PERFECT["regra-substitutiva"], substitute })).toEqual([
       "substitutiva vale para: as duas coisas, esperado a prova perdida",
       "substitutiva exige documento: não diz, esperado sim",
       "substitutiva cobre: P1, esperado P1, P2",
     ]);
-    const recovery = { fromText: "3,0", toText: "6,0", resultText: null, requiresAttendance: true };
+    const recovery = { assessmentName: null, fromText: "3,0", toText: "6,0", resultText: null, requiresAttendance: true };
     expect(await wrongOf("regra-recuperacao", { ...PERFECT["regra-recuperacao"], recovery })).toEqual([
       'recuperação, até: 6 (lido como "6,0"), esperado 5,9',
       "recuperação, média de quem passa: vazio, esperado 6",
