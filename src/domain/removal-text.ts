@@ -1,8 +1,20 @@
 // What the questions before deleting say (AGENTS.md, section 8): what goes
 // away, what stays, in the right number. Pure.
 
-export function fileRemovalLines(use: { assessments: number; planRule: boolean }): string[] {
+import type { ReadingStatus } from "./ai-reading";
+
+const OPEN_READING: Partial<Record<ReadingStatus, string>> = {
+  pending: "A leitura que está na fila sai junto.",
+  // The server refuses while the AI reads it (deleteMaterialRow()).
+  running: "A IA está lendo este arquivo. A leitura sai junto, mas só dá para apagar quando ela terminar.",
+  awaiting_review: "A leitura que espera a sua revisão sai junto, e nada dela será cadastrado.",
+};
+
+// `reading`: the state of the latest reading of the file, if there is one.
+export function fileRemovalLines(use: { assessments: number; planRule: boolean }, reading: ReadingStatus | null): string[] {
   const lines = ["O arquivo sai do app e não dá para desfazer."];
+  const open = reading && OPEN_READING[reading];
+  if (open) lines.push(open);
   if (use.assessments === 1) lines.push("A avaliação lida dele continua, mas sem o link para o arquivo.");
   if (use.assessments > 1) lines.push(`As ${use.assessments} avaliações lidas dele continuam, mas sem o link para o arquivo.`);
   if (use.planRule) lines.push("A regra copiada do plano deixa de aparecer.");
@@ -19,6 +31,8 @@ export type CourseContents = {
   typed: number;
   withCorrectedHours: number;
   rule: boolean;
+  workload: boolean;
+  minimumAttendance: boolean;
   files: number;
 };
 
@@ -38,6 +52,8 @@ export function courseRemovalLines(course: CourseContents): string[] {
     course.slots > 0 && "o horário",
     course.lessons > 0 && counted(course.lessons, "aula", "aulas", course.typed, typed),
     course.rule && "a regra da média",
+    course.workload && "a carga horária",
+    course.minimumAttendance && "a presença mínima",
   ].filter((part) => part !== false);
   const lines: string[] = [];
   if (gone.length > 0) {

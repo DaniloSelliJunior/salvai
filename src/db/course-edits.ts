@@ -46,7 +46,7 @@ export function courseContents(db: Db, courseId: string): CourseContents {
     .get()!;
   const slots = db.select({ total: count() }).from(scheduleSlots).where(eq(scheduleSlots.courseId, courseId)).get()!;
   const files = db.select({ total: count() }).from(materials).where(eq(materials.courseId, courseId)).get()!;
-  const course = db.select({ rule: courses.gradingRule }).from(courses).where(eq(courses.id, courseId)).get();
+  const course = db.select({ rule: courses.gradingRule, workload: courses.workloadHours, minimum: courses.minimumAttendance }).from(courses).where(eq(courses.id, courseId)).get();
   return {
     assessments: graded.total,
     graded: graded.graded,
@@ -55,6 +55,8 @@ export function courseContents(db: Db, courseId: string): CourseContents {
     typed: classes.typed,
     withCorrectedHours: classes.corrected,
     rule: course?.rule != null,
+    workload: course?.workload != null,
+    minimumAttendance: course?.minimum != null,
     files: files.total,
   };
 }

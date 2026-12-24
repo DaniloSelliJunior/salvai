@@ -207,6 +207,12 @@ describe("the menu of a file", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Renomear", "Apagar arquivo"]);
   });
 
+  it("says that a reading waiting for the review goes with the file", async () => {
+    list(material({ status: "awaiting_review", flow: "syllabus", error: null }, "c1"));
+    await open("Apagar arquivo");
+    expect(screen.getByRole("alertdialog").textContent).toContain("A leitura que espera a sua revisão sai junto");
+  });
+
   it("asks before deleting, and shows why the server refused", async () => {
     const file = { ...material(null, "c1"), use: { assessments: 3, planRule: true } };
     materialActions.deleteMaterialAction.mockResolvedValueOnce({ errors: { form: "A IA está lendo este arquivo agora." } });

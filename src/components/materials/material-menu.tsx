@@ -9,6 +9,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { MaterialUse } from "@/db/material-edits";
+import type { ReadingStatus } from "@/domain/ai-reading";
 import { TERM_WIDE, TERM_WIDE_LABEL } from "@/domain/material-place";
 import { ORIGINAL_NAME_MAX } from "@/domain/original-name";
 import { fileRemovalLines } from "@/domain/removal-text";
@@ -21,7 +22,7 @@ export function MaterialMenu({
   material,
   courses,
 }: {
-  material: { id: string; originalName: string; courseId: string | null; use: MaterialUse };
+  material: { id: string; originalName: string; courseId: string | null; use: MaterialUse; reading: { status: ReadingStatus } | null };
   courses: { id: string; name: string }[]; // of the term
 }) {
   const [opened, setOpened] = useState<Opened>(null);
@@ -103,7 +104,7 @@ export function MaterialMenu({
         {...control("delete")}
         finalFocus={trigger}
         title={`Apagar "${material.originalName}"?`}
-        lines={fileRemovalLines(material.use)}
+        lines={fileRemovalLines(material.use, material.reading?.status ?? null)}
         confirm="Apagar arquivo"
         action={deleteMaterialAction.bind(null, material.id)}
       />

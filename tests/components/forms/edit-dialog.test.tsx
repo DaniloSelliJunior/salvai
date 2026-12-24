@@ -15,7 +15,7 @@ beforeEach(() => {
   render(
     <CourseEditor
       course={{ id: "c1", name: "Cálculo", professor: null }}
-      contents={{ assessments: 2, graded: 1, slots: 0, lessons: 0, typed: 0, withCorrectedHours: 0, rule: false, files: 1 }}
+      contents={{ assessments: 2, graded: 1, slots: 0, lessons: 0, typed: 0, withCorrectedHours: 0, rule: false, workload: false, minimumAttendance: false, files: 1 }}
     />,
   );
 });

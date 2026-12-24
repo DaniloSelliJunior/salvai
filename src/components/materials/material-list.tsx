@@ -136,7 +136,13 @@ export function MaterialList({
                   <span className="sr-only">(abre em nova aba)</span>
                 </a>
                 <MaterialMenu
-                  material={{ id: material.id, originalName: material.originalName, courseId: material.courseId, use: material.use }}
+                  material={{
+                    id: material.id,
+                    originalName: material.originalName,
+                    courseId: material.courseId,
+                    use: material.use,
+                    reading,
+                  }}
                   courses={courses}
                 />
               </div>

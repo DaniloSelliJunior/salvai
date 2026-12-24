@@ -128,7 +128,7 @@ it("courseContents counts what the question says", () => {
   fill(course);
   fill(other);
   ctx.db.update(assessments).set({ grade: 0 }).where(eq(assessments.name, "P1")).run();
-  ctx.db.update(courses).set({ gradingRule: { version: 1 } }).where(eq(courses.id, course.id)).run();
+  ctx.db.update(courses).set({ gradingRule: { version: 1 }, workloadHours: 60, minimumAttendance: 0.75 }).where(eq(courses.id, course.id)).run();
   const mine = ctx.db.select().from(lessons).where(eq(lessons.courseId, course.id)).all();
   const mark = (index: number, values: Partial<typeof lessons.$inferInsert>) =>
     ctx.db.update(lessons).set(values).where(eq(lessons.id, mine[index].id)).run();
@@ -136,9 +136,11 @@ it("courseContents counts what the question says", () => {
   mark(1, { attendance: "absent", hoursOverride: 3 });
   mark(2, { hoursOverride: 3 });
   expect(courseContents(ctx.db, course.id)).toEqual({
-    assessments: 2, graded: 1, slots: 1, lessons: mine.length, typed: 3, withCorrectedHours: 2, rule: true, files: 1,
+    assessments: 2, graded: 1, slots: 1, lessons: mine.length, typed: 3, withCorrectedHours: 2, rule: true,
+    workload: true, minimumAttendance: true, files: 1,
   });
   expect(courseContents(ctx.db, s.course(term.id, "Vazia").id)).toEqual({
-    assessments: 0, graded: 0, slots: 0, lessons: 0, typed: 0, withCorrectedHours: 0, rule: false, files: 0,
+    assessments: 0, graded: 0, slots: 0, lessons: 0, typed: 0, withCorrectedHours: 0, rule: false,
+    workload: false, minimumAttendance: false, files: 0,
   });
 });
