@@ -212,6 +212,7 @@ tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
 tests/browser/    fluxos principais no Chrome (Playwright): <assunto>.spec.ts
 .github/workflows/ci.yml  conferência automática no GitHub (seção "Comandos")
 scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
+docs/testes.md    roteiros à mão e detalhes dos comandos que usam a IA
 data/             banco e arquivos enviados (fora do Git)
 ```
 
@@ -291,7 +292,7 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 - **CI** (`.github/workflows/ci.yml`): a cada push e pull request, o GitHub Actions roda duas tarefas ao mesmo tempo: lint, tipos e `npm test`; e o build com os testes no navegador. Sem segredos e só com a IA de demonstração: `ai:check` e `ai:measure` nunca entram ali. Falha no navegador guarda `test-results/` por 7 dias.
 - Se o app disser que faltam migrações, rode `npm run db:migrate`.
 - Para parar o servidor, `Ctrl+C` no terminal.
-- O roteiro manual do critério da etapa 1 (enviar, reiniciar, abrir) está no `README.md`.
+- Os roteiros à mão (o critério da etapa 1, a etapa 2 inteira, a revisão sem IA) e os detalhes do `ai:check` e do `ai:measure` estão em `docs/testes.md`. O `README.md` só apresenta o projeto e diz como rodar.
 - Conferidos num clone limpo em 09/12/2026, com Node 22.23 e npm 10.9.
 
 ## 7. Telas
@@ -925,7 +926,7 @@ Para a etapa 10 não virar reescrita: todo dado pertence a um usuário desde a e
    - Linha sem arquivo no disco (não deveria acontecer): 404 `file_missing` e registro no log do servidor.
 6. **Telas:** menu lateral (seletor de semestre, disciplinas, "+ Disciplina"), novo semestre (nome, início e fim), nova disciplina (nome, professor opcional), renomear semestre e disciplina, e página da disciplina com os materiais (lista, envio com a pergunta de arquivo repetido, abrir). Visual refeito depois, com cartões com degrau (seção 16).
 7. **Testes (Vitest):** assinatura e tamanho do arquivo, validação Zod de semestre e disciplina, armazenamento em pasta temporária, escolha do semestre atual (com sobreposição), e falha simulada no banco durante o envio conferindo que o arquivo foi apagado.
-8. **Documentação:** comandos na seção 6 e, no README, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
+8. **Documentação:** comandos na seção 6 e, em `docs/testes.md`, o roteiro manual do critério "Pronta quando" (enviar, reiniciar, abrir).
 
 ### Etapa 2 em detalhe
 
@@ -1049,7 +1050,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **Ação** (`replaceSlotAction`, `src/actions/calendar.ts`): `parseSlotChange()` usa o `slotSchema(term)` do cadastro manual e exige a data. Nada da pré-visualização é enviado nem confiado. Testes de ações em `tests/actions/`.
    - **Tela** (`SlotChangeDialog`, `src/components/calendar/slot-change-dialog.tsx`): botão neutro de setas entre o lápis e a lixeira; diálogo com a data (seletor limitado ao semestre), dia da semana, local, início e fim, já com os valores atuais menos a data. A caixa "O que vai acontecer" chama `previewSlotChange()` no navegador, a mesma função, sem conta duplicada: "Até 10/01: segunda, 08:00–10:00 · 21 aulas, não mudam." e "De 11/01 em diante: segunda, 10:00–12:00 · 5 aulas novas (as antigas depois dessa data saem)." Horário que já tinha fim mostra "De X até Y". Dado que falta ou nada mudado aparece neutro; problema de verdade, em terracota. Nos dois casos, "Trocar horário" fica com `aria-disabled` e a frase ao lado.
    - **No celular:** os três botões da linha do horário descem para uma linha própria (`RowActions ownLine`), e todo `FormDialog` mais alto que a tela rola por dentro.
-13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" no README. (Feito em 20/12/2026; a medição com o Gemini é rodada pelo autor, porque gasta a cota.)
+13. **Medição e documentação:** planos e horários sintéticos (sem dados de terceiros), script com a porcentagem de datas e pesos corretos; roteiro manual de "Pronta quando" em `docs/testes.md`. (Feito em 20/12/2026; a medição com o Gemini é rodada pelo autor, porque gasta a cota.)
    - **`npm run ai:measure`** (`scripts/ai-measure.ts`, regra em `src/ai/measure.ts`): escolhe o provedor como o app (`chooseAiProvider()`, pelo `AI_PROVIDER`; sem provedor, avisa e sai com erro) e lê cada arquivo **pelo mesmo caminho do app**: as nossas instruções e o esquema (`requestSyllabus()`, `requestSchedule()`), a conferência do Zod e a normalização do rascunho (`buildSyllabusDraft()`, `buildScheduleDraft()`). Compara o rascunho com o gabarito e imprime, por arquivo, o tempo da chamada, uma linha por conferência ("certo" ou "ERRADO") e as linhas "só informação"; no fim, os totais por tipo de conferência e o tempo total. Uma chamada por arquivo, sem novas tentativas: um 429 ou um 503 aparece como arquivo que falhou (rode de novo depois, ou com `--only`). Como os arquivos são sintéticos, pode mostrar o que a IA leu e a explicação do Google num erro; nunca a chave.
    - **Arquivos** (`src/ai/measure-cases.ts`), gerados pelo código a cada execução, sem nenhum dado real (nomes "Exemplo" e "Fulano"), no semestre fixo de 03/08/2026 a 18/12/2026:
      - **Pesos aninhados** (`pesos-aninhados`): P1 e P2 de 30% e um projeto de 40% com 4 sprints, cada uma com data e peso **dentro do projeto**. Certo: três avaliações; cada sprint lida como avaliação é "item solto". O projeto pode ficar sem data ou com a da última entrega.
@@ -1059,7 +1060,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
    - **O que é conferido:** no plano, cada avaliação do gabarito (lida, data, peso, tipo e página), itens soltos, itens a mais e os trechos copiados (regra de média e limite de faltas, com a página); no horário, cada aula (lida pela disciplina, dia e início; fim, local e ligação com a disciplina existente ou nova) e aulas a mais. A disciplina é comparada por `nameKey()`, como no app.
    - **Arquivos sintéticos sem biblioteca** (`src/ai/synthetic-files.ts`): `textPdf()` escreve um PDF de várias páginas com Helvetica e `WinAnsiEncoding` (acentos do português; caractere fora do Latin-1 é recusado) e `GrayCanvas` desenha um PNG em tons de cinza com uma fonte de pixels 5×7 própria (maiúsculas sem acento, algarismos e `: - . /`). O `ai:check` passou a usar os mesmos geradores. Os testes conferem a tabela de referências do PDF, o PNG e que cada data e peso do gabarito está escrito no arquivo.
    - **Leitura do `.env.local` e do `.env`** dos dois comandos em `scripts/load-env.ts`. No `db:migrate`, quem lê os dois arquivos é o próprio Node (`--env-file-if-exists`, no `package.json`), antes do `drizzle-kit`, que sozinho só lê o `.env`: por isso, rode sempre pelo `npm run`.
-   - **Roteiro manual** da etapa 2 inteira no README ("Roteiro: a etapa 2 inteira").
+   - **Roteiro manual** da etapa 2 inteira em `docs/testes.md` ("Roteiro: a etapa 2 inteira").
 14. **Correções da medição real** (feito em 20/12/2026). O autor rodou o `ai:measure` com o `gemini-3.8-flash`: data, tipo, página e texto copiado vieram certos. Três problemas, corrigidos sem mudar telas nem o esquema enviado:
    - **Sprints viraram avaliações soltas.** As instruções do plano (`syllabusInstructions()`) agora dizem que etapas, sprints, entregas parciais e partes de um mesmo trabalho não são avaliações: lista-se só o trabalho, e os pesos das etapas ficam no texto da regra de média.
    - **Peso certo marcado como "não reconhecido".** A IA devolvia "peso 30%" ou "peso 40% da média final". As instruções pedem só o valor ("30%", "0,3"; nunca calcular), e `parseWeightText()` também aceita "peso"/"peso:" antes e "da média (final)"/"da nota (final)" depois da porcentagem. Continua recusando "peso 3", "3,0 pontos", "30" solto e "10% da nota do projeto". Testes para os aceitos e os recusados.
