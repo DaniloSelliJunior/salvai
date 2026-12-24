@@ -214,6 +214,7 @@ data/             banco e arquivos enviados (fora do Git)
 - **Teste:** `tests/` com o mesmo caminho da pasta testada (`src/services/x.ts` → `tests/services/x.test.ts`); rotas de servidor (`src/app/api/`) em `tests/api/` e ações (`src/actions/`) em `tests/actions/`. Auxiliares de teste em `tests/helpers/`.
 - **Teste de página e layout:** em `tests/app/`, chamando a função da página com `params` e um banco de teste, sem servidor.
 - **Teste de componente:** `tests/components/<pasta>/<arquivo>.test.tsx`, com `// @vitest-environment jsdom` na primeira linha (os outros testes rodam em Node, mais rápidos). Renderiza com `@testing-library/react` e confere o que o formulário enviaria (o `input` com `name`).
+- **Teste não espera por tempo fixo.** Um `setTimeout` de "deve bastar" falha com o computador ocupado: espere o próprio evento (como `goBack()`, em `tests/helpers/leaving.ts`), use `vi.waitFor()` ou os timers falsos.
 - **Arquivo da marca:** em `public/brand/` só quando uma tela o usar; ícones do navegador ficam em `src/app/`.
 
 - `domain/` não importa banco, rede nem React. É a parte mais testada.

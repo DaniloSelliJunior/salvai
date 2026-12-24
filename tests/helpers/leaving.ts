@@ -1,4 +1,12 @@
 import { act } from "@testing-library/react";
+import { vi } from "vitest";
+
+// The order of the app: first whoever waits for a Back in goBack() (it must
+// also see the events the guard stops), then the listener
+// of src/instrumentation-client.ts, and Next last (nextRouter()).
+let landed: (() => void) | undefined;
+window.addEventListener("popstate", () => landed?.(), true);
+await import("@/instrumentation-client");
 
 // The ways out of a screen, as the browser and Next do them, for the tests of
 // the "Sair sem salvar?" question. The page under test is /tela, opened from
@@ -43,11 +51,20 @@ export async function clickLink(link: HTMLElement, init: MouseEventInit = {}) {
   return stopped;
 }
 
+// The browser moves in the history later, not during the call. Waits for the
+// move itself and, when the screen stopped it, for the return, however long a
+// busy computer takes: a fixed time once ended between the two.
 export async function goBack() {
+  const landing = () => new Promise<void>((resolve) => (landed = resolve));
+  const go = vi.spyOn(window.history, "go");
   await act(async () => {
+    const back = landing();
     window.history.back();
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await back;
+    if (go.mock.calls.length > 0) await landing();
   });
+  go.mockRestore();
+  landed = undefined;
 }
 
 // Reload, close or another site: true when the browser shows its own warning.

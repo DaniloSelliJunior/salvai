@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import "@/instrumentation-client"; // before Next's listener, as in the app
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnsavedGuard, leaveUnlessUnsaved } from "@/components/forms/unsaved-guard";
 import { browserWarns, clickLink, goBack, nextRouter, openFrom, outsideLink } from "../../helpers/leaving";
