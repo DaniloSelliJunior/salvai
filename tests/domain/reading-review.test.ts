@@ -69,6 +69,7 @@ const has = (fields: Partial<ExistingAssessment> = {}): ExistingAssessment => ({
   date: "2026-10-02",
   weight: 0.3,
   hasGrade: false,
+  role: "regular",
   ...fields,
 });
 

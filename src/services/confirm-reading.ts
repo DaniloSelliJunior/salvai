@@ -1,10 +1,13 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { closeReadingIn, findUserReading, setConfirmedCourseIn } from "../db/ai-jobs";
+import { saveGradingRuleIn } from "../db/grades";
 import { insertAssessmentIn, insertSlotIn, listCourseAssessments, updateAssessmentIn } from "../db/calendar";
 import { syncTermLessonsIn } from "../db/lessons";
 import type { Db } from "../db/open";
 import { courses, scheduleSlots } from "../db/schema";
+import { gradingRuleSchema } from "../domain/grading/rule";
+import type { RuleLinks } from "../domain/grading/rule-editor";
 import { nameFields, nameKey } from "../domain/name-key";
 import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCourseKey, withoutMissingCourses } from "../domain/reading-review";
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
@@ -28,13 +31,26 @@ export type ConfirmFailure =
 export type ConfirmResult =
   // `count`: created; `updated`: assessments the course already had and that
   // changed (always 0 for a schedule); `workloadSaved`: the course had no
-  // workload and got the one of the plan.
-  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number; workloadSaved: boolean }
+  // workload and got the one of the plan; `ruleSaved`: the grading rule too.
+  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number; workloadSaved: boolean; ruleSaved: boolean }
   | ConfirmFailure;
+
+// An assessment of the rule: an id of the course, or "new:N", the Nth item sent.
+const assessmentRef = z.string().min(1).max(80);
+const rulePayload = z.object({
+  rule: gradingRuleSchema,
+  links: z.strictObject({
+    leafLinks: z.record(z.string().min(1).max(80), assessmentRef),
+    substituteAssessmentId: assessmentRef.nullable(),
+    complementaryAssessmentId: assessmentRef.nullable(),
+  }),
+  replaces: z.boolean(), // the student saw that the course already has a rule
+});
 
 const syllabusPayload = z.object({
   courseId: z.string(),
   workload: z.string().default(""),
+  rule: rulePayload.nullable().default(null), // null: only the assessments
   items: z
     .array(
       z.object({
@@ -135,7 +151,11 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
   const workload = workloadHoursText.safeParse(parsed.data.workload);
   if (!workload.success) throw new Refused(invalid({}, firstIssue(workload.error)));
 
-  if (items.length === 0 && (workload.data === null || course.workloadHours !== null))
+  const { rule } = parsed.data;
+  if (rule && course.gradingRule !== null && !rule.replaces)
+    throw new Refused(invalid({}, "A disciplina já tem uma regra de média salva. Confira a regra e confirme de novo para substituí-la."));
+
+  if (items.length === 0 && !rule && (workload.data === null || course.workloadHours !== null))
     throw new Refused(invalid({}, "Não há nada para salvar. Descarte a leitura."));
 
   const errors: Record<number, string> = {};
@@ -169,11 +189,12 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
 
   let count = 0;
   let updated = 0;
+  const ids = plans.map(({ existing }) => existing?.id); // of the items sent
   inputs.forEach((input, index) => {
     const source = { materialId: material.id, page: items[index].page };
     const { existing, changes } = plans[index];
     if (!existing) {
-      insertAssessmentIn(tx, course, input, source);
+      ids[index] = insertAssessmentIn(tx, course, input, source).id;
       count += 1;
     } else if (changes.length > 0) {
       // The name stays as the student has it. The source is where the date
@@ -187,8 +208,34 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
     }
   });
   const workloadSaved = saveWorkload(tx, course.id, workload.data);
+  // Last, because it points to the assessments above. A refusal undoes them.
+  if (rule) {
+    const links = resolveLinks(rule.links, ids);
+    const saved = links && saveGradingRuleIn(tx, course, rule.rule, links);
+    if (!saved) throw new Refused(BAD_PAYLOAD);
+    if (!saved.ok)
+      throw new Refused(invalid({}, `Regra de média: ${saved.reason === "invalid" ? saved.message : "disciplina não encontrada."}`));
+  }
   setConfirmedCourseIn(tx, job.id, course.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved, ruleSaved: rule !== null };
+}
+
+// "new:N" becomes the id item N has now. Null: a position that was not sent.
+function resolveLinks(links: RuleLinks, ids: readonly (string | undefined)[]): RuleLinks | null {
+  let known = true;
+  const resolve = (ref: string) => {
+    const position = /^new:(\d+)$/.exec(ref);
+    if (!position) return ref;
+    const id = ids[Number(position[1])];
+    known &&= id !== undefined;
+    return id ?? ref;
+  };
+  const resolved: RuleLinks = {
+    leafLinks: Object.fromEntries(Object.entries(links.leafLinks).map(([leaf, ref]) => [leaf, resolve(ref)])),
+    substituteAssessmentId: links.substituteAssessmentId && resolve(links.substituteAssessmentId),
+    complementaryAssessmentId: links.complementaryAssessmentId && resolve(links.complementaryAssessmentId),
+  };
+  return known ? resolved : null;
 }
 
 // The workload the student saw (and could correct) in the review. Only fills
@@ -297,7 +344,7 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
     insertSlotIn(tx, { id: created.get(key) ?? key, termId: term.id }, input, material.id);
   });
   syncTermLessonsIn(tx, term.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0, workloadSaved: false };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0, workloadSaved: false, ruleSaved: false };
 }
 
 // "Descartar leitura": nothing is saved, the file stays.

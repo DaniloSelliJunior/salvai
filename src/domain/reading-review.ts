@@ -130,6 +130,7 @@ export type ExistingAssessment = {
   date: string | null;
   weight: number | null;
   hasGrade: boolean;
+  role: "regular" | "substitute" | "complementary"; // in the saved rule
 };
 
 export type AssessmentChange = { kind: "fill" | "differs" } & (
@@ -189,6 +190,8 @@ export function appliedChanges(changes: AssessmentChange[], resolution: Resoluti
 // Marks that only say "this would be saved empty". Linked to an existing
 // assessment nothing is saved empty, so they say nothing.
 const EMPTY_MARKS: ReadonlySet<DraftFlagCode> = new Set<DraftFlagCode>(["date_missing", "weight_missing"]);
+// In a rule that will be saved, the part weighs and not the assessment.
+const RULE_MARKS: ReadonlySet<DraftFlagCode> = new Set<DraftFlagCode>(["weight_missing", "weight_unrecognized"]);
 
 export type ReviewedAssessment = SyllabusReviewItem &
   ItemStatus & { date: string | null; weight: number | null; savedKind: AssessmentKind; match: AssessmentMatch };
@@ -217,9 +220,11 @@ export const clearResolutions = (items: SyllabusReviewItem[]): SyllabusReviewIte
 // one of them updates it, only in what the student confirms (AGENTS.md,
 // section 7.3). `workloadHours`: the workload this confirmation would save
 // (ReviewedWorkload.toSave); alone, it is already something to confirm.
+// `rule`: the grading rule goes with it (reading-rule.ts), with the items it
+// covers; also something to confirm.
 export function reviewSyllabus(
   items: SyllabusReviewItem[],
-  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[]; workloadHours: number | null },
+  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[]; workloadHours: number | null; rule?: { covered: ReadonlySet<string> } | null },
 ): SyllabusReview {
   const byName = new Map(context.existing.map((assessment) => [nameKey(assessment.name), assessment]));
   const included = items.filter((item) => item.included);
@@ -230,7 +235,10 @@ export function reviewSyllabus(
     const read = readAssessment(item, context.term);
     const key = nameKey(item.name);
     const match = matchAssessment({ ...read, kind: item.kind }, byName.get(key), item.resolution);
-    const flags = match.type === "new" ? [...read.flags] : read.flags.filter((flag) => !EMPTY_MARKS.has(flag.code));
+    const byRule = context.rule?.covered.has(item.key) ?? false;
+    const flags = read.flags.filter(
+      ({ code }) => !(match.type !== "new" && EMPTY_MARKS.has(code)) && !(byRule && RULE_MARKS.has(code)),
+    );
     if (item.included && (counts.get(key) ?? 0) > 1)
       flags.push({ code: "duplicate_name", message: `Há outra avaliação chamada "${item.name}" nesta leitura.` });
     const status = statusOf(item, flags);
@@ -256,9 +264,9 @@ export function reviewSyllabus(
     pendingCount,
     includedCount,
     totals: { existing: ofType("fill", "conflict"), same: ofType("same"), new: ofType("new") },
-    weightsWarning: sum?.message ?? null,
+    weightsWarning: context.rule ? null : (sum?.message ?? null), // the rule has its own weights
     courseMissing,
-    canConfirm: pendingCount === 0 && !courseMissing && (includedCount > 0 || context.workloadHours !== null),
+    canConfirm: pendingCount === 0 && !courseMissing && (includedCount > 0 || context.workloadHours !== null || Boolean(context.rule)),
   };
 }
 

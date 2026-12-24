@@ -16,6 +16,10 @@ describe("confirmedMessage", () => {
       confirmedMessage({ confirmed: "syllabus", count, updated: "0", workload: "saved" });
     expect(withWorkload("0")).toBe("Leitura confirmada. Carga horária salva.");
     expect(withWorkload("2")).toBe("2 avaliações adicionadas.");
+    const withRule = (query: object) => confirmedMessage({ confirmed: "syllabus", count: "0", updated: "0", rule: "saved", ...query });
+    expect(withRule({})).toBe("Leitura confirmada. Regra de média salva.");
+    expect(withRule({ workload: "saved" })).toBe("Leitura confirmada. Carga horária salva. Regra de média salva.");
+    expect(withRule({ count: "2" })).toBe("2 avaliações adicionadas. Regra de média salva.");
   });
 
   it("shows nothing for anything else in the URL", () => {

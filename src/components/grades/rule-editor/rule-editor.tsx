@@ -1,40 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CircleCheck, ListChecks, Plus, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { saveGradingRuleWithLinksAction } from "@/actions/grades";
 import type { GradingRuleResponse } from "@/ai/grading-rule";
 import { FieldError } from "@/components/forms/field";
 import { StayDialog } from "@/components/forms/stay-dialog";
 import { UnsavedGuard } from "@/components/forms/unsaved-guard";
-import { ComponentRow } from "@/components/grades/rule-editor/component-row";
-import { RecoveryCard, SubstituteCard } from "@/components/grades/rule-editor/exam-cards";
-import { EditorCard, EditorField, flaggedControl, flaggedTitles } from "@/components/grades/rule-editor/fields";
+import { flaggedControl, flaggedTitles } from "@/components/grades/rule-editor/fields";
 import { PlanText } from "@/components/grades/rule-editor/plan-text";
 import { ProposalNotice } from "@/components/grades/rule-editor/proposal-notice";
+import { RuleFields, useFirstProblem } from "@/components/grades/rule-editor/rule-fields";
 import { NOTICE, type PlanRuleText } from "@/components/grades/rule-source";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { GradingRule } from "@/domain/grading/rule";
 import {
   type EditorAssessment,
   type EditorErrors,
   type EditorState,
-  addComponent,
   editorToRule,
   initialEditorState,
-  linkAssessment,
   outsideAssessments,
   outsideText,
-  removeComponent,
-  unlinkItem,
-  updateComponent,
-  weightsSum,
 } from "@/domain/grading/rule-editor";
 import { type ProposalFlags, proposalToEditor, remainingFlags } from "@/domain/grading/rule-proposal";
-import { formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const newId = () => crypto.randomUUID();
@@ -103,13 +94,7 @@ export function RuleEditor({
       proposal: { count: (proposal?.count ?? 0) + 1, notes: response.notes, previous: state },
     });
 
-  // Takes the student to the first problem of the form.
-  useEffect(() => {
-    if (tries === 0) return;
-    const first = form.current?.querySelector<HTMLElement>("[aria-invalid=true], [role=alert]");
-    if (first?.matches("[aria-invalid]")) first.focus();
-    else first?.scrollIntoView?.({ block: "center" });
-  }, [tries]);
+  useFirstProblem(form, tries);
 
   function save(unchecked = false) {
     if (!result.ok) return setTries((count) => count + 1);
@@ -129,10 +114,6 @@ export function RuleEditor({
     });
   }
 
-  const byId = new Map(assessments.map((assessment) => [assessment.id, assessment]));
-  const outside = outsideAssessments(state, assessments);
-  const weights = weightsSum(state);
-  const cards = { state, assessments, errors, flags };
   const typed = JSON.stringify(state);
   const changed = typed !== JSON.stringify(initial);
 
@@ -182,75 +163,13 @@ export function RuleEditor({
         />
       )}
 
-      <EditorCard title="Geral" icon={<SlidersHorizontal />}>
-        <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
-          <EditorField
-            label="Notas de 0 a"
-            inputMode="decimal"
-            value={state.scale}
-            onChange={(scale) => change((s) => ({ ...s, scale }))}
-            error={errors.scale}
-            flag={flags.scale}
-          />
-          <EditorField
-            label="Média para aprovar"
-            inputMode="decimal"
-            value={state.passingGrade}
-            onChange={(passingGrade) => change((s) => ({ ...s, passingGrade }))}
-            error={errors.passingGrade}
-            flag={flags.passingGrade}
-          />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          A presença mínima fica na aba Presença (
-          {minimumAttendance === null ? "ainda não definida" : formatPercent(minimumAttendance)}).
-        </p>
-      </EditorCard>
-
-      <EditorCard title="Componentes da média" icon={<ListChecks />}>
-        <Badge
-          variant={weights.complete ? "neutral" : "uncertain"}
-          className={weights.complete ? undefined : "border-highlight-edge"}
-          aria-live="polite"
-        >
-          {weights.complete ? <CircleCheck aria-hidden /> : <TriangleAlert aria-hidden />}
-          Pesos somam {weights.percent.toLocaleString("pt-BR")}%
-        </Badge>
-        {state.components.length > 0 && (
-          <ul className="divide-y-2 divide-border">
-            {state.components.map((component) => (
-              <ComponentRow
-                key={component.id}
-                component={component}
-                assessments={byId}
-                free={outside}
-                errors={errors}
-                flags={flags}
-                onChange={(values) => change((s) => updateComponent(s, component.id, values))}
-                onLink={(assessment) => change((s) => linkAssessment(s, component.id, assessment, newId))}
-                onUnlink={(itemId) => change((s) => unlinkItem(s, component.id, itemId))}
-                onRemove={() => change((s) => removeComponent(s, component.id))}
-              />
-            ))}
-          </ul>
-        )}
-        <FieldError id="components-error" message={errors.components} />
-        <Button variant="outline" className="justify-self-start" onClick={() => change((s) => addComponent(s, newId()))}>
-          <Plus aria-hidden />
-          Adicionar componente
-        </Button>
-        {outside.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            Avaliações fora da regra: {outside.map((assessment) => assessment.name).join(", ")}
-          </p>
-        )}
-      </EditorCard>
-
-      <SubstituteCard {...cards} onChange={(values) => change((s) => ({ ...s, substitute: { ...s.substitute, ...values } }))} />
-      <RecoveryCard
-        {...cards}
+      <RuleFields
+        state={state}
+        flags={flags}
+        errors={errors}
+        assessments={assessments}
         minimumAttendance={minimumAttendance}
-        onChange={(values) => change((s) => ({ ...s, complementary: { ...s.complementary, ...values } }))}
+        onChange={change}
       />
 
       <div className="flex flex-wrap justify-end gap-3 max-sm:grid">
@@ -266,7 +185,7 @@ export function RuleEditor({
       <StayDialog
         open={asking.open}
         title={`Salvar com ${asking.count} ${asking.count === 1 ? "campo" : "campos"} por conferir?`}
-        description={outsideText(outside)}
+        description={outsideText(outsideAssessments(state, assessments))}
         stay="Voltar e conferir"
         go="Salvar mesmo assim"
         onStay={(byButton) => {

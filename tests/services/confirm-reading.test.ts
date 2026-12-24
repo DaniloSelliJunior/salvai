@@ -56,7 +56,7 @@ describe("confirmReading: syllabus", () => {
   it("saves the assessments, the event only when dated, the source, and completes the reading", () => {
     const { s, calc, material, jobId } = syllabusJob();
     const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1, t1] });
-    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0, workloadSaved: false });
+    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0, workloadSaved: false, ruleSaved: false });
 
     const saved = db.select().from(assessments).all();
     expect(saved.map((a) => [a.name, a.kind, a.weight, a.sourceMaterialId, a.sourcePage])).toEqual([

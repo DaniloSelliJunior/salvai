@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { gradingRuleResponseSchema } from "@/ai/grading-rule";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
 import type { ExistingAssessment, SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
+import type { PlanRule } from "@/domain/reading-rule";
 import { browserWarns } from "../../helpers/leaving";
 import { contentSizedGrids } from "../../helpers/narrow-grids";
 
@@ -37,7 +39,7 @@ const noWorkload: WorkloadReviewState = { text: null, page: null, flags: [], val
 
 function renderReview(
   items: SyllabusReviewItem[],
-  { isPdf = true, workload = {}, courseHours = null, existing = {}, savedRule = false }: { savedRule?: boolean; existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
+  { isPdf = true, workload = {}, courseHours = null, existing = {}, savedRule = false, planRule = null }: { planRule?: PlanRule | null; savedRule?: boolean; existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
 ) {
   return render(
     <SyllabusReview
@@ -45,14 +47,15 @@ function renderReview(
       file={{ id: "m1", name: "plano.pdf", isPdf }}
       term={term}
       courses={[
-        { id: "c1", name: "Cálculo I", workloadHours: courseHours, hasSavedRule: savedRule },
-        { id: "c2", name: "Física", workloadHours: null, hasSavedRule: false },
+        { id: "c1", name: "Cálculo I", workloadHours: courseHours, minimumAttendance: null, hasSavedRule: savedRule, hasRule: savedRule },
+        { id: "c2", name: "Física", workloadHours: null, minimumAttendance: null, hasSavedRule: false, hasRule: false },
       ]}
       existing={existing}
       initialCourseId="c1"
       courseFlags={[]}
       initialItems={items}
       initialWorkload={{ ...noWorkload, ...workload }}
+      planRule={planRule}
     />,
   );
 }
@@ -96,6 +99,7 @@ describe("SyllabusReview", () => {
         { name: "P1", kind: "exam", date: "2027-04-15", weight: "30", page: 2, resolution: null },
         { name: "T1", kind: "assignment", date: "2027-04-15", weight: "", page: 2, resolution: null },
       ],
+      rule: null,
     });
   });
 
@@ -191,6 +195,7 @@ describe("SyllabusReview", () => {
       date: "2027-04-15",
       weight: 0.3,
       hasGrade: false,
+      role: "regular",
       ...fields,
     });
     const four = () =>
@@ -257,7 +262,7 @@ describe("SyllabusReview", () => {
         expect(confirmButton().textContent).toContain("Confirmar carga horária");
         expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
         fireEvent.click(confirmButton());
-        expect(confirm).toHaveBeenCalledWith("job-1", { courseId: "c1", workload: "60", items: [] });
+        expect(confirm).toHaveBeenCalledWith("job-1", { courseId: "c1", workload: "60", items: [], rule: null });
       });
 
       it("has nothing to save when the course has a workload, or the field is empty", () => {
@@ -373,5 +378,127 @@ describe("leaving without confirming", () => {
     expect(browserWarns()).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(browserWarns()).toBe(false);
+  });
+});
+
+describe("Como a média é calculada", () => {
+  const plan = (rule: object | null, more: Partial<PlanRule> = {}): PlanRule => ({
+    response: rule && gradingRuleResponseSchema.parse({ scaleText: "0 a 10", passingText: "6,0", ...rule }),
+    reason: null,
+    notes: null,
+    contradictions: [],
+    text: { text: "MF = 0,6 P1 + 0,4 <b>T1</b>", page: 3 },
+    names: ["P1", "T1"],
+    ...more,
+  });
+  const half = { components: [{ name: "Provas", weightText: "0,6", items: [{ name: "P1" }] }, { name: "Trabalhos", weightText: "0,4", items: [{ name: "T1" }] }] };
+  const two = () => [item("a0", { name: "P1", weightText: null }), item("a1", { name: "T1", kind: "assignment", weightText: null })];
+  const section = () => within(screen.getByRole("region", { name: "Como a média é calculada" }));
+  const box = () => section().getByRole<HTMLInputElement>("checkbox", { name: "Usar esta regra" });
+  const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+  it("comes marked when it is complete, shows each part and goes with the confirmation", () => {
+    renderReview(two(), { planRule: plan(half) });
+    expect(box().checked).toBe(true);
+    expect(section().getAllByRole("listitem").map((line) => line.textContent)).toEqual(["ProvasP160%", "TrabalhosT140%"]);
+    expect(within(row("P1")).getByText(/peso pela regra/)).toBeTruthy(); // and no "sem peso" to resolve
+    expect(browserWarns()).toBe(false);
+    click("Confirmar 2 itens e a regra");
+    const sent = confirm.mock.calls[0][1].rule;
+    expect(sent.replaces).toBe(false);
+    expect(Object.values(sent.links.leafLinks)).toEqual(["new:0", "new:1"]);
+  });
+
+  it("unmarked, nothing of it is sent and the assessments ask for their weight again", () => {
+    renderReview(two(), { planRule: plan(half) });
+    fireEvent.click(box());
+    expect(browserWarns()).toBe(true);
+    expect(confirmButton().textContent).toBe("Confirmar 2 itens");
+    expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("comes unmarked when the course has a rule, and says that marking replaces it", () => {
+    renderReview(two(), { planRule: plan(half), savedRule: true });
+    expect(box().checked).toBe(false);
+    expect(section().getByText("A disciplina já tem uma regra salva. Marcar substitui a atual.")).toBeTruthy();
+    fireEvent.click(box());
+    expect(section().getByText("Confirmar substitui a regra que a disciplina já tem.")).toBeTruthy();
+    click("Confirmar 2 itens e a regra");
+    expect(confirm.mock.calls[0][1].rule.replaces).toBe(true);
+  });
+
+  it("with a weight missing: unmarked, and marking it blocks with the reason", () => {
+    renderReview(two(), { planRule: plan({ components: [{ name: "Provas", items: [{ name: "P1" }] }, half.components[1]] }) });
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(/^Falta preencher a regra de média/)).toBeTruthy();
+  });
+
+  it("a formula that does not fit: the reason and the text, as text; no box", () => {
+    renderReview(two(), { planRule: plan(null, { reason: "A regra deste plano não cabe no modelo do app: média geométrica.", contradictions: ["São <i>4</i> trabalhos e depois 5."] }) });
+    expect(section().queryByRole("checkbox")).toBeNull();
+    expect(section().queryByRole("button", { name: "Ajustar a regra" })).toBeNull();
+    expect(section().getByText(/média geométrica/)).toBeTruthy();
+    expect(section().getByText("MF = 0,6 P1 + 0,4 <b>T1</b>")).toBeTruthy();
+    expect(section().getByText("O plano se contradiz: São <i>4</i> trabalhos e depois 5.")).toBeTruthy();
+    expect(document.querySelector("b, i")).toBeNull();
+  });
+
+  describe("Ajustar a regra", () => {
+    const weight = () => within(screen.getByRole("listitem", { name: "Componente Provas" })).getByLabelText("Peso (%)");
+
+    it("opens in the place of the review, keeps what was done there, and gives the rule back", () => {
+      renderReview(two(), { planRule: plan(half) });
+      click("Editar P1");
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Prova 1" } });
+      click("Salvar correção");
+      click("Editar T1");
+      fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Entrega" } });
+      click("Ajustar a regra");
+      expect(document.activeElement?.textContent).toBe("Ajustar a regra");
+      expect(screen.queryByRole("region", { name: "Como a média é calculada" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Desligar Prova 1" })).toBeTruthy();
+      fireEvent.change(weight(), { target: { value: "50" } });
+      click("Usar esta regra");
+
+      expect(section().getAllByRole("listitem")[0].textContent).toBe("ProvasProva 150%");
+      expect(section().getByText("Os pesos da regra somam 90%, não 100%.")).toBeTruthy();
+      expect(box().checked).toBe(true);
+      expect(document.activeElement).toBe(section().getByRole("button", { name: "Ajustar a regra" }));
+      expect(screen.getByLabelText<HTMLInputElement>("Nome").value).toBe("Entrega"); // still typing it
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("asks before dropping the adjustments, and leaving the page asks too", () => {
+      renderReview(two(), { planRule: plan(half) });
+      click("Ajustar a regra");
+      expect(browserWarns()).toBe(false);
+      fireEvent.change(weight(), { target: { value: "50" } });
+      expect(browserWarns()).toBe(true);
+      click("Voltar para a revisão");
+      expect(screen.getByRole("alertdialog", { name: "Descartar os ajustes da regra?" })).toBeTruthy();
+      click("Descartar ajustes");
+      expect(section().getAllByRole("listitem")[0].textContent).toBe("ProvasP160%");
+      expect(browserWarns()).toBe(false);
+    });
+
+    it("does not give back a rule with an empty field", () => {
+      renderReview(two(), { planRule: plan(half) });
+      click("Ajustar a regra");
+      fireEvent.change(weight(), { target: { value: "" } });
+      click("Usar esta regra");
+      expect(document.activeElement).toBe(weight());
+      expect(weight().getAttribute("aria-invalid")).toBe("true");
+    });
+  });
+
+  it("an item left out leaves the rule, and comes back to it", () => {
+    renderReview(two(), { planRule: plan(half) });
+    const include = screen.getByRole("checkbox", { name: "Incluir T1" });
+    fireEvent.click(include);
+    expect(section().getAllByRole("listitem")[1].textContent).toContain("nenhuma avaliação ligada");
+    fireEvent.click(include);
+    expect(section().getAllByRole("listitem")[1].textContent).toBe("TrabalhosT140%");
   });
 });

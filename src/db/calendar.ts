@@ -322,6 +322,7 @@ export type AssessmentRow = {
   eventId: string | null;
   date: string | null;
   hasGrade: boolean;
+  role: "regular" | "substitute" | "complementary";
 };
 
 // Dated ones first, by date; then the ones without a date, by name.
@@ -335,6 +336,7 @@ export function listCourseAssessments(db: Pick<Db, "select">, courseId: string):
       eventId: assessments.eventId,
       date: events.date,
       grade: assessments.grade,
+      role: assessments.role,
     })
     .from(assessments)
     .leftJoin(events, eq(events.id, assessments.eventId))

@@ -25,6 +25,7 @@ import {
   withoutMissingCourses,
   workloadReviewState,
 } from "@/domain/reading-review";
+import { planRuleOf } from "@/domain/reading-rule";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +55,9 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
     id: course.id,
     name: course.name,
     workloadHours: course.workloadHours,
+    minimumAttendance: course.minimumAttendance,
     hasSavedRule: isUsableRule(course.gradingRule),
+    hasRule: course.gradingRule !== null,
   }));
   const backHref = material.courseId ? `/terms/${term.id}/courses/${material.courseId}` : `/terms/${term.id}`;
   const period = { startDate: term.startDate, endDate: term.endDate };
@@ -149,6 +152,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
             courseFlags={draft.courseFlags}
             initialItems={syllabusReviewItems(draft)}
             initialWorkload={workloadReviewState(draft)}
+            planRule={planRuleOf(draft)}
           />
         ) : (
           <ScheduleReview

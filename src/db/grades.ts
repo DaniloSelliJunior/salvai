@@ -252,38 +252,48 @@ export function saveGradingRuleWithLinks(
   return db.transaction(
     (tx): GradeWrite => {
       const course = findCourse(tx, userId, courseId);
-      if (!course) return NOT_FOUND;
-      const invalid = (message: string, field?: string): GradeWrite => ({ ok: false, reason: "invalid", message, field });
-
-      const foreign = foreignLink(rule, links);
-      if (foreign) return invalid(foreign);
-      const own = tx
-        .select({ id: assessments.id, name: assessments.name, kind: assessments.kind })
-        .from(assessments)
-        .where(eq(assessments.courseId, courseId))
-        .all();
-      const [problem] = linkProblems(rule.components, links, own);
-      if (problem) return invalid(problem.message, problem.field);
-
-      // The rule holds a copy; the course is the only source of the number.
-      const required = rule.complementary?.minimumAttendance;
-      if (required !== undefined && required !== course.minimumAttendance)
-        return invalid("A presença mínima da disciplina mudou. Recarregue a página e salve de novo.", "complementary.attendance");
-
-      tx.update(courses).set({ gradingRule: rule }).where(eq(courses.id, courseId)).run();
-      // First every link goes away, then the chosen ones come back: two
-      // assessments may swap parts, and the unique index allows no moment
-      // with the same rule_key twice.
-      tx.update(assessments).set({ role: "regular", ruleKey: null }).where(eq(assessments.courseId, courseId)).run();
-      const set = (id: string, values: Partial<typeof assessments.$inferInsert>) =>
-        tx.update(assessments).set(values).where(eq(assessments.id, id)).run();
-      for (const [leaf, id] of Object.entries(links.leafLinks)) set(id, { ruleKey: leaf });
-      if (links.substituteAssessmentId) set(links.substituteAssessmentId, { role: "substitute" });
-      if (links.complementaryAssessmentId) set(links.complementaryAssessmentId, { role: "complementary" });
-      return DONE;
+      return course ? saveGradingRuleIn(tx, course, rule, links) : NOT_FOUND;
     },
     { behavior: "immediate" },
   );
+}
+
+// Inside a transaction already open (the review of a plan saves the
+// assessments and the rule together). Writes nothing when it refuses.
+export function saveGradingRuleIn(
+  tx: Tx,
+  course: Pick<typeof courses.$inferSelect, "id" | "minimumAttendance">,
+  rule: GradingRule,
+  links: RuleLinks,
+): GradeWrite {
+  const invalid = (message: string, field?: string): GradeWrite => ({ ok: false, reason: "invalid", message, field });
+
+  const foreign = foreignLink(rule, links);
+  if (foreign) return invalid(foreign);
+  const own = tx
+    .select({ id: assessments.id, name: assessments.name, kind: assessments.kind })
+    .from(assessments)
+    .where(eq(assessments.courseId, course.id))
+    .all();
+  const [problem] = linkProblems(rule.components, links, own);
+  if (problem) return invalid(problem.message, problem.field);
+
+  // The rule holds a copy; the course is the only source of the number.
+  const required = rule.complementary?.minimumAttendance;
+  if (required !== undefined && required !== course.minimumAttendance)
+    return invalid("A presença mínima da disciplina mudou. Recarregue a página e salve de novo.", "complementary.attendance");
+
+  tx.update(courses).set({ gradingRule: rule }).where(eq(courses.id, course.id)).run();
+  // First every link goes away, then the chosen ones come back: two
+  // assessments may swap parts, and the unique index allows no moment
+  // with the same rule_key twice.
+  tx.update(assessments).set({ role: "regular", ruleKey: null }).where(eq(assessments.courseId, course.id)).run();
+  const set = (id: string, values: Partial<typeof assessments.$inferInsert>) =>
+    tx.update(assessments).set(values).where(eq(assessments.id, id)).run();
+  for (const [leaf, id] of Object.entries(links.leafLinks)) set(id, { ruleKey: leaf });
+  if (links.substituteAssessmentId) set(links.substituteAssessmentId, { role: "substitute" });
+  if (links.complementaryAssessmentId) set(links.complementaryAssessmentId, { role: "complementary" });
+  return DONE;
 }
 
 export type AttendanceSettings = { workloadHours: number | null; minimumAttendance: number | null };

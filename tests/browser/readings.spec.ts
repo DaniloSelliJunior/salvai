@@ -18,6 +18,12 @@ test("plano de ensino: ler, corrigir, confirmar e montar a regra com a proposta 
   await expect(confirm).toHaveAttribute("aria-disabled", "true");
   await expectToFit(page);
 
+  // Without the rule of the plan (the next test keeps it), each assessment
+  // weighs by itself.
+  const useRule = page.getByRole("checkbox", { name: "Usar esta regra" });
+  await expect(useRule).toBeChecked();
+  await useRule.uncheck();
+
   // No date and no weight: may be saved like that.
   await button(read, "Corrigir Trabalho em grupo").click();
   await read.getByLabel("Peso (%)").fill("40");
@@ -62,6 +68,41 @@ test("plano de ensino: ler, corrigir, confirmar e montar a regra com a proposta 
   await expect(question).not.toContainText("vai ficar fora da média");
   await button(question, "Salvar mesmo assim").click(); // the scale is still to check
   await expect(page.getByText("Regra salva")).toBeVisible();
+  await expectToFit(page);
+});
+
+test("plano de ensino: ajustar a regra na revisão e confirmar tudo junto", async ({ page }) => {
+  await createTerm(page);
+  await createCourse(page);
+  await upload(page, pdf("plano.pdf"), "Ler plano");
+  await acceptPrivacy(page);
+
+  const read = page.getByRole("list", { name: "Avaliações lidas" });
+  await button(read, "Corrigir Trabalho em grupo").click();
+  await button(read, "Está certo assim").click(); // no date; the weight comes from the rule
+  await button(read, "Corrigir Prova substitutiva").click();
+  await read.getByLabel("Data", { exact: true }).fill("");
+  await button(read, "Salvar correção").click();
+
+  const rule = page.getByRole("region", { name: "Como a média é calculada" });
+  await expect(rule).toContainText("Confira isto");
+  await expectToFit(page);
+  await button(rule, "Ajustar a regra").click();
+  await expect(page.getByRole("heading", { name: "Ajustar a regra" })).toBeFocused();
+  await expectToFit(page);
+  await page.getByLabel("Média para aprovar").fill("7");
+  await button(page, "Usar esta regra").click();
+  await expect(rule).toContainText("aprovação com média 7");
+  await expect(button(rule, "Ajustar a regra")).toBeFocused();
+  await expect(read.getByRole("listitem", { name: "Prova substitutiva", exact: true })).toContainText("sem data"); // the correction stayed
+
+  await button(page, "Confirmar 4 itens e a regra").click();
+  await expect(page.getByRole("status").filter({ hasText: "4 avaliações adicionadas. Regra de média salva." })).toBeVisible();
+  await tab(page, "Notas").click();
+  await expect(page.getByText("Regra salva")).toBeVisible();
+  await page.getByLabel(/^Nota de P1/).fill("8");
+  await page.getByLabel(/^Nota de P1/).press("Enter");
+  await expect(page.getByText("Já vale 2,4 pontos de 10", { exact: false })).toBeVisible();
   await expectToFit(page);
 });
 

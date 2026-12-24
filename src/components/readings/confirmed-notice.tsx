@@ -5,7 +5,7 @@ import { pluralize } from "@/lib/format";
 // The short notice after "Confirmar" on the review screen (stage 2, step 10):
 // the action redirects with ?confirmed=schedule|syllabus&count=N (and, for a
 // plan, &updated=M: assessments the course already had, and
-// &workload=saved). Anything
+// &workload=saved and &rule=saved). Anything
 // else in the URL shows nothing. Toni "positivo" next to it: the screen
 // showing the notice keeps its other empty states without Toni (one per screen).
 export function confirmedMessage(query: Record<string, string | string[] | undefined>): string | null {
@@ -19,14 +19,17 @@ export function confirmedMessage(query: Record<string, string | string[] | undef
   if (query.confirmed !== "syllabus") return null;
   // No assessment moved: the plan only brought the workload, or every conflict
   // was answered with "Manter".
-  if (count === 0 && updated === 0)
-    return `Leitura confirmada. ${query.workload === "saved" ? "Carga horária salva." : "Nenhuma avaliação mudou."}`;
+  const rule = query.rule === "saved" ? "Regra de média salva." : null;
+  if (count === 0 && updated === 0) {
+    const saved = [query.workload === "saved" && "Carga horária salva.", rule].filter(Boolean).join(" ");
+    return `Leitura confirmada. ${saved || "Nenhuma avaliação mudou."}`;
+  }
   return `${[
     count > 0 && pluralize(count, "avaliação adicionada", "avaliações adicionadas"),
     updated > 0 && (count > 0 ? pluralize(updated, "atualizada", "atualizadas") : pluralize(updated, "avaliação atualizada", "avaliações atualizadas")),
   ]
     .filter(Boolean)
-    .join(", ")}.`;
+    .join(", ")}.${rule ? ` ${rule}` : ""}`;
 }
 
 export function ConfirmedNotice({ query }: { query: Record<string, string | string[] | undefined> }) {
