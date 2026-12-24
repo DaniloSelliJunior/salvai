@@ -16,7 +16,7 @@ export function findUserTerm(db: Db, userId: string, termId: string) {
 }
 
 // The course, only if it belongs to that term.
-export function findTermCourse(db: Db, termId: string, courseId: string) {
+export function findTermCourse(db: Db | Tx, termId: string, courseId: string) {
   return db
     .select()
     .from(courses)

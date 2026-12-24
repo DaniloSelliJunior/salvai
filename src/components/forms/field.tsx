@@ -84,7 +84,7 @@ export function SelectField({
 }) {
   const errorId = `${name}-error`;
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <Label htmlFor={name}>{label}</Label>
       {/* Uncontrolled, so a new default (what was typed, after the server
           refused the form) needs a new Select: the key remounts it. */}

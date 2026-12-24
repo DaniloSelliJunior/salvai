@@ -11,6 +11,7 @@ import { TermProgressCard } from "@/components/terms/term-progress-card";
 import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { withReadings } from "@/db/ai-jobs";
+import { withUses } from "@/db/material-edits";
 import { findUserTerm } from "@/db/materials";
 import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -25,7 +26,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   if (!term) notFound();
   const courses = listTermCourses(db, term.id);
   const counts = countMaterialsByCourse(db, term.id);
-  const termWide = withReadings(db, listTermWideMaterials(db, term.id));
+  const termWide = withReadings(db, withUses(db, listTermWideMaterials(db, term.id)));
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (

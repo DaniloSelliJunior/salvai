@@ -3,11 +3,11 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nameFields } from "../../src/domain/name-key";
+import { cleanOriginalName } from "../../src/domain/original-name";
 import { aiJobs, courses, materials, terms, users } from "../../src/db/schema";
 import { AI_MAX_FILE_BYTES } from "../../src/domain/ai-reading";
 import { ensureSingleUser } from "../../src/db/users";
 import {
-  cleanOriginalName,
   uploadMaterial,
   type UploadInput,
 } from "../../src/services/upload-material";

@@ -14,6 +14,7 @@ import { getDb } from "@/db";
 import { listCourseSlots, listTermHolidays } from "@/db/calendar";
 import { withReadings } from "@/db/ai-jobs";
 import { findCourseGrades } from "@/db/grades";
+import { withUses } from "@/db/material-edits";
 import { findUserTerm } from "@/db/materials";
 import { listCourseMaterials, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
@@ -39,7 +40,7 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
   const courses = listTermCourses(db, term.id);
   const position = courses.findIndex((other) => other.id === course.id);
   const period = { startDate: term.startDate, endDate: term.endDate };
-  const materials = withReadings(db, listCourseMaterials(db, course.id));
+  const materials = withReadings(db, withUses(db, listCourseMaterials(db, course.id)));
   const slots = listCourseSlots(db, course.id);
   const holidays = listTermHolidays(db, term.id).map((holiday) => holiday.date);
 

@@ -22,7 +22,7 @@ import {
   releaseAiJobsLock,
 } from "@/db/ai-jobs";
 import type { Db } from "@/db/open";
-import { courses, scheduleSlots, terms } from "@/db/schema";
+import { courses, materials, scheduleSlots, terms } from "@/db/schema";
 import {
   type AiFailureKind,
   KEY_REJECTED_MESSAGE,
@@ -187,10 +187,16 @@ export function createAiProcessor(deps: ProcessorDeps) {
     }
     const parsed = parseSyllabusResponse(text);
     if (!parsed.ok) return failure(job, "invalid_response");
+    // Where the file is now: the student may have moved it during the reading.
+    const material = deps.db
+      .select({ courseId: materials.courseId })
+      .from(materials)
+      .where(eq(materials.id, job.materialId))
+      .get();
     const draft = buildSyllabusDraft(parsed.data, {
       term: period,
       courses: termCourses,
-      materialCourseId: job.courseId,
+      materialCourseId: material?.courseId ?? null,
     });
     return { status: "awaiting_review", draft };
   }

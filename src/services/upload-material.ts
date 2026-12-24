@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { AI_MAX_FILE_BYTES } from "../domain/ai-reading";
 import { detectFileType } from "../domain/file-signature";
+import { cleanOriginalName } from "../domain/original-name";
 import {
   findDuplicate,
   findTermCourse,
@@ -111,14 +112,4 @@ export async function uploadMaterial(
     await storage.delete(id);
     throw error;
   }
-}
-
-// The original name is only shown on screen, never used as a path. Still,
-// keep it printable and bounded.
-export function cleanOriginalName(name: string): string {
-  const cleaned = name
-    .normalize("NFC")
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .trim();
-  return Array.from(cleaned).slice(0, 255).join("") || "arquivo";
 }

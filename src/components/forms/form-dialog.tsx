@@ -25,11 +25,14 @@ type Submit = { label: string; pending: string; disabled?: boolean; blocked?: st
 // accepts; reopening starts over. Two kinds of button open it:
 // - "add": neutral "Adicionar ..." with text (the yellow one is "Enviar arquivo");
 // - "edit": icon in a list row (a pencil by default), with `initial` filling the form.
+// With `control`, no button: something else (a menu) opens it, and `finalFocus` gets the focus back.
 export function FormDialog({
   action,
   mode = "add",
-  trigger,
+  trigger = "",
   triggerIcon,
+  control,
+  finalFocus,
   initial = {},
   title,
   description,
@@ -39,8 +42,10 @@ export function FormDialog({
 }: {
   action: Action;
   mode?: "add" | "edit";
-  trigger: string;
+  trigger?: string; // the text of the button; not used with `control`
   triggerIcon?: React.ReactNode; // a plus sign for "add", a pencil for "edit" by default
+  control?: { open: boolean; onOpenChange: (open: boolean) => void };
+  finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
   initial?: Record<string, string>;
   title: string;
   description: string;
@@ -48,21 +53,26 @@ export function FormDialog({
   onOpen?: () => void; // each opening starts over: the caller resets its own state here
   children: (state: State) => React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = control?.open ?? ownOpen;
+  const setOpen = control?.onOpenChange ?? setOwnOpen;
   // A new key on every opening drops the values of the last form.
   const [round, setRound] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setRound((r) => r + 1);
+  }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) return;
-        setRound((r) => r + 1);
-        onOpen?.();
+        if (next) onOpen?.();
       }}
     >
-      {mode === "add" ? (
+      {control ? null : mode === "add" ? (
         <DialogTrigger render={<Button variant="outline" />}>
           {triggerIcon ?? <Plus />}
           {trigger}
@@ -76,7 +86,7 @@ export function FormDialog({
         </DialogTrigger>
       )}
       {/* Scrolls inside when the form is taller than a small phone. */}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent finalFocus={finalFocus} className="grid-cols-1 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogForm
           key={round}
           action={action}
@@ -129,7 +139,7 @@ function DialogForm({
       startTransition(() => formAction(form));
     };
     return (
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <DialogHeader>
           <DialogTitle>{LOST_MARKS_TITLE}</DialogTitle>
           <DialogDescription>
@@ -144,7 +154,7 @@ function DialogForm({
   }
 
   return (
-    <form action={formAction} className="grid gap-5">
+    <form action={formAction} className="grid grid-cols-1 gap-5">
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>

@@ -14,6 +14,9 @@ vi.mock("@/actions/readings", () => ({
   readMaterialAction: readMaterial,
 }));
 
+const materialActions = vi.hoisted(() => ({ renameMaterialAction: vi.fn(), moveMaterialAction: vi.fn(), deleteMaterialAction: vi.fn() }));
+vi.mock("@/actions/materials", () => materialActions);
+
 beforeEach(() => {
   vi.useFakeTimers();
   refresh.mockClear();
@@ -35,6 +38,7 @@ function material(reading: Omit<MaterialReading, "jobId"> | null, courseId: stri
     sizeBytes: 2048,
     sha256: "x",
     uploadedAt: new Date(Date.UTC(2027, 1, 3, 15)),
+    use: { assessments: 0, planRule: false },
     reading: reading && { jobId: `job-${id}`, ...reading },
   };
 }
@@ -158,5 +162,68 @@ describe("reading a stored file", () => {
     list(material(null));
     await click(/^Ler horário/);
     expect(screen.getByRole("alert").textContent).toBe("Este arquivo já tem uma leitura.");
+  });
+});
+
+describe("the menu of a file", () => {
+  const DONE = { errors: {}, done: true };
+  const click = (role: string, name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole(role, { name })));
+  const open = async (item: string) => {
+    await click("button", "Mais opções de horario.png");
+    await click("menuitem", item);
+  };
+  beforeEach(() => {
+    vi.useRealTimers();
+    for (const action of Object.values(materialActions)) action.mockReset().mockResolvedValue(DONE);
+  });
+
+  it("renames, starting from the current name", async () => {
+    const file = material(null, "c1");
+    list(file);
+    await open("Renomear");
+    const field = screen.getByLabelText<HTMLInputElement>("Novo nome");
+    expect(field.value).toBe("horario.png");
+    fireEvent.change(field, { target: { value: "Plano.png" } });
+    await click("button", "Salvar");
+    expect(materialActions.renameMaterialAction.mock.calls[0][0]).toBe(file.id);
+    expect(materialActions.renameMaterialAction.mock.calls[0][2].get("name")).toBe("Plano.png");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves to where the file is not yet", async () => {
+    list(material(null, "c1"));
+    await open("Mover para outra disciplina");
+    await click("button", "Mover arquivo");
+    expect(materialActions.moveMaterialAction.mock.calls[0][2].get("place")).toBe("term");
+    cleanup();
+    list(material(null));
+    await open("Mover para outra disciplina");
+    await click("button", "Mover arquivo");
+    expect(materialActions.moveMaterialAction.mock.calls[1][2].get("place")).toBe("c1");
+    cleanup();
+    // A file of a term without courses has nowhere to go.
+    render(<MaterialList termId="t1" materials={[material(null)]} courses={[]} aiConfigured empty="Nada" />);
+    await click("button", "Mais opções de horario.png");
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Renomear", "Apagar arquivo"]);
+  });
+
+  it("asks before deleting, and shows why the server refused", async () => {
+    const file = { ...material(null, "c1"), use: { assessments: 3, planRule: true } };
+    materialActions.deleteMaterialAction.mockResolvedValueOnce({ errors: { form: "A IA está lendo este arquivo agora." } });
+    list(file);
+    await open("Apagar arquivo");
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog.querySelector("h2")?.textContent).toBe('Apagar "horario.png"?');
+    expect([...dialog.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      "O arquivo sai do app e não dá para desfazer.",
+      "As 3 avaliações lidas dele continuam, mas sem o link para o arquivo.",
+      "A regra copiada do plano deixa de aparecer.",
+    ]);
+    expect(materialActions.deleteMaterialAction).not.toHaveBeenCalled();
+    await click("button", "Apagar arquivo");
+    expect(screen.getByRole("alert").textContent).toBe("A IA está lendo este arquivo agora.");
+    await click("button", "Apagar arquivo");
+    expect(materialActions.deleteMaterialAction).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

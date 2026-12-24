@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AI_MAX_FILE_BYTES } from "@/domain/ai-reading";
+import { TERM_WIDE, TERM_WIDE_LABEL } from "@/domain/material-place";
 import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ReadingChoice, type ReadingChoiceValue } from "./reading-choice";
@@ -45,9 +46,6 @@ export function afterUploadHref(termId: string, data: unknown): string | null {
   const jobId = (data as { aiJob?: { id?: unknown } | null } | null)?.aiJob?.id;
   return typeof jobId === "string" ? `/terms/${termId}/readings/${jobId}` : null;
 }
-
-// Select needs a string; this one means "no course, a file of the term".
-const TERM_WIDE = "term";
 
 type Duplicate = {
   originalName: string;
@@ -109,7 +107,7 @@ export function UploadDialog({
   }
 
   const items = [
-    { value: TERM_WIDE, label: "Arquivo do semestre (sem disciplina)" },
+    { value: TERM_WIDE, label: TERM_WIDE_LABEL },
     ...courses.map((c) => ({ value: c.id, label: c.name })),
   ];
 

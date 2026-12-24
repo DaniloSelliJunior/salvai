@@ -103,6 +103,19 @@ describe("AI processor", () => {
     expect(draft.slots[0].flags.map((flag) => flag.code)).toEqual(["conflict"]);
   });
 
+  it("a file moved while it is read: the draft follows it to the new course", async () => {
+    const { term, calc, algo } = setup();
+    const created = await addJob("syllabus", term.id, calc.id);
+    const moving: AiProvider = {
+      generate: async () => {
+        db.update(materials).set({ courseId: algo.id }).run();
+        return syllabusReplies.good;
+      },
+    };
+    await processor(moving).step();
+    expect(job(created.id).draft).toMatchObject({ courseId: algo.id });
+  });
+
   it("reads a syllabus sent to a course", async () => {
     const { term, calc } = setup();
     const created = await addJob("syllabus", term.id, calc.id);

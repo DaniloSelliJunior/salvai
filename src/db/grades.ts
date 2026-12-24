@@ -155,7 +155,7 @@ function toCourseLesson(row: {
 // which one). Not by the course of the file: the student may have linked the
 // plan to another. A reading confirmed before the draft kept the course is
 // found by an assessment it gave to this one.
-function findPlanRule(db: Db, courseId: string): CourseGrades["planRule"] {
+export function findPlanRule(db: Db, courseId: string): CourseGrades["planRule"] {
   const readings = db
     .select({ materialId: aiJobs.materialId, draft: aiJobs.draft })
     .from(aiJobs)

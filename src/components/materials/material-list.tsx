@@ -18,15 +18,18 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { MaterialReading } from "@/db/ai-jobs";
+import type { MaterialUse } from "@/db/material-edits";
 import type { Material } from "@/db/materials";
 import { type ReadingStatus, isReadingActive, offeredReadings, readingBadge, readingFlowLabel } from "@/domain/ai-reading";
 import { NOT_CONFIGURED_MESSAGE } from "@/domain/ai-retry";
 import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ListFocus } from "./list-focus";
+import { MaterialMenu } from "./material-menu";
 import { ReadingAutoRefresh } from "./reading-auto-refresh";
 import { ReadingButtons } from "./reading-buttons";
 
-export type MaterialWithReading = Material & { reading: MaterialReading | null };
+export type MaterialWithReading = Material & { reading: MaterialReading | null; use: MaterialUse };
 
 const statusIcon: Record<ReadingStatus, typeof Clock> = {
   pending: Clock,
@@ -71,13 +74,18 @@ export function MaterialList({
   emptyHint?: string;
   compactEmpty?: boolean; // the screen already shows a Toni (one per screen)
 }) {
-  if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} pose="estudando" compact={compactEmpty} />;
+  if (materials.length === 0)
+    return (
+      <ListFocus count={0}>
+        <EmptyState title={empty} description={emptyHint} pose="estudando" compact={compactEmpty} />
+      </ListFocus>
+    );
   const active = materials.some((m) => m.reading && isReadingActive(m.reading.status));
   const offered = new Map(materials.map((m) => [m.id, offeredReadings(m, m.reading?.status ?? null, courses.length > 0)]));
   const noteId = "reading-note";
 
   return (
-    <>
+    <ListFocus count={materials.length}>
       <ReadingAutoRefresh active={active} />
       {[...offered.values()].some((flows) => flows.length > 0) && (
         <p id={noteId} className="flex items-start gap-1.5 text-sm text-muted-foreground">
@@ -95,37 +103,43 @@ export function MaterialList({
           const StatusIcon = reading && statusIcon[reading.status];
           return (
             <li key={material.id} className="border-b-2 border-border last:border-b-0">
-              <a
-                href={`/api/materials/${material.id}/file`}
-                target="_blank"
-                rel="noopener"
-                className="group flex items-center gap-4 px-5 py-4 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-              >
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground group-hover:bg-background">
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{material.originalName}</span>
-                  <span className="block text-sm text-muted-foreground tabular-nums">
-                    {isPdf ? "PDF" : "Imagem"} · {formatBytes(material.sizeBytes)} · enviado em{" "}
-                    {formatInstant(material.uploadedAt)}
+              <div className="flex items-center">
+                <a
+                  href={`/api/materials/${material.id}/file`}
+                  target="_blank"
+                  rel="noopener"
+                  className="group flex min-w-0 flex-1 items-center gap-4 py-4 pr-2 pl-5 outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                >
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-muted text-muted-foreground group-hover:bg-background">
+                    <Icon className="size-5" aria-hidden />
                   </span>
-                </span>
-                {reading && badge && StatusIcon && (
-                  // On a phone only the icon shows; the words stay for screen
-                  // readers (AGENTS.md, section 16).
-                  <Badge variant={badge.tone} className="shrink-0">
-                    <StatusIcon
-                      aria-hidden
-                      className={cn(reading.status === "running" && "motion-safe:animate-spin")}
-                    />
-                    <span className="sr-only">Leitura do {readingFlowLabel[reading.flow]}: </span>
-                    <span className="max-sm:sr-only">{badge.label}</span>
-                  </Badge>
-                )}
-                <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-                <span className="sr-only">(abre em nova aba)</span>
-              </a>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{material.originalName}</span>
+                    <span className="block text-sm text-muted-foreground tabular-nums">
+                      {isPdf ? "PDF" : "Imagem"} · {formatBytes(material.sizeBytes)} · enviado em{" "}
+                      {formatInstant(material.uploadedAt)}
+                    </span>
+                  </span>
+                  {reading && badge && StatusIcon && (
+                    // On a phone only the icon shows; the words stay for screen
+                    // readers (AGENTS.md, section 16).
+                    <Badge variant={badge.tone} className="shrink-0">
+                      <StatusIcon
+                        aria-hidden
+                        className={cn(reading.status === "running" && "motion-safe:animate-spin")}
+                      />
+                      <span className="sr-only">Leitura do {readingFlowLabel[reading.flow]}: </span>
+                      <span className="max-sm:sr-only">{badge.label}</span>
+                    </Badge>
+                  )}
+                  <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="sr-only">(abre em nova aba)</span>
+                </a>
+                <MaterialMenu
+                  material={{ id: material.id, originalName: material.originalName, courseId: material.courseId, use: material.use }}
+                  courses={courses}
+                />
+              </div>
               {reading?.status === "awaiting_review" && (
                 <div className="grid justify-items-start gap-2 px-5 pb-4 sm:flex sm:items-center sm:gap-4 sm:pl-[80px]">
                   <p className="min-w-0 flex-1 text-sm text-muted-foreground">
@@ -179,6 +193,6 @@ export function MaterialList({
           );
         })}
       </ul>
-    </>
+    </ListFocus>
   );
 }

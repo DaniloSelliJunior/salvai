@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LESSON_TOO_LONG_MESSAGE, MAX_LESSON_HOURS, WHOLE_HOURS_MESSAGE } from "./attendance";
 import { isRealDate } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
+import { ORIGINAL_NAME_MAX } from "./original-name";
 import type { SlotChange } from "./replace-slot";
 
 // What the forms accept. The database repeats the critical rules (unique
@@ -83,6 +84,8 @@ export const courseSchema = z.object({
     .default(null),
 });
 export type CourseInput = z.infer<typeof courseSchema>;
+
+export const materialNameSchema = name("do arquivo", ORIGINAL_NAME_MAX);
 
 // ---- Calendar (stage 2): schedule slots, holidays, assessments ----
 
