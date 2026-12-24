@@ -11,6 +11,7 @@ test("cancelar leitura: na tela de espera e na lista, durante a chamada e na fil
   await upload(page, pdf("primeiro.pdf"), "Ler plano");
   await acceptPrivacy(page);
   await expect(page.getByRole("heading", { name: "Lendo o arquivo…" })).toBeVisible();
+  await expect(page.getByText("Pode levar um pouco mais de 1 minuto.")).toBeVisible();
   await expectToFit(page);
 
   // Two more wait behind it.

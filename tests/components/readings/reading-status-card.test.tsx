@@ -30,7 +30,7 @@ describe("reading screen", () => {
     render(<ReadingWaitCard jobId="j1" fileName="<b>plano</b>.pdf" wait={{ kind: "reading" }} back={back} />);
     expect(screen.getByRole("heading", { name: "Lendo o arquivo…" })).toBeTruthy();
     expect(screen.getByText("<b>plano</b>.pdf")).toBeTruthy(); // text, never HTML
-    expect(screen.getByText("Costuma levar menos de 1 minuto.")).toBeTruthy();
+    expect(screen.getByText("Pode levar um pouco mais de 1 minuto.")).toBeTruthy();
     expect(screen.getByText(/Você pode sair: a leitura continua em segundo plano/)).toBeTruthy();
     expect(document.querySelector(".motion-safe\\:animate-spin")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Voltar para a disciplina" }).getAttribute("href")).toBe("/terms/t1/courses/c1");
@@ -38,22 +38,23 @@ describe("reading screen", () => {
     expect(refresh).toHaveBeenCalledTimes(2);
   });
 
-  it("waiting for the AI limit: when, and which attempt", () => {
+  it("waiting: the AI is busy, when it tries again, and that it may leave, once", () => {
     render(
       <ReadingWaitCard
         jobId="j1"
         fileName="horario.png"
-        wait={{ kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true }}
+        wait={{ kind: "waiting", inMs: 90_000 }}
         back={{ href: "/terms/t1", label: "Voltar para o semestre" }}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Esperando o limite da IA" })).toBeTruthy();
-    expect(screen.getByText("Nova tentativa em cerca de 2 minutos (tentativa 3 de 5).")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "A IA está ocupada" })).toBeTruthy();
+    expect(screen.getByText("Vou tentar de novo em cerca de 2 minutos. Você pode sair desta tela.")).toBeTruthy();
+    expect(screen.getAllByText(/Você pode sair/)).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Voltar para o semestre" })).toBeTruthy();
     expect(document.querySelector(".motion-safe\\:animate-spin")).toBeNull();
   });
 
-  it.each([{ kind: "reading" } as const, { kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true } as const])(
+  it.each([{ kind: "reading" } as const, { kind: "waiting", inMs: 90_000 } as const])(
     "$kind: cancels in one click and goes back to the file",
     async (wait) => {
       cancelReading.mockReset();

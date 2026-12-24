@@ -15,7 +15,7 @@ import { listCourseAssessments, listTermSlots } from "@/db/calendar";
 import { listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { readingScreen, readingWait } from "@/domain/ai-reading";
-import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
+import { failureMessage } from "@/domain/ai-retry";
 import { isUsableRule } from "@/domain/grading/rule";
 import {
   initialCourseLinks,
@@ -85,7 +85,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
       <>
         <PageHeader title="Revisar leitura" description={description} />
         <PageBody>
-          <ReadingWaitCard jobId={job.id} fileName={material.originalName} wait={readingWait(job, requestTime(), MAX_ATTEMPTS)} back={back} />
+          <ReadingWaitCard jobId={job.id} fileName={material.originalName} wait={readingWait(job, requestTime())} back={back} />
         </PageBody>
       </>
     );

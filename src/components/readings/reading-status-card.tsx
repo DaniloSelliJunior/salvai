@@ -69,19 +69,21 @@ export function ReadingWaitCard({
         </span>
         <div className="grid min-w-0 gap-1">
           <h2 className="text-lg font-extrabold">
-            {waiting ? (wait.rateLimit ? "Esperando o limite da IA" : "Esperando para tentar de novo") : "Lendo o arquivo…"}
+            {waiting ? "A IA está ocupada" : "Lendo o arquivo…"}
           </h2>
           <p className="font-semibold break-words">{fileName}</p>
           <p className="text-[15px] text-muted-foreground">
             {waiting
-              ? `Nova tentativa em cerca de ${aboutText(wait.inMs)} (tentativa ${wait.attempt} de ${wait.maxAttempts}).`
-              : "Costuma levar menos de 1 minuto."}
+              ? `Vou tentar de novo em cerca de ${aboutText(wait.inMs)}. Você pode sair desta tela.`
+              : "Pode levar um pouco mais de 1 minuto."}
           </p>
         </div>
       </CardTop>
-      <p className="text-[15px]">
-        Você pode sair: a leitura continua em segundo plano e a etiqueta “Para revisar” aparece na lista de arquivos.
-      </p>
+      {!waiting && (
+        <p className="text-[15px]">
+          Você pode sair: a leitura continua em segundo plano e a etiqueta “Para revisar” aparece na lista de arquivos.
+        </p>
+      )}
       <div className={actionsClass}>
         <BackLink back={back} />
         {/* No second step: the file stays, and it can be read again. */}

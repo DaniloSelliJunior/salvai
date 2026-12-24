@@ -82,7 +82,7 @@ Sem configurar nada, o app funciona sem IA: toda leitura pedida termina em "Falh
    - O terminal diz, a cada leitura, qual modelo respondeu (e quais foram pulados). O nome do modelo não é guardado no banco.
 4. Envie um arquivo seu com **Ler horário** ou **Ler plano**. O app abre a tela da leitura: "Lendo o arquivo…" e, quando a IA responde, a revisão no mesmo lugar. Você pode sair: a etiqueta "Para revisar" aparece na lista de arquivos.
 
-O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite por minuto estourar, a tela mostra "Esperando o limite da IA" e tenta de novo sozinha; se acabar a cota do dia, a leitura falha na hora com "O limite diário da IA acabou" e quantas horas esperar; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
+O arquivo vai para o Google, que na camada gratuita pode usar o conteúdo e deixar pessoas lerem. Não envie dados sensíveis; recorte a matrícula dos prints. Se o limite por minuto estourar, a tela mostra "A IA está ocupada" e tenta de novo sozinha; se acabar a cota do dia, a leitura falha na hora com "O limite diário da IA acabou" e quantas horas esperar; se falhar de vez, oferece **Cadastrar à mão**, **Tentar de novo** e **Dispensar**.
 
 ## Medir a leitura (`npm run ai:measure`)
 

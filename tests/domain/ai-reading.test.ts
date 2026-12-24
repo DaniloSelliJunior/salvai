@@ -35,25 +35,18 @@ describe("readingWait", () => {
     status: "pending" as const,
     attempts: 0,
     nextAttemptAt: null,
-    errorKind: null,
     ...fields,
   });
 
   it("is reading while in the queue or running", () => {
-    expect(readingWait(job({}), NOW, 5)).toEqual({ kind: "reading" });
-    expect(readingWait(job({ status: "running", attempts: 2 }), NOW, 5)).toEqual({ kind: "reading" });
+    expect(readingWait(job({}), NOW)).toEqual({ kind: "reading" });
+    expect(readingWait(job({ status: "running", attempts: 2 }), NOW)).toEqual({ kind: "reading" });
     // The wait is over: the processor takes it next.
-    expect(readingWait(job({ attempts: 1, nextAttemptAt: new Date(NOW - 1) }), NOW, 5)).toEqual({ kind: "reading" });
+    expect(readingWait(job({ attempts: 1, nextAttemptAt: new Date(NOW - 1) }), NOW)).toEqual({ kind: "reading" });
   });
 
-  it("is waiting after a failure, with the next attempt and when", () => {
-    expect(
-      readingWait(job({ attempts: 2, nextAttemptAt: new Date(NOW + 90_000), errorKind: "rate_limit" }), NOW, 5),
-    ).toEqual({ kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true });
-    expect(readingWait(job({ attempts: 1, nextAttemptAt: new Date(NOW + 1), errorKind: "server" }), NOW, 5)).toMatchObject({
-      rateLimit: false,
-      attempt: 2,
-    });
+  it("is waiting after a failure, and says for how long", () => {
+    expect(readingWait(job({ attempts: 2, nextAttemptAt: new Date(NOW + 90_000) }), NOW)).toEqual({ kind: "waiting", inMs: 90_000 });
   });
 });
 

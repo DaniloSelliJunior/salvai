@@ -75,23 +75,15 @@ export const readingFlowLabel: Record<ReadingFlow, string> = {
 // new attempt after a rate limit, network or server failure.
 export type ReadingWait =
   | { kind: "reading" }
-  | { kind: "waiting"; inMs: number; attempt: number; maxAttempts: number; rateLimit: boolean };
+  | { kind: "waiting"; inMs: number };
 
 export function readingWait(
-  job: { status: ReadingStatus; attempts: number; nextAttemptAt: Date | null; errorKind: string | null },
+  job: { status: ReadingStatus; attempts: number; nextAttemptAt: Date | null },
   now: number,
-  maxAttempts: number,
 ): ReadingWait {
   const at = job.nextAttemptAt?.getTime() ?? null;
   if (job.status === "pending" && job.attempts > 0 && at !== null && at > now)
-    return {
-      kind: "waiting",
-      inMs: at - now,
-      // The failures so far, plus the one about to be tried.
-      attempt: Math.min(job.attempts + 1, maxAttempts),
-      maxAttempts,
-      rateLimit: job.errorKind === "rate_limit",
-    };
+    return { kind: "waiting", inMs: at - now };
   return { kind: "reading" };
 }
 
