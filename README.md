@@ -95,6 +95,7 @@ Mede quanto a IA acerta, com quatro arquivos inventados pelo próprio script (ne
    - Se a cota do dia acabou (no plano grátis, 20 pedidos por dia no `gemini-3.8-flash`), a medição para e diz em quantas horas tentar. Cada leitura do app gasta pelo menos 1 pedido, e a medição gasta 4: não rode a medição no mesmo dia em que for ler arquivos de verdade.
 5. Para abrir os arquivos que a IA leu: `npm run ai:measure -- --save-files /tmp/salvai-casos`.
 6. Para medir o botão "Propor regra com IA": `npm run ai:measure -- --regras`. São **mais cinco pedidos**, só de texto (cinco regras de média inventadas), e por isso ficam fora da medição normal. No caso `regra-ausente` o texto não traz regra: qualquer valor é inventado.
+7. Para medir a regra de média que vem com a leitura do plano: `npm run ai:measure -- --planos-regra` (**sete pedidos**). Para comparar com o jeito antigo, só com o texto: `npm run ai:measure -- --planos-regra --antes` (**mais sete**). Rode antes um só, para ver se o Google aceita o esquema: `npm run ai:measure -- --planos-regra --only plano-siglas`. Um HTTP 400 ali quer dizer que toda leitura de plano falharia.
 
 ## Testar a revisão da leitura sem IA (`AI_PROVIDER=fake`)
 

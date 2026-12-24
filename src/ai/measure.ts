@@ -3,7 +3,8 @@ import { nameKey } from "@/domain/name-key";
 import { type ScheduleDraft, buildScheduleDraft } from "@/domain/schedule-draft";
 import { type SyllabusDraft, buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { parseGradingRuleResponse, requestGradingRule } from "./grading-rule";
-import { MEASURE_CASES, MEASURE_TERM, type MeasureCase, type ScheduleCase, type SyllabusCase } from "./measure-cases";
+import { MEASURE_CASES, MEASURE_TERM, hasWords, type MeasureCase, type ScheduleCase, type SyllabusCase } from "./measure-cases";
+import { type PlanRuleCase, planRuleFile, readPlanRule, readTextRule, scorePlanRule } from "./measure-plan-rules";
 import { type RuleCase, scoreRule } from "./measure-rules";
 import { AiDailyLimitError, AiError, type AiModelAttempt, type AiProvider, describeAttempt } from "./provider";
 import { dailyLimitMessage } from "@/domain/ai-retry";
@@ -16,7 +17,8 @@ import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 // compares the draft with the answer key. It prints the time, one line per
 // check and the totals. Run by hand by the author: with Gemini it spends one
 // call of the quota per file. With `-- --regras` it runs the text cases of
-// measure-rules.ts instead ("Propor regra com IA"). The tests never call it with a real provider.
+// measure-rules.ts instead ("Propor regra com IA"), and with `-- --planos-regra`
+// the plans of measure-plan-rules.ts. The tests never call it with a real provider.
 //
 // What is read from the synthetic files can be printed (nothing in them is
 // real); the key never is, and it never reaches this code.
@@ -44,8 +46,13 @@ export type Category =
   | "parte"
   | "descarte"
   | "substitutiva"
-  | "recuperação";
+  | "recuperação"
+  | "regra"
+  | "motivo"
+  | "ligação"
+  | "contradição";
 
+export type AnyCase = MeasureCase | RuleCase | PlanRuleCase<"plan-rule"> | PlanRuleCase<"plan-rule-text">;
 export type Check = { category: Category; ok: boolean; text: string };
 
 export type CaseResult = {
@@ -64,13 +71,6 @@ const weightText = (weight: number | null) =>
 const dateText = (date: string | null) => (date === null ? "sem data" : brDate(date));
 const kindText = (kind: string) => (kind === "exam" ? "prova" : "trabalho");
 const listOf = <T,>(accepted: T | T[]) => (Array.isArray(accepted) ? accepted : [accepted]);
-
-// A word (or words) of the answer key inside a name read by the AI, compared by
-// name_key: "p1" is in "prova 1 (p1)", but not in "p10".
-function hasWords(name: string, words: string): boolean {
-  const escaped = nameKey(words).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(nameKey(name));
-}
 
 export function scoreSyllabus(draft: SyllabusDraft, testCase: SyllabusCase): Pick<CaseResult, "checks" | "notes"> {
   const checks: Check[] = [];
@@ -265,14 +265,14 @@ const courseId = (index: number) => `curso-${index + 1}`;
 
 async function measureCase(
   provider: AiProvider,
-  testCase: MeasureCase | RuleCase,
+  testCase: AnyCase,
   now: () => number,
   onAttempt: (attempt: AiModelAttempt) => void,
 ): Promise<CaseResult> {
   const base = { id: testCase.id, title: testCase.title };
   const send = () => {
-    if (testCase.flow === "rule") return requestGradingRule(provider, { text: testCase.text, onAttempt });
-    const file = testCase.file();
+    if (testCase.flow === "rule" || testCase.flow === "plan-rule-text") return requestGradingRule(provider, { text: testCase.text, onAttempt });
+    const file = testCase.flow === "plan-rule" ? planRuleFile(testCase) : testCase.file();
     return testCase.flow === "schedule"
       ? requestSchedule(provider, { file, courseNames: testCase.courseNames, onAttempt })
       : requestSyllabus(provider, { file, onAttempt });
@@ -292,10 +292,12 @@ async function measureCase(
   }
   const ms = now() - started;
 
-  if (testCase.flow === "rule") {
+  if (testCase.flow === "rule" || testCase.flow === "plan-rule-text") {
     const parsed = parseGradingRuleResponse(text);
     if (!parsed.ok) return { ...base, ms, failure: parsed.message, checks: [], notes: [] };
-    return { ...base, ms, failure: null, ...scoreRule(parsed.data, testCase) };
+    const score =
+      testCase.flow === "rule" ? scoreRule(parsed.data, testCase) : scorePlanRule(readTextRule(parsed.data, testCase), testCase);
+    return { ...base, ms, failure: null, ...score };
   }
   if (testCase.flow === "schedule") {
     const parsed = parseScheduleResponse(text);
@@ -311,9 +313,14 @@ async function measureCase(
   if (!parsed.ok) return { ...base, ms, failure: parsed.message, checks: [], notes: [] };
   const draft = buildSyllabusDraft(parsed.data, {
     term: MEASURE_TERM,
-    courses: [{ id: courseId(0), name: testCase.courseName }],
+    courses: testCase.flow === "syllabus" ? [{ id: courseId(0), name: testCase.courseName }] : [{ id: courseId(0), name: "Disciplina Exemplo" }],
     materialCourseId: courseId(0),
   });
+  if (testCase.flow === "plan-rule") {
+    const score = scorePlanRule(readPlanRule(draft), testCase);
+    if (parsed.ruleLogText) score.notes.push(`a regra veio fora do formato: ${parsed.ruleLogText}`);
+    return { ...base, ms, failure: null, ...score };
+  }
   return { ...base, ms, failure: null, ...scoreSyllabus(draft, testCase) };
 }
 
@@ -326,10 +333,10 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
 export async function runMeasure(
   provider: AiProvider,
   print: (line: string) => void,
-  options: { only?: string; cases?: (MeasureCase | RuleCase)[]; now?: () => number } = {},
+  options: { only?: string; cases?: AnyCase[]; now?: () => number } = {},
 ): Promise<CaseResult[]> {
   const now = options.now ?? (() => performance.now());
-  const all: (MeasureCase | RuleCase)[] = options.cases ?? MEASURE_CASES;
+  const all: AnyCase[] = options.cases ?? MEASURE_CASES;
   const cases = options.only ? all.filter((testCase) => testCase.id === options.only) : all;
   if (cases.length === 0) {
     print(`Nenhum caso com o nome "${options.only}". Casos: ${all.map((testCase) => testCase.id).join(", ")}.`);

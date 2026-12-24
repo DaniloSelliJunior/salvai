@@ -1,5 +1,6 @@
 import type { AssessmentKind } from "@/domain/schemas";
 import type { TermPeriod } from "@/domain/generate-lessons";
+import { nameKey } from "@/domain/name-key";
 import type { AiFile } from "./provider";
 import { GrayCanvas, GLYPH_HEIGHT, type PdfLine, textPdf, textWidth } from "./synthetic-files";
 
@@ -68,6 +69,13 @@ export type ScheduleCase = {
 };
 
 export type MeasureCase = SyllabusCase | ScheduleCase;
+
+// A word (or words) of the answer key inside a name read by the AI, compared by
+// name_key: "p1" is in "prova 1 (p1)", but not in "p10".
+export function hasWords(name: string, words: string): boolean {
+  const escaped = nameKey(words).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(nameKey(name));
+}
 
 const pdf = (pages: PdfLine[][]): AiFile => ({ bytes: textPdf(pages), mimeType: "application/pdf" });
 

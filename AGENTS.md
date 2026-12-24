@@ -285,7 +285,7 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 | `npm run lint` | Confere o código com o ESLint |
 | `npm run typecheck` | Gera os tipos das rotas do Next e confere o TypeScript |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, o modelo que respondeu e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota (mais uma por troca de modelo); os testes automáticos nunca o rodam |
-| `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --regras` troca os arquivos pelos cinco textos de regra de média ("Propor regra com IA", cinco chamadas); `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
+| `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --regras` troca os arquivos pelos cinco textos de regra de média ("Propor regra com IA", cinco chamadas); `-- --planos-regra` lê sete planos inventados e confere a regra que vem com a leitura (sete chamadas); com `--antes`, os mesmos planos só pelo texto, como era antes (mais sete); `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
 | `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
 
 - **CI** (`.github/workflows/ci.yml`): a cada push e pull request, o GitHub Actions roda duas tarefas ao mesmo tempo: lint, tipos e `npm test`; e o build com os testes no navegador. Sem segredos e só com a IA de demonstração: `ai:check` e `ai:measure` nunca entram ali. Falha no navegador guarda `test-results/` por 7 dias.
@@ -834,6 +834,10 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 - **Propor regra de média** (`src/ai/grading-rule.ts`): todo valor vem como texto escrito ("30%", "3"), e quem converte é o código. O que o texto não diz vem `null`, inclusive "exige documento" e "vale no lugar de quê". O trecho vai entre `<<<TEXTO>>>` e `<<<FIM>>>`; sinais `<<<` e `>>>` que já estejam nele são retirados. O esquema tem só três níveis, para o Gemini não o recusar.
 - **Erros da proposta:** as frases fixas de `ai-retry.ts` para falta de provedor, chave recusada, limite diário e pedido recusado; "A IA não respondeu agora. Tente de novo em alguns minutos." para rede, servidor e limite por minuto; "A IA respondeu fora do formato. Tente de novo ou monte a regra à mão.".
 - **Medição da proposta** (`ai:measure -- --regras`): média ponderada, grupo com descarte, substitutiva com atestado, recuperação com faixa e um texto sem regra. O que o texto não diz só está certo se veio `null`. A frase `notes` aparece no relatório, mas não conta: as instruções a pedem quando algo não está claro.
+- **Medição da regra que vem com o plano** (`ai:measure -- --planos-regra`; `src/ai/measure-plan-rules.ts`): siglas MP e MT com substitutiva, porcentagem mal escrita, soma de pontos, descarte, sem pesos, fórmula que não cabe e plano que se contradiz (4 e 5 trabalhos). Nenhum texto é um exemplo das instruções.
+  - Confere o que a revisão mostraria: o que entra em cada parte e com que peso, e não os nomes que a IA deu às partes.
+  - **`--antes`** usa o mesmo gabarito e o mesmo número de conferências, mas manda só o texto da regra, sem os nomes das avaliações. As instruções são as atuais de "Propor regra com IA", então a comparação é entre os dois caminhos, não com o código antigo. A contradição só existe no caminho novo.
+  - **Ainda sem medição real.**
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
 - Resolver lista: duas resoluções independentes; divergência marca o item como duvidoso.
@@ -1128,12 +1132,12 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
    - **Domínio** `simulation.ts`: os campos, as notas digitadas como entrada do `buildGradesView()` e a frase do resultado. O resumo passou a dizer se a média está fechada (`complete`).
    - **Tela:** `GradeSimulation` (no navegador) recebe a lista real pronta do servidor. A mesma `GradesTable` serve aos dois modos (`simulation`), e a conta virou um componente comum (`Calculation`).
 
-12. **A leitura do plano já traz a regra de média** (seções 7.3, 9 e 11), sem migração e sem chamada extra. O formulário da regra virou `RuleFields` (`src/components/grades/rule-editor/rule-fields.tsx`), usado pelo editor e pela revisão (`ReviewRuleEditor`). Testes do caminho inteiro, com o provedor falso, em `tests/services/plan-rule.test.ts`.
+12. **A leitura do plano já traz a regra de média** (seções 7.3, 9 e 11), sem migração e sem chamada extra. O formulário da regra virou `RuleFields` (`src/components/grades/rule-editor/rule-fields.tsx`), usado pelo editor e pela revisão (`ReviewRuleEditor`). Testes do caminho inteiro, com o provedor falso, em `tests/services/plan-rule.test.ts`; medição em `ai:measure -- --planos-regra` (seção 11), **não rodada com um modelo de verdade**.
 
 **Etapa 3 fechada (23/12/2026).**
 - **Critério "Pronta quando":** os testes de `tests/domain/grading/` cobrem substitutiva (os três modos), descarte, nota mínima e recuperação, e o autor aprovou a etapa.
 - **O que ficou para depois:** marcar a presença na tela "Hoje", que ainda não existe (seção 15).
-- **Ainda sem medição real:** a carga horária no `ai:measure` e a proposta da regra (`--regras`) nunca foram medidas com um modelo de verdade (seção 11).
+- **Ainda sem medição real:** a carga horária no `ai:measure` e a proposta da regra (`--regras` e `--planos-regra`) nunca foram medidas com um modelo de verdade (seção 11).
 
 ## 14. Decisões tomadas
 

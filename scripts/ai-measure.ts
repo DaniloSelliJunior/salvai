@@ -7,9 +7,11 @@
 //   npm run ai:measure                          all the cases
 //   npm run ai:measure -- --only sem-datas      one case
 //   npm run ai:measure -- --regras              the text cases of "Propor regra com IA" (five calls)
+//   npm run ai:measure -- --planos-regra        plans whose rule comes with the reading (seven calls)
+//   npm run ai:measure -- --planos-regra --antes  the same plans as before: only the text of the rule (seven calls)
 //   npm run ai:measure -- --save-files pasta    also writes the files, to look at them
 //
-// --regras goes with --only; without it, those cases never run, so the usual
+// --regras and --planos-regra go with --only; without them, those cases never run, so the usual
 // measurement spends the same calls as before. It never prints the key; what it prints was read from synthetic files.
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -17,6 +19,7 @@ import { join } from "node:path";
 import { chooseAiProvider } from "../src/ai/choose-provider";
 import { runMeasure } from "../src/ai/measure";
 import { MEASURE_CASES } from "../src/ai/measure-cases";
+import { PLAN_RULE_CASES, PLAN_RULE_TEXT_CASES, planRuleFile } from "../src/ai/measure-plan-rules";
 import { RULE_CASES } from "../src/ai/measure-rules";
 import { UnconfiguredAiProvider } from "../src/ai/unconfigured-provider";
 import { loadEnvFiles } from "./load-env";
@@ -37,6 +40,7 @@ async function main() {
       const name = `${testCase.id}.${file.mimeType === "image/png" ? "png" : "pdf"}`;
       writeFileSync(join(saveTo, name), file.bytes);
     }
+    for (const testCase of PLAN_RULE_CASES) writeFileSync(join(saveTo, `${testCase.id}.pdf`), planRuleFile(testCase).bytes);
     console.log(`Arquivos sintéticos gravados em ${saveTo}.`);
   }
 
@@ -47,10 +51,16 @@ async function main() {
     return;
   }
   const only = option("--only");
-  const rules = process.argv.includes("--regras");
-  const cases = rules ? RULE_CASES : MEASURE_CASES;
+  const has = (name: string) => process.argv.includes(name);
+  const [cases, what, unit] = has("--planos-regra")
+    ? has("--antes")
+      ? [PLAN_RULE_TEXT_CASES, "regra do plano como era antes, só com o texto", "texto"]
+      : [PLAN_RULE_CASES, "regra que vem com a leitura do plano", "arquivo"]
+    : has("--regras")
+      ? [RULE_CASES, "proposta da regra", "texto"]
+      : [MEASURE_CASES, "leitura", "arquivo"];
   const count = only ? 1 : cases.length;
-  console.log(`Medindo a ${rules ? "proposta da regra" : "leitura"}: ${count} ${rules ? "texto" : "arquivo"}(s) sintético(s), uma chamada cada.`);
+  console.log(`Medindo a ${what}: ${count} ${unit}(s) sintético(s), uma chamada cada.`);
   const results = await runMeasure(provider, (line) => console.log(line), { only, cases });
   process.exitCode = results.length > 0 && results.every((result) => !result.failure) ? 0 : 1;
 }
