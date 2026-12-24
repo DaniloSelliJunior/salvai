@@ -4,6 +4,7 @@ import type { Action } from "@/components/forms/field";
 import { Field, SelectField } from "@/components/forms/field";
 import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { slotName } from "@/domain/slot-conflict";
 
 export const WEEKDAYS = [
   { value: "1", label: "Segunda" },
@@ -39,7 +40,7 @@ export function SlotDialog({
     <FormDialog
       action={action}
       mode={slot ? "edit" : "add"}
-      trigger={slot ? "Editar horário" : "Adicionar horário"}
+      trigger={slot ? `Editar horário de ${slotName(slot)}` : "Adicionar horário"}
       initial={
         slot && {
           weekday: String(slot.weekday),

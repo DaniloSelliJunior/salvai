@@ -55,6 +55,14 @@ export function describeValidity(slot: Pick<SlotTimes, "validFrom" | "validUntil
   return `${from} ${until}`;
 }
 
+// "terça, 08:00–10:00": how a button says which slot of the list it is for.
+// The validity comes in only when there is one: after a change from a date,
+// two slots may have the same day and hours.
+export function slotName(slot: Omit<SlotTimes, "courseId">): string {
+  if (slot.validFrom || slot.validUntil) return describeSlot(slot);
+  return `${weekdayName(slot.weekday)}, ${slot.startTime}–${slot.endTime}`;
+}
+
 // "terça, 08:00–10:00, de 05/10/2026 até o fim do semestre": what the user
 // needs to find the slot that conflicts.
 export function describeSlot(slot: Omit<SlotTimes, "courseId">): string {

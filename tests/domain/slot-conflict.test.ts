@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSlot, findSlotConflict, slotsConflict, type SlotTimes } from "../../src/domain/slot-conflict";
+import { describeSlot, findSlotConflict, slotName, slotsConflict, type SlotTimes } from "../../src/domain/slot-conflict";
 
 // Wednesday 2026-08-05 to Friday 2026-12-11, as in generate-lessons.test.ts.
 const term = { startDate: "2026-08-05", endDate: "2026-12-11" };
@@ -87,4 +87,10 @@ describe("describeSlot", () => {
       "domingo, 08:00–10:00, do início do semestre até 04/10/2026",
     );
   });
+});
+
+it("slotName is short, and says the validity only when there is one", () => {
+  const slot = { weekday: 1, startTime: "08:00", endTime: "10:00", validFrom: null, validUntil: null };
+  expect(slotName(slot)).toBe("segunda, 08:00–10:00");
+  expect(slotName({ ...slot, validFrom: "2026-10-05" })).toBe("segunda, 08:00–10:00, de 05/10/2026 até o fim do semestre");
 });

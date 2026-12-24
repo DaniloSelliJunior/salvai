@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getDb } from "@/db";
 import { listTermCourses, listUserTerms } from "@/db/terms";
@@ -23,12 +24,13 @@ export async function AppShell({
 
   return (
     <SidebarProvider>
+      <SkipLink />
       <AppSidebar
         terms={terms.map(({ id, name }) => ({ id, name }))}
         currentTerm={currentTerm && { id: currentTerm.id, name: currentTerm.name }}
         courses={courses.map(({ id, name }) => ({ id, name }))}
       />
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset id={CONTENT_ID} tabIndex={-1} className="outline-none">{children}</SidebarInset>
     </SidebarProvider>
   );
 }

@@ -92,7 +92,7 @@ describe("assessments in the Notas tab", () => {
     expect(summary()).toContain("5,3");
     expect(summary()).toContain("você precisa de 8,0.");
 
-    await click("Editar avaliação", row("P2"));
+    await click("Editar P2", row("P2"));
     expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("P2");
     type("Peso em % (opcional)", "50");
     type("Data (opcional)", "06112026");
@@ -110,7 +110,7 @@ describe("assessments in the Notas tab", () => {
     await add("P1", "50", "02102026");
     await add("P2", "50");
     await grade("P2", "7");
-    await click("Remover avaliação", row("P1"));
+    await click("Remover P1", row("P1"));
     const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toContain('"P1" sai da disciplina e do calendário.');
     expect(find("P1")).toBeTruthy();
@@ -126,7 +126,7 @@ describe("assessments in the Notas tab", () => {
 
   describe("what the question before removing says", () => {
     async function ask(name: string) {
-      await click("Remover avaliação", row(name));
+      await click(`Remover ${name}`, row(name));
       return screen.getByRole("alertdialog");
     }
     const GRADE = "também será apagada.";

@@ -52,6 +52,9 @@ export function manualEntryHref(termId: string, material: Pick<Material, "course
 // The review screen of a reading (stage 2, step 10).
 export const reviewHref = (termId: string, jobId: string) => `/terms/${termId}/readings/${jobId}`;
 
+// Which file a button of the list is about, only for a screen reader.
+const OfFile = ({ name }: { name: string }) => <span className="sr-only">: {name}</span>;
+
 // Materials of a course (or of the term), newest first. Each row opens the
 // file in a new tab through GET /api/materials/[id]/file, and shows the state
 // of its latest AI reading, refreshed while it is in the queue or running.
@@ -154,6 +157,7 @@ export function MaterialList({
                   <Link href={reviewHref(termId, reading.jobId)} className={cn(buttonVariants({ variant: "outline" }))}>
                     <FileSearch />
                     Revisar
+                    <OfFile name={material.originalName} />
                   </Link>
                 </div>
               )}
@@ -169,11 +173,13 @@ export function MaterialList({
                     >
                       <PencilLine />
                       Cadastrar à mão
+                      <OfFile name={material.originalName} />
                     </Link>
                     <form action={retryReadingAction.bind(null, reading.jobId)}>
                       <Button type="submit" variant="outline">
                         <RotateCcw aria-hidden />
                         Tentar de novo
+                        <OfFile name={material.originalName} />
                       </Button>
                     </form>
                     {/* Hides the failure from the list; the file stays. */}
@@ -181,6 +187,7 @@ export function MaterialList({
                       <Button type="submit" variant="outline">
                         <X aria-hidden />
                         Dispensar
+                        <OfFile name={material.originalName} />
                       </Button>
                     </form>
                   </div>

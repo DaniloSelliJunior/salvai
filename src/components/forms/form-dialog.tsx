@@ -43,7 +43,7 @@ export function FormDialog({
 }: {
   action: Action;
   mode?: "add" | "edit";
-  trigger?: string; // the text of the button; not used with `control`
+  trigger?: string; // the text of the button; for "edit", its name, with which row it is. Not used with `control`
   triggerIcon?: React.ReactNode; // a plus sign for "add", a pencil for "edit" by default
   control?: { open: boolean; onOpenChange: (open: boolean) => void };
   finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];

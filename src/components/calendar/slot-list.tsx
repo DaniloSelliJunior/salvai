@@ -6,7 +6,7 @@ import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
 import { ItemList, ItemRow, RowActions } from "@/components/layout/item-list";
 import type { SlotWithLessons } from "@/db/calendar";
-import { describeValidity, weekdayName } from "@/domain/slot-conflict";
+import { describeValidity, slotName, weekdayName } from "@/domain/slot-conflict";
 import { pluralize } from "@/lib/format";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -56,6 +56,7 @@ export function SlotList({
               <DeleteButton
                 action={deleteSlotAction.bind(null, courseId, slot.id)}
                 what="horário"
+                name={`horário de ${slotName(slot)}`}
                 description={`Sai o horário de ${weekdayName(slot.weekday)}, ${slot.startTime}–${slot.endTime} (${describeValidity(slot)})${
                   slot.lessonCount > 0 ? `, junto com ${pluralize(slot.lessonCount, "aula gerada", "aulas geradas")} a partir dele` : ""
                 }.`}

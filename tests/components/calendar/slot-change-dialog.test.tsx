@@ -29,7 +29,7 @@ function open(props: { slot?: ScheduleSlotInput; others?: ScheduleSlotInput[]; a
   render(
     <SlotChangeDialog action={action} term={term} slot={props.slot ?? slot} others={props.others ?? []} holidays={["2026-09-07"]} />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Trocar a partir de…" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Trocar a partir de…/ }));
   return { action, sent };
 }
 
@@ -127,7 +127,7 @@ describe("SlotChangeDialog", () => {
     type("Vale o novo horário a partir de", "05102026");
     type("Local (opcional)", "Lab 3");
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Trocar a partir de…" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Trocar a partir de…/ }));
     expect((screen.getByLabelText("Local (opcional)") as HTMLInputElement).value).toBe("Sala 12");
     expect(box().textContent).toContain("Informe a data da troca");
   });

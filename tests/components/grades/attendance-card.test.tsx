@@ -100,7 +100,7 @@ describe("situation", () => {
     expect(within(card()).getByText(text)).toBeTruthy();
     expect(screen.queryByText("Ver conta")).toBeNull();
     // The lessons can still be marked.
-    expect(button("Marcar falta em 12/11, quinta")).toBeTruthy();
+    expect(button("Faltei, 12/11, quinta")).toBeTruthy();
   });
 });
 
@@ -132,8 +132,8 @@ describe("lessons", () => {
 
   it("two lessons on the same day are told apart by the time", () => {
     show([lesson(TODAY), lesson(TODAY, { startTime: "14:00" })]);
-    expect(button("Marcar falta em 12/11, quinta, 08:00")).toBeTruthy();
-    expect(button("Marcar falta em 12/11, quinta, 14:00")).toBeTruthy();
+    expect(button("Faltei, 12/11, quinta, 08:00")).toBeTruthy();
+    expect(button("Faltei, 12/11, quinta, 14:00")).toBeTruthy();
   });
 
   it("without lessons points to the schedule", () => {
@@ -145,10 +145,10 @@ describe("lessons", () => {
 describe("marks", () => {
   it("saves on the click, and clicking the current mark clears it", async () => {
     show([lesson(TODAY, { mark: "attended" })]);
-    expect(button("Marcar presença em 12/11, quinta").getAttribute("aria-pressed")).toBe("true");
-    await click("Marcar falta em 12/11, quinta");
-    await click("Marcar que não teve aula em 12/11, quinta");
-    await click("Marcar presença em 12/11, quinta");
+    expect(button("Fui, 12/11, quinta").getAttribute("aria-pressed")).toBe("true");
+    await click("Faltei, 12/11, quinta");
+    await click("Não teve aula, 12/11, quinta");
+    await click("Fui, 12/11, quinta");
     expect(setMark.mock.calls).toEqual([
       [TODAY, "absent"],
       [TODAY, "no_class"],
@@ -159,17 +159,17 @@ describe("marks", () => {
   it("shows the problem in the row when the server refuses", async () => {
     setMark.mockResolvedValueOnce({ errors: { form: "Esta aula ainda não aconteceu." } });
     show([lesson(TODAY)]);
-    await click("Marcar falta em 12/11, quinta");
+    await click("Faltei, 12/11, quinta");
     expect(screen.getByRole("alert").textContent).toBe("Esta aula ainda não aconteceu.");
-    expect(button("Marcar falta em 12/11, quinta").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Faltei, 12/11, quinta").getAttribute("aria-pressed")).toBe("false");
     setMark.mockRejectedValueOnce(new Error("offline"));
-    await click("Marcar falta em 12/11, quinta");
+    await click("Faltei, 12/11, quinta");
     expect(screen.getByRole("alert").textContent).toContain("Tente de novo");
   });
 
   it("'Faltei parte' asks for the hours first", async () => {
     show([lesson(TODAY)]);
-    await click("Marcar falta em parte da aula de 12/11, quinta");
+    await click("Faltei parte, 12/11, quinta");
     expect(setMark).not.toHaveBeenCalled();
     const field = screen.getByRole("textbox", { name: "Quantas horas você faltou em 12/11?" });
     expect(document.activeElement).toBe(field);
@@ -186,7 +186,7 @@ describe("marks", () => {
     await click("Salvar");
     expect(setMark.mock.calls).toEqual([[TODAY, "partial", 2]]);
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(document.activeElement).toBe(button("Marcar falta em parte da aula de 12/11, quinta"));
+    expect(document.activeElement).toBe(button("Faltei parte, 12/11, quinta"));
   });
 
   it("a partial absence shows its hours, can be changed, and Escape gives up", async () => {
@@ -197,7 +197,7 @@ describe("marks", () => {
     expect(field.value).toBe("2");
     fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("textbox")).toBeNull();
-    await click("Marcar falta em parte da aula de 12/11, quinta");
+    await click("Faltei parte, 12/11, quinta");
     expect(setMark.mock.calls).toEqual([[TODAY, null]]);
   });
 });

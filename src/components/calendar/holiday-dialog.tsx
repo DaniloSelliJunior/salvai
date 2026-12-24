@@ -4,6 +4,7 @@ import type { Action } from "@/components/forms/field";
 import { Field } from "@/components/forms/field";
 import { DateField } from "@/components/forms/date-field";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { holidayName } from "@/lib/format";
 
 // With `holiday`, edits it (pencil button in its row).
 export function HolidayDialog({
@@ -19,7 +20,7 @@ export function HolidayDialog({
     <FormDialog
       action={action}
       mode={holiday ? "edit" : "add"}
-      trigger={holiday ? "Editar feriado" : "Adicionar feriado"}
+      trigger={holiday ? `Editar ${holidayName(holiday)}` : "Adicionar feriado"}
       initial={holiday}
       title={holiday ? "Editar feriado" : "Adicionar feriado"}
       description="Não há aula no feriado: as aulas desse dia saem de todas as disciplinas."

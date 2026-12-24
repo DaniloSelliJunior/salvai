@@ -4,7 +4,7 @@ import { HolidayDialog } from "@/components/calendar/holiday-dialog";
 import { type NationalHolidayOption, NationalHolidaysDialog } from "@/components/calendar/national-holidays-dialog";
 import { DeleteButton } from "@/components/forms/delete-button";
 import type { Holiday } from "@/db/calendar";
-import { formatDayMonth, formatIsoDateWithWeekday } from "@/lib/format";
+import { formatDayMonth, formatIsoDateWithWeekday, holidayName } from "@/lib/format";
 
 // "Feriados e dias sem aula", at the top of the Calendar, in the "sem aula"
 // color (AGENTS.md, section 16): each holiday is a tag with the same edit and
@@ -63,6 +63,7 @@ export function HolidayBox({
               <DeleteButton
                 action={deleteHolidayAction.bind(null, termId, holiday.id)}
                 what="feriado"
+                name={holidayName(holiday)}
                 description={`"${holiday.title}" sai, e as aulas de ${formatIsoDateWithWeekday(holiday.date)} voltam.`}
               />
             </li>

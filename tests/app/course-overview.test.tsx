@@ -96,10 +96,10 @@ describe("Aula de hoje", () => {
     slot(1, "08:00", "12:00");
     await show();
     const today = () => ctx.db.select().from(lessons).where(eq(lessons.date, "2026-09-14")).get();
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Marcar presença em 14/09, segunda" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Fui, 14/09, segunda" })));
     expect(today()?.attendance).toBe("attended");
 
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Marcar falta em parte da aula de 14/09, segunda" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Faltei parte, 14/09, segunda" })));
     fireEvent.change(screen.getByLabelText("Quantas horas você faltou em 14/09?"), { target: { value: "2" } });
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Salvar" })));
     expect(today()).toMatchObject({ attendance: "partial", absenceHours: 2 });

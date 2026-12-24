@@ -9,7 +9,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import type { ScheduleSlotInput, TermPeriod } from "@/domain/generate-lessons";
 import { previewSlotChange, type SlotChangePreview } from "@/domain/replace-slot";
 import { parseSlotChange } from "@/domain/schemas";
-import { describeSlot, weekdayName } from "@/domain/slot-conflict";
+import { describeSlot, slotName, weekdayName } from "@/domain/slot-conflict";
 import { formatDayMonth, pluralize } from "@/lib/format";
 
 const FIELDS = ["validFrom", "weekday", "location", "startTime", "endTime"] as const;
@@ -63,7 +63,7 @@ export function SlotChangeDialog({
     <FormDialog
       action={action}
       mode="edit"
-      trigger="Trocar a partir de…"
+      trigger={`Trocar a partir de… (${slotName(slot)})`}
       triggerIcon={<ArrowLeftRight aria-hidden />}
       initial={initial}
       onOpen={() => setValues(initial)}

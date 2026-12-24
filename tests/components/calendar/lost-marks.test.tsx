@@ -41,7 +41,7 @@ const question = () => screen.queryByRole("heading", { name: "Apagar registros d
 const dialogs: { name: string; trigger: string; submit: string; fill?: () => void; element: (action: Action) => React.ReactNode }[] = [
   {
     name: "trocar horário",
-    trigger: "Trocar a partir de…",
+    trigger: "Trocar a partir de… (segunda, 08:00–10:00)",
     submit: "Trocar horário",
     fill: () => {
       type("Vale o novo horário a partir de", "05102026");
@@ -51,7 +51,7 @@ const dialogs: { name: string; trigger: string; submit: string; fill?: () => voi
   },
   {
     name: "editar horário",
-    trigger: "Editar horário",
+    trigger: "Editar horário de segunda, 08:00–10:00",
     submit: "Salvar alterações",
     element: (action) => <SlotDialog action={action} term={term} slot={slot} />,
   },
@@ -67,7 +67,7 @@ const dialogs: { name: string; trigger: string; submit: string; fill?: () => voi
   },
   {
     name: "editar feriado",
-    trigger: "Editar feriado",
+    trigger: "Editar Recesso, 10/08",
     submit: "Salvar alterações",
     element: (action) => <HolidayDialog action={action} term={term} holiday={holiday} />,
   },

@@ -69,20 +69,20 @@ describe("MaterialList", () => {
     );
     expect(screen.getAllByText("Falhou")).toHaveLength(2);
     expect(screen.getByText(`Leitura do horário: ${error}`)).toBeTruthy();
-    const links = screen.getAllByRole("link", { name: "Cadastrar à mão" }).map((a) => a.getAttribute("href"));
+    const links = screen.getAllByRole("link", { name: "Cadastrar à mão: horario.png" }).map((a) => a.getAttribute("href"));
     // A file of the term goes to the list of courses; a course file, to the
     // assessments of its course.
     expect(links).toEqual(["/terms/t1#disciplinas", "/terms/t1/courses/c1/grades"]);
     // "Tentar de novo" puts it back in the queue; "Dispensar" hides it.
-    expect(screen.getAllByRole("button", { name: "Tentar de novo" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Dispensar" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Tentar de novo: horario.png" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Dispensar: horario.png" })).toHaveLength(2);
   });
 
   it("links a reading awaiting review to its review screen", () => {
     const awaiting = material({ status: "awaiting_review", flow: "syllabus", error: null }, "c1");
     list(awaiting);
     expect(screen.getByText("A IA leu o plano de ensino. Confira antes de salvar.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Revisar" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Revisar: horario.png" }).getAttribute("href")).toBe(
       `/terms/t1/readings/job-${awaiting.id}`,
     );
   });

@@ -25,13 +25,15 @@ import { Button } from "@/components/ui/button";
 export function DeleteButton({
   action,
   what,
+  name = what,
   description,
   warning,
   destructive = false,
 }: {
   // Called again with `true` after the student accepts losing marks.
   action: (confirmLostMarks: boolean) => Promise<FormState>;
-  what: string;
+  what: string; // in the question: "Remover avaliação?"
+  name?: string; // in the button, which one: "Remover P1"
   description: string;
   warning?: string; // what the student typed that goes away too
   destructive?: boolean; // removing erases what the student typed
@@ -60,10 +62,10 @@ export function DeleteButton({
       }}
     >
       <AlertDialogTrigger
-        render={<Button variant="ghost" className="size-11 shrink-0 p-0 text-muted-foreground" title={`Remover ${what}`} />}
+        render={<Button variant="ghost" className="size-11 shrink-0 p-0 text-muted-foreground" title={`Remover ${name}`} />}
       >
         <Trash2 aria-hidden />
-        <span className="sr-only">Remover {what}</span>
+        <span className="sr-only">Remover {name}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

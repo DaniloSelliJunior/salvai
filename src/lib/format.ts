@@ -52,3 +52,7 @@ export function formatBytes(bytes: number): string {
 export function pluralize(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+// "Independência, 07/09": how a button says which holiday it is for (two may
+// have the same name).
+export const holidayName = ({ title, date }: { title: string; date: string }) => `${title}, ${formatDayMonth(date)}`;

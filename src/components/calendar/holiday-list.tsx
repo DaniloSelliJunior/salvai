@@ -5,7 +5,7 @@ import { DeleteButton } from "@/components/forms/delete-button";
 import { EmptyState } from "@/components/layout/empty-state";
 import { ItemList, ItemRow, RowActions } from "@/components/layout/item-list";
 import type { Holiday } from "@/db/calendar";
-import { formatIsoDateWithWeekday } from "@/lib/format";
+import { formatIsoDateWithWeekday, holidayName } from "@/lib/format";
 
 export function HolidayList({
   termId,
@@ -39,6 +39,7 @@ export function HolidayList({
               <DeleteButton
                 action={deleteHolidayAction.bind(null, termId, holiday.id)}
                 what="feriado"
+                name={holidayName(holiday)}
                 description={`"${holiday.title}" sai, e as aulas de ${formatIsoDateWithWeekday(holiday.date)} voltam.`}
               />
             </RowActions>

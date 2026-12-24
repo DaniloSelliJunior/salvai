@@ -28,6 +28,7 @@ export function AssessmentActions({
       <DeleteButton
         action={deleteAssessmentAction.bind(null, courseId, id)}
         what="avaliação"
+        name={name}
         description={`"${name}" sai da disciplina${date ? " e do calendário" : ""}.${inSavedRule ? " A regra ficará sem esta parte." : ""}`}
         // Also the one kept behind "Prova perdida".
         warning={grade === null ? undefined : `A nota ${gradeText(grade)} também será apagada.`}

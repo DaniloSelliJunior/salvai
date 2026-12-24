@@ -30,7 +30,7 @@ export function AssessmentDialog({
     <FormDialog
       action={action}
       mode={assessment ? "edit" : "add"}
-      trigger={assessment ? "Editar avaliação" : "Adicionar avaliação"}
+      trigger={assessment ? `Editar ${assessment.name}` : "Adicionar avaliação"}
       initial={
         assessment && {
           name: assessment.name,

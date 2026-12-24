@@ -16,11 +16,11 @@ import type { LessonRow } from "@/domain/attendance-view";
 
 type Mark = NonNullable<MarkedLesson["mark"]>;
 
-const MARKS: { mark: Mark; text: string; name: (lesson: string) => string }[] = [
-  { mark: "attended", text: "Fui", name: (lesson) => `Marcar presença em ${lesson}` },
-  { mark: "absent", text: "Faltei", name: (lesson) => `Marcar falta em ${lesson}` },
-  { mark: "partial", text: "Faltei parte", name: (lesson) => `Marcar falta em parte da aula de ${lesson}` },
-  { mark: "no_class", text: "Não teve aula", name: (lesson) => `Marcar que não teve aula em ${lesson}` },
+const MARKS: { mark: Mark; text: string }[] = [
+  { mark: "attended", text: "Fui" },
+  { mark: "absent", text: "Faltei" },
+  { mark: "partial", text: "Faltei parte" },
+  { mark: "no_class", text: "Não teve aula" },
 ];
 
 export const LESSON_LINK =
@@ -81,7 +81,8 @@ export function MarkButtons({ lesson, state }: { lesson: LessonRow; state: Lesso
             key={option.mark}
             ref={option.mark === "partial" ? partialButton : undefined}
             type="button"
-            aria-label={option.name(lesson.name)}
+            // Starts with the text on the screen, for whoever uses the voice.
+            aria-label={`${option.text}, ${lesson.name}`}
             aria-pressed={pressed}
             aria-expanded={option.mark === "partial" ? partialOpen : undefined}
             onClick={() => click(option.mark)}
