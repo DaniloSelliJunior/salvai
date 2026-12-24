@@ -8,6 +8,7 @@ import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { TermProgressCard } from "@/components/terms/term-progress-card";
+import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { withReadings } from "@/db/ai-jobs";
 import { findUserTerm } from "@/db/materials";
@@ -84,6 +85,8 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
           <MaterialList
             termId={term.id}
             materials={termWide}
+            courses={courses}
+            aiConfigured={aiConfigured()}
             empty="Nenhum arquivo do semestre ainda"
             emptyHint='O print do horário entra aqui. Use "Enviar arquivo" e escolha "Arquivo do semestre".'
             compactEmpty={courses.length === 0}

@@ -28,6 +28,18 @@ export function aiProviderSetting(): AiProviderSetting {
   throw new Error(`AI_PROVIDER inválido: "${raw}". Deixe vazio ou use "gemini" ou "fake" (só para teste manual).`);
 }
 
+// Whether a reading has a provider to go to, for the screens. Tells only
+// yes or no: the key never leaves geminiSettings().
+export function aiConfigured(): boolean {
+  let setting: AiProviderSetting;
+  try {
+    setting = aiProviderSetting();
+  } catch {
+    return false; // the terminal already says why (src/ai/choose-provider.ts)
+  }
+  return setting === "fake" || (setting === "gemini" && geminiSettings().apiKey !== null);
+}
+
 // The Gemini settings, read only on the server. The key is returned to be
 // handed to the SDK client and nothing else: never log or show it.
 // GEMINI_MODEL is one model or a list separated by commas, in order of

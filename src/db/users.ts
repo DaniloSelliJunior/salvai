@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { getDb } from "./index";
+import type { Tx } from "./lessons";
 import type { Db } from "./open";
 import { users } from "./schema";
 
@@ -35,13 +36,13 @@ export async function getCurrentUser(): Promise<User> {
 
 // Whether the user already accepted the privacy notice of the free AI tier
 // (AGENTS.md, section 4): it is shown before the first reading only.
-export function hasAcceptedAiPrivacy(db: Db, userId: string): boolean {
+export function hasAcceptedAiPrivacy(db: Db | Tx, userId: string): boolean {
   const row = db.select({ at: users.aiPrivacyAcceptedAt }).from(users).where(eq(users.id, userId)).get();
   return row?.at != null;
 }
 
 // Outside an upload (which records it with the reading, insertMaterial()).
 // The first acceptance is the one that counts.
-export function acceptAiPrivacy(db: Db, userId: string, now: Date) {
+export function acceptAiPrivacy(db: Db | Tx, userId: string, now: Date) {
   db.update(users).set({ aiPrivacyAcceptedAt: now }).where(and(eq(users.id, userId), isNull(users.aiPrivacyAcceptedAt))).run();
 }

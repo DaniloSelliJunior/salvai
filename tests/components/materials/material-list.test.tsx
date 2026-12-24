@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MaterialWithReading, MaterialList } from "@/components/materials/material-list";
 import { READING_REFRESH_MS } from "@/components/materials/reading-auto-refresh";
@@ -7,11 +7,17 @@ import type { MaterialReading } from "@/db/ai-jobs";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/actions/readings", () => ({ dismissReadingAction: vi.fn(), retryReadingAction: vi.fn() }));
+const readMaterial = vi.hoisted(() => vi.fn());
+vi.mock("@/actions/readings", () => ({
+  dismissReadingAction: vi.fn(),
+  retryReadingAction: vi.fn(),
+  readMaterialAction: readMaterial,
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();
   refresh.mockClear();
+  readMaterial.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -33,8 +39,9 @@ function material(reading: Omit<MaterialReading, "jobId"> | null, courseId: stri
   };
 }
 
+const courses = [{ id: "c1", name: "Cálculo" }];
 const list = (...materials: MaterialWithReading[]) =>
-  render(<MaterialList termId="t1" materials={materials} empty="Nada" />);
+  render(<MaterialList termId="t1" materials={materials} courses={courses} aiConfigured empty="Nada" />);
 
 describe("MaterialList", () => {
   it("shows the state of the latest reading, also to screen readers", () => {
@@ -86,5 +93,70 @@ describe("MaterialList", () => {
     list(material({ status: "failed", flow: "schedule", error: null }), material(null));
     act(() => vi.advanceTimersByTime(READING_REFRESH_MS * 3));
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("reading a stored file", () => {
+  const readButtons = () => screen.queryAllByRole("button", { name: /^Ler / }).map((button) => button.textContent);
+  const click = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+
+  it("offers the likely reading first: the plan in a course, the schedule in the term", () => {
+    list(material(null, "c1"));
+    expect(readButtons()).toEqual(["Ler plano de horario.png", "Ler horário de horario.png"]);
+    cleanup();
+    list(material(null));
+    expect(readButtons()).toEqual(["Ler horário de horario.png", "Ler plano de horario.png"]);
+    cleanup();
+    // A plan is confirmed for a course: with none, there is nothing to do with it.
+    render(<MaterialList termId="t1" materials={[material(null)]} courses={[]} aiConfigured empty="Nada" />);
+    expect(readButtons()).toEqual(["Ler horário de horario.png"]);
+  });
+
+  it("offers it again after a reading that is over, not while one is open", () => {
+    for (const status of ["pending", "running", "awaiting_review"] as const) {
+      list(material({ status, flow: "syllabus", error: null }));
+      expect(readButtons()).toEqual([]);
+      expect(screen.queryByText("Na leitura, o arquivo vai para o Google.")).toBeNull();
+      cleanup();
+    }
+    for (const status of ["failed", "completed", "discarded"] as const) {
+      list(material({ status, flow: "syllabus", error: null }));
+      expect(readButtons()).toHaveLength(2);
+      expect(screen.getByText("Na leitura, o arquivo vai para o Google.")).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("does not offer it for a file the AI does not take", () => {
+    list({ ...material(null), sizeBytes: 15 * 1024 * 1024 }, { ...material(null), mimeType: "text/plain" });
+    expect(readButtons()).toEqual([]);
+  });
+
+  it("without a provider: off, focusable, and says why", async () => {
+    render(<MaterialList termId="t1" materials={[material(null)]} courses={courses} aiConfigured={false} empty="Nada" />);
+    const button = screen.getByRole("button", { name: /^Ler plano/ });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    const note = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(note?.textContent).toBe("A leitura por IA ainda não está configurada.");
+    await click(/^Ler plano/);
+    expect(readMaterial).not.toHaveBeenCalled();
+  });
+
+  it("shows the privacy notice when the server asks, and sends again with the answer", async () => {
+    const file = material(null, "c1");
+    readMaterial.mockResolvedValueOnce({ privacyRequired: true }).mockResolvedValueOnce({});
+    list(file);
+    await click(/^Ler plano/);
+    expect(readMaterial).toHaveBeenLastCalledWith(file.id, "syllabus", false);
+    expect(screen.getByRole("heading", { name: "Antes da primeira leitura por IA" })).toBeTruthy();
+    await click("Enviar para leitura");
+    expect(readMaterial).toHaveBeenLastCalledWith(file.id, "syllabus", true);
+  });
+
+  it("shows why the server refused", async () => {
+    readMaterial.mockResolvedValue({ message: "Este arquivo já tem uma leitura." });
+    list(material(null));
+    await click(/^Ler horário/);
+    expect(screen.getByRole("alert").textContent).toBe("Este arquivo já tem uma leitura.");
   });
 });

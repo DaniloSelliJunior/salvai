@@ -1,4 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
+import type { Tx } from "./lessons";
 import type { Db } from "./open";
 import { type AiJobFlow, aiJobs, courses, materials, terms, users } from "./schema";
 
@@ -43,7 +44,7 @@ export function findDuplicate(db: Db, userId: string, sha256: string) {
 export type Duplicate = NonNullable<ReturnType<typeof findDuplicate>>;
 
 // The material, only if it belongs to the user (through its term).
-export function findUserMaterial(db: Db, userId: string, materialId: string) {
+export function findUserMaterial(db: Db | Tx, userId: string, materialId: string) {
   return db
     .select({ material: materials })
     .from(materials)

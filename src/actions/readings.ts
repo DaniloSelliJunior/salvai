@@ -7,9 +7,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isUuid } from "@/actions/form-state";
+import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { getCurrentUser } from "@/db/users";
+import { NOT_CONFIGURED_MESSAGE } from "@/domain/ai-retry";
+import type { ReadingFlow } from "@/domain/ai-reading";
 import { type ConfirmFailure, confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
+import { type ReadingRequestResult, requestReading } from "@/services/request-reading";
 import { retryFailedReading } from "@/services/retry-reading";
 
 const GONE: ConfirmFailure = { ok: false, reason: "not_found" };
@@ -64,4 +68,34 @@ export async function retryReadingAction(jobId: string): Promise<void> {
   const user = await getCurrentUser();
   retryFailedReading(await getDb(), user.id, jobId);
   revalidatePath("/", "layout");
+}
+
+type Refusal = Extract<ReadingRequestResult, { ok: false }>["reason"];
+const REFUSED: Record<Exclude<Refusal, "privacy_required">, string> = {
+  not_found: "Arquivo não encontrado. Recarregue a página.",
+  not_configured: NOT_CONFIGURED_MESSAGE,
+  not_readable: "A IA não lê este arquivo: o tipo ou o tamanho não é aceito.",
+  already_open: "Este arquivo já tem uma leitura em andamento ou para revisar. Recarregue a página.",
+};
+
+// "Ler plano" and "Ler horário" on a stored file: opens the reading screen, or
+// answers what stopped it. The arguments come from the browser: only a real
+// `true` accepts the notice.
+export async function readMaterialAction(
+  materialId: string,
+  flow: ReadingFlow,
+  acceptPrivacy = false,
+): Promise<{ privacyRequired?: true; message?: string }> {
+  if (!isUuid(materialId) || (flow !== "syllabus" && flow !== "schedule")) return { message: REFUSED.not_found };
+  const user = await getCurrentUser();
+  const result = requestReading(await getDb(), {
+    userId: user.id,
+    materialId,
+    flow,
+    acceptPrivacy: acceptPrivacy === true,
+    configured: aiConfigured(),
+  });
+  if (!result.ok) return result.reason === "privacy_required" ? { privacyRequired: true } : { message: REFUSED[result.reason] };
+  revalidatePath("/", "layout");
+  redirect(`/terms/${result.termId}/readings/${result.jobId}`);
 }

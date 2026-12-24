@@ -9,6 +9,7 @@ import { TodayLessons } from "@/components/courses/today-lessons";
 import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, SectionTitle } from "@/components/layout/page-header";
 import { ConfirmedNotice, confirmedMessage } from "@/components/readings/confirmed-notice";
+import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { listCourseSlots, listTermHolidays } from "@/db/calendar";
 import { withReadings } from "@/db/ai-jobs";
@@ -35,7 +36,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
   const today = localIsoDate();
   const attendance = courseAttendance(found, today);
   const grades = buildGradesView(found.rule, found.assessments, found.isDefaultRule, attendance.input);
-  const position = listTermCourses(db, term.id).findIndex((other) => other.id === course.id);
+  const courses = listTermCourses(db, term.id);
+  const position = courses.findIndex((other) => other.id === course.id);
   const period = { startDate: term.startDate, endDate: term.endDate };
   const materials = withReadings(db, listCourseMaterials(db, course.id));
   const slots = listCourseSlots(db, course.id);
@@ -78,6 +80,8 @@ export default async function CoursePage({ params, searchParams }: PageProps<"/t
         <MaterialList
           termId={termId}
           materials={materials}
+          courses={courses}
+          aiConfigured={aiConfigured()}
           empty="Nenhum material nesta disciplina ainda"
           emptyHint='Slides, listas e fotos do quadro entram aqui. Use "Enviar arquivo".'
           compactEmpty={confirmedMessage(query) !== null}

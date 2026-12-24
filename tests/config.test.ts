@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiProviderSetting, geminiSettings, maxUploadBytes, modelList } from "../src/config";
+import { aiConfigured, aiProviderSetting, geminiSettings, maxUploadBytes, modelList } from "../src/config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -33,6 +33,20 @@ describe("aiProviderSetting", () => {
   it("refuses anything else, saying what is accepted", () => {
     vi.stubEnv("AI_PROVIDER", "openai");
     expect(() => aiProviderSetting()).toThrow(/AI_PROVIDER inválido: "openai"/);
+  });
+});
+
+describe("aiConfigured", () => {
+  it.each([
+    ["", "", false],
+    ["gemini", "", false],
+    ["gemini", "k-test", true],
+    ["fake", "", true],
+    ["openai", "k-test", false],
+  ])("AI_PROVIDER=%s with key '%s': %s", (provider, key, expected) => {
+    vi.stubEnv("AI_PROVIDER", provider);
+    vi.stubEnv("GEMINI_API_KEY", key);
+    expect(aiConfigured()).toBe(expected);
   });
 });
 

@@ -6,6 +6,7 @@ import {
   FileImage,
   FileSearch,
   FileText,
+  Info,
   LoaderCircle,
   PencilLine,
   RotateCcw,
@@ -18,10 +19,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { MaterialReading } from "@/db/ai-jobs";
 import type { Material } from "@/db/materials";
-import { type ReadingStatus, isReadingActive, readingBadge, readingFlowLabel } from "@/domain/ai-reading";
+import { type ReadingStatus, isReadingActive, offeredReadings, readingBadge, readingFlowLabel } from "@/domain/ai-reading";
+import { NOT_CONFIGURED_MESSAGE } from "@/domain/ai-retry";
 import { formatBytes, formatInstant } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ReadingAutoRefresh } from "./reading-auto-refresh";
+import { ReadingButtons } from "./reading-buttons";
 
 export type MaterialWithReading = Material & { reading: MaterialReading | null };
 
@@ -49,30 +52,45 @@ export const reviewHref = (termId: string, jobId: string) => `/terms/${termId}/r
 // Materials of a course (or of the term), newest first. Each row opens the
 // file in a new tab through GET /api/materials/[id]/file, and shows the state
 // of its latest AI reading, refreshed while it is in the queue or running.
+// A file with no reading open offers "Ler plano" and "Ler horário"; the line
+// above the list says where the file goes, or why the buttons are off.
 export function MaterialList({
   termId,
   materials,
+  courses,
+  aiConfigured,
   empty,
   emptyHint = 'Use o botão "Enviar arquivo" no topo da página.',
   compactEmpty = false,
 }: {
   termId: string;
   materials: MaterialWithReading[];
+  courses: { id: string; name: string }[]; // of the term
+  aiConfigured: boolean;
   empty: string;
   emptyHint?: string;
   compactEmpty?: boolean; // the screen already shows a Toni (one per screen)
 }) {
   if (materials.length === 0) return <EmptyState title={empty} description={emptyHint} pose="estudando" compact={compactEmpty} />;
   const active = materials.some((m) => m.reading && isReadingActive(m.reading.status));
+  const offered = new Map(materials.map((m) => [m.id, offeredReadings(m, m.reading?.status ?? null, courses.length > 0)]));
+  const noteId = "reading-note";
 
   return (
     <>
       <ReadingAutoRefresh active={active} />
+      {[...offered.values()].some((flows) => flows.length > 0) && (
+        <p id={noteId} className="flex items-start gap-1.5 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {aiConfigured ? "Na leitura, o arquivo vai para o Google." : NOT_CONFIGURED_MESSAGE}
+        </p>
+      )}
       <ul className="overflow-hidden rounded-[20px] border-2 border-b-[5px] border-border">
         {materials.map((material) => {
           const isPdf = material.mimeType === "application/pdf";
           const Icon = isPdf ? FileText : FileImage;
           const { reading } = material;
+          const flows = offered.get(material.id) ?? [];
           const badge = reading && readingBadge(reading.status);
           const StatusIcon = reading && statusIcon[reading.status];
           return (
@@ -147,6 +165,15 @@ export function MaterialList({
                     </form>
                   </div>
                 </div>
+              )}
+              {flows.length > 0 && (
+                <ReadingButtons
+                  materialId={material.id}
+                  fileName={material.originalName}
+                  flows={flows}
+                  configured={aiConfigured}
+                  noteId={noteId}
+                />
               )}
             </li>
           );

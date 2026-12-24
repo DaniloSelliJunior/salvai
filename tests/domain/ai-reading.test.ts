@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_MAX_FILE_BYTES, aboutText, isReadingActive, readingBadge, readingWait } from "@/domain/ai-reading";
+import { offeredReadings, AI_MAX_FILE_BYTES, aboutText, isReadingActive, readingBadge, readingWait } from "@/domain/ai-reading";
 
 describe("readingBadge", () => {
   it("names each state of a reading as the list shows it", () => {
@@ -62,5 +62,17 @@ describe("aboutText", () => {
     expect(aboutText(30_000)).toBe("menos de 1 minuto");
     expect(aboutText(60_000)).toBe("1 minuto");
     expect(aboutText(61_000)).toBe("2 minutos");
+  });
+});
+
+describe("offeredReadings", () => {
+  const file = { mimeType: "application/pdf", sizeBytes: AI_MAX_FILE_BYTES, courseId: null };
+  it("needs a type and a size the AI takes, and no reading open", () => {
+    expect(offeredReadings(file, null, true)).toEqual(["schedule", "syllabus"]);
+    expect(offeredReadings(file, null, false)).toEqual(["schedule"]);
+    expect(offeredReadings({ ...file, courseId: "c1" }, "failed", true)).toEqual(["syllabus", "schedule"]);
+    expect(offeredReadings({ ...file, sizeBytes: AI_MAX_FILE_BYTES + 1 }, null, true)).toEqual([]);
+    expect(offeredReadings({ ...file, mimeType: "text/plain" }, null, true)).toEqual([]);
+    expect(offeredReadings(file, "awaiting_review", true)).toEqual([]);
   });
 });

@@ -8,6 +8,13 @@ export const AI_MAX_FILE_BYTES = 14 * 1024 * 1024;
 
 export const TOO_LARGE_FOR_AI_MESSAGE = "Grande demais para leitura automática; cadastre à mão.";
 
+// Every type the app stores today (domain/file-signature.ts) is one of these;
+// a type added there later is not offered to the AI by accident.
+const AI_FILE_TYPES: ReadonlySet<string> = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+
+export const isReadableByAi = (file: { mimeType: string; sizeBytes: number }) =>
+  AI_FILE_TYPES.has(file.mimeType) && file.sizeBytes <= AI_MAX_FILE_BYTES;
+
 export type ReadingFlow = "schedule" | "syllabus";
 
 // The same states as ai_jobs.status (src/db/schema.ts).
@@ -42,6 +49,20 @@ export function readingBadge(status: ReadingStatus): ReadingBadge | null {
 // A reading that still changes on its own: the list refreshes while any is.
 export function isReadingActive(status: ReadingStatus): boolean {
   return status === "pending" || status === "running";
+}
+
+// The readings a stored file offers, the likely one first. None while a reading
+// is open. A file of the term is usually the schedule print; its plan needs a
+// course to be confirmed for, so "Ler plano" waits until the term has one.
+export function offeredReadings(
+  file: { mimeType: string; sizeBytes: number; courseId: string | null },
+  latest: ReadingStatus | null,
+  termHasCourses: boolean,
+): ReadingFlow[] {
+  if (latest !== null && (isReadingActive(latest) || latest === "awaiting_review")) return [];
+  if (!isReadableByAi(file)) return [];
+  if (file.courseId) return ["syllabus", "schedule"];
+  return termHasCourses ? ["schedule", "syllabus"] : ["schedule"];
 }
 
 export const readingFlowLabel: Record<ReadingFlow, string> = {
