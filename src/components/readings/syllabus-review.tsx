@@ -25,6 +25,7 @@ import {
   reviewWorkload,
   syllabusConfirmation,
 } from "@/domain/reading-review";
+import { type CourseDataState, reviewMinimumAttendance, reviewProfessor } from "@/domain/reading-course";
 import {
   type PlanRule,
   proposePlanRule,
@@ -35,6 +36,7 @@ import {
 import type { AssessmentKind } from "@/domain/schemas";
 import { formatIsoDate, formatPercent, pluralize } from "@/lib/format";
 import { MatchDetails, MatchTag, totalsText } from "./assessment-match";
+import { CourseDataReview } from "./course-data-review";
 import {
   ConfirmBar,
   CorrectionButtons,
@@ -63,6 +65,7 @@ const NO_ASSESSMENTS: ExistingAssessment[] = [];
 type ReviewCourse = {
   id: string;
   name: string;
+  professor: string | null;
   workloadHours: number | null;
   minimumAttendance: number | null;
   hasSavedRule: boolean; // one the average uses
@@ -70,8 +73,8 @@ type ReviewCourse = {
 };
 
 // "Confirmar 4 itens e a regra"
-function confirmLabel(itemCount: number, workload: boolean, rule: boolean): string {
-  const what = itemCount > 0 ? pluralize(itemCount, "item", "itens") : workload ? "carga horária" : null;
+function confirmLabel(itemCount: number, data: string | null, rule: boolean): string {
+  const what = itemCount > 0 ? pluralize(itemCount, "item", "itens") : data;
   if (rule) return what ? `Confirmar ${what} e a regra` : "Confirmar a regra";
   return `Confirmar ${what ?? "0 itens"}`;
 }
@@ -89,6 +92,7 @@ export function SyllabusReview({
   courseFlags,
   initialItems,
   initialWorkload,
+  initialCourseData,
   planRule,
 }: {
   jobId: string;
@@ -101,10 +105,12 @@ export function SyllabusReview({
   courseFlags: DraftFlag[];
   initialItems: SyllabusReviewItem[];
   initialWorkload: WorkloadReviewState;
+  initialCourseData: CourseDataState;
   planRule: PlanRule | null; // null: the plan says nothing about the average
 }) {
   const [items, setItems] = useState(initialItems);
   const [workload, setWorkload] = useState(initialWorkload);
+  const [courseData, setCourseData] = useState(initialCourseData);
   const [courseId, setCourseId] = useState<string | null>(initialCourseId);
   const [editing, setEditing] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Partial<Record<keyof AssessmentCorrection, string>>>({});
@@ -119,15 +125,23 @@ export function SyllabusReview({
   const [adjusted, setAdjusted] = useState<RuleDraft | null>(null);
   const [adjusting, setAdjusting] = useState<{ draft: RuleDraft; opened: string } | null>(null);
   const backToAdjust = useRef(false);
-  const decided = JSON.stringify([items, workload, courseId, use, adjusted]);
+  const decided = JSON.stringify([items, workload, courseData, courseId, use, adjusted]);
   const [initial] = useState(decided);
 
   const course = courses.find((candidate) => candidate.id === courseId);
   const workloadReview = reviewWorkload(workload, course?.workloadHours ?? null);
   const workloadHours = workloadReview.toSave;
   const current = (courseId ? existing[courseId] : undefined) ?? NO_ASSESSMENTS;
-  const minimumAttendance = course?.minimumAttendance ?? null;
-  const context = useMemo(() => ({ term, courseId, existing: current, workloadHours }), [term, courseId, current, workloadHours]);
+  const professor = reviewProfessor(courseData.professor, course?.professor ?? null);
+  const attendance = reviewMinimumAttendance(courseData.minimumAttendance, course?.minimumAttendance ?? null);
+  // What the course will have after "Confirmar": the rule is checked with it.
+  const minimumAttendance = attendance.toSave ?? attendance.current;
+  const savesDetails = professor.toSave !== null || attendance.toSave !== null;
+  const savesCourseData = savesDetails || workloadHours !== null;
+  const context = useMemo(
+    () => ({ term, courseId, existing: current, savesCourseData }),
+    [term, courseId, current, savesCourseData],
+  );
 
   const ruleOver = useMemo(() => {
     const { response = null, names = [] } = planRule ?? {};
@@ -151,7 +165,11 @@ export function SyllabusReview({
     () => reviewSyllabus(items, { ...context, rule: usesRule && rule ? { covered: rule.review.covered } : null }),
     [items, context, usesRule, rule],
   );
-  const pendingCount = review.pendingCount + (workloadReview.pending ? 1 : 0);
+  const pendingFields = [
+    { label: "Professor(a)", ...professor },
+    { label: "Presença mínima", ...attendance },
+  ].filter((field) => field.pending);
+  const pendingCount = review.pendingCount + (workloadReview.pending ? 1 : 0) + pendingFields.length;
 
   const update = (key: string, change: (item: SyllabusReviewItem) => SyllabusReviewItem) => {
     setItems((list) => list.map((item) => (item.key === key ? change(item) : item)));
@@ -183,11 +201,12 @@ export function SyllabusReview({
   const undecidedCount = review.items.filter(
     (item) => item.pending && (item.flags.length === 0 || (item.acceptable && item.accepted)),
   ).length;
-  const markedCount = pendingCount - undecidedCount;
+  const markedCount = pendingCount - undecidedCount - pendingFields.length;
   const pendingReason = [
     markedCount > 0 &&
       `Resolva ${pluralize(markedCount, "item marcado", "itens marcados")} com [!]: corrija, aceite, desmarque ou descarte.`,
     undecidedCount > 0 && `Escolha o que vale em ${pluralize(undecidedCount, "avaliação que já existe", "avaliações que já existem")}.`,
+    ...pendingFields.map((field) => (field.error ? `Corrija o campo ${field.label}.` : `Escolha o que vale em ${field.label}.`)),
   ]
     .filter(Boolean)
     .join(" ");
@@ -209,6 +228,10 @@ export function SyllabusReview({
     if (id === courseId) return;
     setCourseId(id);
     setItems(clearResolutions);
+    setCourseData((data) => ({
+      professor: { ...data.professor, resolution: null },
+      minimumAttendance: { ...data.minimumAttendance, resolution: null },
+    }));
     setUse(null); // the other course may already have a rule
     setItemErrors({});
     setServerError(null);
@@ -230,6 +253,8 @@ export function SyllabusReview({
     const included = itemsToConfirm(review.items);
     const result = await confirmReadingAction(jobId, {
       ...syllabusConfirmation(review, courseId, workloadReview.kept ? "" : workload.value),
+      professor: { value: courseData.professor.value, resolution: courseData.professor.resolution },
+      minimumAttendance: { value: courseData.minimumAttendance.value, resolution: courseData.minimumAttendance.resolution },
       rule: usesRule && rule ? ruleConfirmation(rule.review.result, review, course?.hasRule ?? false) : null,
     });
     // On success the action redirects; here only a failure comes back.
@@ -300,11 +325,20 @@ export function SyllabusReview({
           warning={review.weightsWarning}
         />
 
+        <CourseDataReview
+          file={file}
+          state={courseData}
+          professor={professor}
+          minimumAttendance={attendance}
+          onChange={setCourseData}
+          onShowPage={setPage}
+        />
+
         <WorkloadReview file={file} state={workload} review={workloadReview} onChange={setWorkload} onShowPage={setPage} />
 
         {review.items.length === 0 ? (
           <p className="rounded-[20px] border-2 border-dashed border-border-strong px-5 py-5 text-[15px] text-muted-foreground">
-            {workloadHours === null
+            {!savesCourseData
               ? "Nenhuma avaliação nesta leitura. Descarte a leitura e cadastre à mão."
               : "Nenhuma avaliação nesta leitura. Cadastre as avaliações à mão."}
           </p>
@@ -430,7 +464,7 @@ export function SyllabusReview({
         )}
 
         <ConfirmBar
-          label={confirmLabel(review.includedCount, workloadHours !== null, usesRule)}
+          label={confirmLabel(review.includedCount, savesDetails ? "dados da disciplina" : workloadHours !== null ? "carga horária" : null, usesRule)}
           blockedReason={blockedReason}
           error={serverError}
           onConfirm={confirm}

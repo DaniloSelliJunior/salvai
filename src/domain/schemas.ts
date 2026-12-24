@@ -72,16 +72,16 @@ export type TermInput = z.infer<typeof termSchema>;
 
 export const courseNameSchema = name("da disciplina", 80);
 
+// Optional: an empty field becomes null.
+export const professorText = z
+  .string()
+  .trim()
+  .max(80, { error: "O nome do professor pode ter até 80 caracteres." })
+  .transform((value) => value || null);
+
 export const courseSchema = z.object({
   name: courseNameSchema,
-  // Optional: an empty field becomes null.
-  professor: z
-    .string()
-    .trim()
-    .max(80, { error: "O nome do professor pode ter até 80 caracteres." })
-    .transform((value) => value || null)
-    .nullable()
-    .default(null),
+  professor: professorText.nullable().default(null),
 });
 export type CourseInput = z.infer<typeof courseSchema>;
 
@@ -215,7 +215,7 @@ export const workloadHoursText = z
   });
 
 // Typed as a percentage ("75"), stored as a fraction (0.75). Empty = unknown.
-const minimumAttendancePercent = z
+export const minimumAttendancePercent = z
   .string()
   .trim()
   .default("")

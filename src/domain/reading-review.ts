@@ -218,13 +218,13 @@ export const clearResolutions = (items: SyllabusReviewItem[]): SyllabusReviewIte
 
 // `existing`: the assessments of the chosen course. An item with the name of
 // one of them updates it, only in what the student confirms (AGENTS.md,
-// section 7.3). `workloadHours`: the workload this confirmation would save
-// (ReviewedWorkload.toSave); alone, it is already something to confirm.
+// section 7.3). `savesCourseData`: this confirmation would save the workload,
+// the professor or the minimum attendance; alone, already something to confirm.
 // `rule`: the grading rule goes with it (reading-rule.ts), with the items it
 // covers; also something to confirm.
 export function reviewSyllabus(
   items: SyllabusReviewItem[],
-  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[]; workloadHours: number | null; rule?: { covered: ReadonlySet<string> } | null },
+  context: { term: TermPeriod; courseId: string | null; existing: ExistingAssessment[]; savesCourseData: boolean; rule?: { covered: ReadonlySet<string> } | null },
 ): SyllabusReview {
   const byName = new Map(context.existing.map((assessment) => [nameKey(assessment.name), assessment]));
   const included = items.filter((item) => item.included);
@@ -266,7 +266,7 @@ export function reviewSyllabus(
     totals: { existing: ofType("fill", "conflict"), same: ofType("same"), new: ofType("new") },
     weightsWarning: context.rule ? null : (sum?.message ?? null), // the rule has its own weights
     courseMissing,
-    canConfirm: pendingCount === 0 && !courseMissing && (includedCount > 0 || context.workloadHours !== null || Boolean(context.rule)),
+    canConfirm: pendingCount === 0 && !courseMissing && (includedCount > 0 || context.savesCourseData || Boolean(context.rule)),
   };
 }
 

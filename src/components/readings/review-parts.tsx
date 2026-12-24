@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleCheck, ExternalLink, FileX2, Info, Pencil, TriangleAlert, Wrench } from "lucide-react";
+import { Check, CircleCheck, ExternalLink, FileX2, Info, Pencil, TriangleAlert, Wrench } from "lucide-react";
 import type { ConfirmFailure } from "@/services/confirm-reading";
+import { choiceStyle } from "@/components/forms/choice-style";
 import { FieldError } from "@/components/forms/field";
 import {
   AlertDialog,
@@ -18,7 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { DraftFlag } from "@/domain/draft-flag";
-import type { ItemStatus } from "@/domain/reading-review";
+import type { ItemStatus, Resolution } from "@/domain/reading-review";
 import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +117,49 @@ export function PageTag({
         <Badge variant="source">p. {page}</Badge>
       </a>
     </>
+  );
+}
+
+// Keep what the course has or use what the plan says. Nothing is preselected.
+export function ResolutionChoice({
+  label,
+  sentence,
+  keep,
+  use,
+  resolution,
+  stacked = false,
+  onChoose,
+}: {
+  label: string;
+  sentence: string;
+  keep: string;
+  use: string;
+  resolution: Resolution | null;
+  stacked?: boolean; // long labels, like names
+  onChoose: (resolution: Resolution) => void;
+}) {
+  const options: { value: Resolution; label: string }[] = [
+    { value: "keep", label: keep },
+    { value: "plan", label: use },
+  ];
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm">{sentence} Escolha qual vale:</p>
+      <div role="group" aria-label={label} className={cn("grid gap-2 sm:max-w-md", stacked ? "grid-cols-1" : "grid-cols-2")}>
+        {options.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={resolution === value}
+            onClick={() => onChoose(value)}
+            className={choiceStyle(resolution === value, "min-w-0 py-1.5")}
+          >
+            {resolution === value && <Check className="size-4 shrink-0" aria-hidden />}
+            <span className="min-w-0 break-words">{label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

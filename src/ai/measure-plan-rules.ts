@@ -181,7 +181,7 @@ const reviewed = (plan: PlanRule | null, assessments: EditorAssessment[]): PlanR
 
 // Now: as the review of the plan opens.
 export function readPlanRule(draft: SyllabusDraft): PlanRuleReading {
-  const context = { term: MEASURE_TERM, courseId: "measure", existing: [], workloadHours: null };
+  const context = { term: MEASURE_TERM, courseId: "measure", existing: [], savesCourseData: false };
   return reviewed(planRuleOf(draft), ruleAssessments(reviewSyllabus(syllabusReviewItems(draft), context).items, []));
 }
 

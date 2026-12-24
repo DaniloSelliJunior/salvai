@@ -14,6 +14,10 @@ test("plano de ensino: ler, corrigir, confirmar e montar a regra com a proposta 
   const read = page.getByRole("list", { name: "Avaliações lidas" });
   await expect(read.getByRole("listitem", { name: "P1", exact: true })).toContainText(day(14).br);
   await expect(page.getByLabel("Carga horária (horas)")).toHaveValue("60");
+  await expect(page.getByLabel("Professor(a)")).toHaveValue("Profa. Demonstração");
+  // The plan gives the absences (25%): the app does the sum.
+  await expect(page.getByLabel("Presença mínima (%)")).toHaveValue("75");
+  await expect(page.getByText("Conta do app: 100% − 25% de faltas.")).toBeVisible();
   const confirm = button(page, /^Confirmar \d/);
   await expect(confirm).toHaveAttribute("aria-disabled", "true");
   await expectToFit(page);
@@ -48,6 +52,8 @@ test("plano de ensino: ler, corrigir, confirmar e montar a regra com a proposta 
   await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
   await confirm.click();
   await expect(page.getByRole("status").filter({ hasText: "3 avaliações adicionadas." })).toBeVisible();
+
+  await expect(page.getByText("Profa. Demonstração")).toBeVisible();
 
   await tab(page, "Notas").click();
   await expect(page.getByLabel(/^Nota de Trabalho em grupo/)).toBeVisible();
@@ -148,4 +154,32 @@ test("um arquivo já guardado: sem o aceite nada é enviado; descartar não grav
   await expect(read).toBeVisible(); // the file stayed, and can be read again
   await tab(page, "Notas").click();
   await expect(page.getByText("Nenhuma avaliação cadastrada")).toBeVisible();
+});
+
+test("plano de ensino: professor diferente do cadastrado só muda com a escolha", async ({ page }) => {
+  await createTerm(page);
+  await createCourse(page);
+  await button(page, "Editar disciplina").click();
+  await page.getByLabel(/^Professor/).fill("Bia Teste");
+  await button(page, "Salvar").click();
+  await expect(page.getByText("Bia Teste")).toBeVisible();
+  await upload(page, pdf("plano.pdf"), "Ler plano");
+  await acceptPrivacy(page);
+
+  const choice = page.getByRole("group", { name: "Qual vale em Professor(a)" });
+  await expect(choice).toBeVisible();
+  await expect(page.getByText("Escolha o que vale em Professor(a).")).toBeVisible();
+  await expectToFit(page);
+  await button(choice, "Manter Bia Teste").click();
+  await expect(page.getByText("Escolha o que vale em Professor(a).")).toBeHidden();
+  const read = page.getByRole("list", { name: "Avaliações lidas" });
+  for (const name of ["Trabalho em grupo", "Prova substitutiva"]) {
+    await button(read, `Corrigir ${name}`).click();
+    await button(read, "Descartar item").click();
+  }
+  await button(page, /^Confirmar \d/).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 avaliações adicionadas." })).toBeVisible();
+  await expect(page.getByText("Bia Teste")).toBeVisible();
+  await tab(page, "Presença").click();
+  await expect(page.getByText(/15 h permitidas/)).toBeVisible(); // 60 h, 75%
 });

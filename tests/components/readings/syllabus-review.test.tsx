@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { gradingRuleResponseSchema } from "@/ai/grading-rule";
 import { SyllabusReview } from "@/components/readings/syllabus-review";
 import type { ExistingAssessment, SyllabusReviewItem, WorkloadReviewState } from "@/domain/reading-review";
+import type { CourseDataState } from "@/domain/reading-course";
 import type { PlanRule } from "@/domain/reading-rule";
 import { browserWarns } from "../../helpers/leaving";
 import { contentSizedGrids } from "../../helpers/narrow-grids";
@@ -37,9 +38,15 @@ const item = (key: string, values: Partial<SyllabusReviewItem>): SyllabusReviewI
 
 const noWorkload: WorkloadReviewState = { text: null, page: null, flags: [], value: "", accepted: false };
 
+const noCourseData: CourseDataState = {
+  professor: { value: "", resolution: null, source: { type: "absent" } },
+  minimumAttendance: { value: "", resolution: null, source: { type: "absent" } },
+};
+const nothingTyped = { professor: { value: "", resolution: null }, minimumAttendance: { value: "", resolution: null } };
+
 function renderReview(
   items: SyllabusReviewItem[],
-  { isPdf = true, workload = {}, courseHours = null, existing = {}, savedRule = false, planRule = null }: { planRule?: PlanRule | null; savedRule?: boolean; existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null } = {},
+  { isPdf = true, workload = {}, courseHours = null, courseProfessor = null, courseAttendance = null, courseData = {}, existing = {}, savedRule = false, planRule = null }: { planRule?: PlanRule | null; savedRule?: boolean; existing?: Record<string, ExistingAssessment[]>; isPdf?: boolean; workload?: Partial<WorkloadReviewState>; courseHours?: number | null; courseProfessor?: string | null; courseAttendance?: number | null; courseData?: Partial<CourseDataState> } = {},
 ) {
   return render(
     <SyllabusReview
@@ -47,14 +54,15 @@ function renderReview(
       file={{ id: "m1", name: "plano.pdf", isPdf }}
       term={term}
       courses={[
-        { id: "c1", name: "Cálculo I", workloadHours: courseHours, minimumAttendance: null, hasSavedRule: savedRule, hasRule: savedRule },
-        { id: "c2", name: "Física", workloadHours: null, minimumAttendance: null, hasSavedRule: false, hasRule: false },
+        { id: "c1", name: "Cálculo I", workloadHours: courseHours, professor: courseProfessor, minimumAttendance: courseAttendance, hasSavedRule: savedRule, hasRule: savedRule },
+        { id: "c2", name: "Física", professor: null, workloadHours: null, minimumAttendance: null, hasSavedRule: false, hasRule: false },
       ]}
       existing={existing}
       initialCourseId="c1"
       courseFlags={[]}
       initialItems={items}
       initialWorkload={{ ...noWorkload, ...workload }}
+      initialCourseData={{ ...noCourseData, ...courseData }}
       planRule={planRule}
     />,
   );
@@ -95,6 +103,7 @@ describe("SyllabusReview", () => {
     expect(confirm).toHaveBeenCalledWith("job-1", {
       courseId: "c1",
       workload: "",
+      ...nothingTyped,
       items: [
         { name: "P1", kind: "exam", date: "2027-04-15", weight: "30", page: 2, resolution: null },
         { name: "T1", kind: "assignment", date: "2027-04-15", weight: "", page: 2, resolution: null },
@@ -138,6 +147,78 @@ describe("SyllabusReview", () => {
     expect(frame().getAttribute("src")).toBe("/api/materials/m1/file#page=4");
     // Below the desktop width there is no frame: the same tag opens the page.
     expect(screen.getByRole("link", { name: "p. 4" }).getAttribute("href")).toBe("/api/materials/m1/file#page=4");
+  });
+
+  describe("professor and minimum attendance", () => {
+    const read: CourseDataState = {
+      professor: { value: "Ana Exemplo", resolution: null, source: { type: "copied", text: "Ana Exemplo", page: null } },
+      minimumAttendance: {
+        value: "75",
+        resolution: null,
+        source: { type: "computed", text: "Reprovado com mais de 25% de faltas.", page: 4, absences: "25" },
+      },
+    };
+    const professor = () => screen.getByLabelText("Professor(a)") as HTMLInputElement;
+    const attendance = () => screen.getByLabelText("Presença mínima (%)") as HTMLInputElement;
+    const sent = () => confirm.mock.calls[0][1];
+
+    it("shows what was read with the text of the plan, and sends what the student left", () => {
+      renderReview([item("P1", {})], { courseData: read });
+      expect([professor().value, attendance().value]).toEqual(["Ana Exemplo", "75"]);
+      const box = within(screen.getByRole("region", { name: "Dados da disciplina" }));
+      expect(box.getByText("No plano: “Reprovado com mais de 25% de faltas.”")).toBeTruthy();
+      expect(box.getByText("Conta do app: 100% − 25% de faltas.")).toBeTruthy();
+      expect(box.getAllByText("p. 4").length).toBeGreaterThan(0);
+      fireEvent.change(attendance(), { target: { value: "80" } });
+      fireEvent.click(confirmButton());
+      expect(sent()).toMatchObject({
+        professor: { value: "Ana Exemplo", resolution: null },
+        minimumAttendance: { value: "80", resolution: null },
+      });
+    });
+
+    it("empty when the plan says nothing: does not block", () => {
+      renderReview([item("P1", {})]);
+      expect([professor().value, attendance().value]).toEqual(["", ""]);
+      expect(screen.getByText("O plano não informa a presença mínima.")).toBeTruthy();
+      expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("a different value of the course blocks until the student chooses; typing asks again", () => {
+      renderReview([item("P1", {})], { courseData: read, courseProfessor: "Bia Teste", courseAttendance: 0.7 });
+      expect(screen.getByText("2 itens para conferir")).toBeTruthy();
+      expect(screen.getByText("Escolha o que vale em Professor(a). Escolha o que vale em Presença mínima.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Manter Bia Teste" }));
+      fireEvent.click(screen.getByRole("button", { name: "Usar 75%" }));
+      expect(screen.getByText("Tudo conferido")).toBeTruthy();
+      fireEvent.change(attendance(), { target: { value: "80" } });
+      expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Usar 80%" }));
+      fireEvent.click(confirmButton());
+      expect(sent()).toMatchObject({
+        professor: { value: "Ana Exemplo", resolution: "keep" },
+        minimumAttendance: { value: "80", resolution: "plan" },
+      });
+    });
+
+    it("the same value asks nothing, and another course compares again", () => {
+      renderReview([item("P1", {})], { courseData: read, courseProfessor: "ana exemplo", courseAttendance: 0.75 });
+      expect(screen.queryByRole("group", { name: /^Qual vale/ })).toBeNull();
+      expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("an invalid value blocks and says why", () => {
+      renderReview([item("P1", {})], { courseData: read });
+      fireEvent.change(attendance(), { target: { value: "120" } });
+      expect(screen.getByRole("alert").textContent).toContain("de 0 a 100");
+      expect(screen.getByText("Corrija o campo Presença mínima.")).toBeTruthy();
+    });
+
+    it("may be all there is to confirm", () => {
+      renderReview([], { courseData: read });
+      expect(confirmButton().textContent).toContain("Confirmar dados da disciplina");
+      expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
+    });
   });
 
   describe("workload", () => {
@@ -262,7 +343,7 @@ describe("SyllabusReview", () => {
         expect(confirmButton().textContent).toContain("Confirmar carga horária");
         expect(confirmButton().getAttribute("aria-disabled")).toBeNull();
         fireEvent.click(confirmButton());
-        expect(confirm).toHaveBeenCalledWith("job-1", { courseId: "c1", workload: "60", items: [], rule: null });
+        expect(confirm).toHaveBeenCalledWith("job-1", { courseId: "c1", workload: "60", ...nothingTyped, items: [], rule: null });
       });
 
       it("has nothing to save when the course has a workload, or the field is empty", () => {

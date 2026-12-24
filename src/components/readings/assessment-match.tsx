@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Check, CirclePlus, Equal, Info, RefreshCw, TriangleAlert } from "lucide-react";
-import { choiceStyle } from "@/components/forms/choice-style";
+import { ArrowRight, CirclePlus, Equal, Info, RefreshCw, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { AssessmentChange, Resolution, ReviewedAssessment, SyllabusReview } from "@/domain/reading-review";
 import type { AssessmentKind } from "@/domain/schemas";
 import { formatIsoDate, formatPercent, pluralize } from "@/lib/format";
+import { ResolutionChoice } from "./review-parts";
 
 // What an item of the plan is for the chosen course (AGENTS.md, section 7.3):
 // new, already there (with what the plan changes and, in a conflict, the
@@ -154,27 +154,14 @@ function Choice({
   const sentence = only
     ? `${subject} do plano é diferente ${only.field === "date" ? "da" : "do"} que está na disciplina.`
     : `${subject} do plano são diferentes dos que estão na disciplina.`;
-  const options: { value: Resolution; label: string }[] = [
-    { value: "keep", label: only ? `Manter ${valuesOf(only).from}` : "Manter o que está" },
-    { value: "plan", label: only ? `Usar ${valuesOf(only).to} do plano` : "Usar o do plano" },
-  ];
   return (
-    <div className="grid gap-2">
-      <p className="text-sm">{sentence} Escolha qual vale:</p>
-      <div role="group" aria-label={`Qual vale em ${name}`} className="grid grid-cols-2 gap-2 sm:max-w-md">
-        {options.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={resolution === value}
-            onClick={() => onChoose(value)}
-            className={choiceStyle(resolution === value, "py-1.5")}
-          >
-            {resolution === value && <Check className="size-4 shrink-0" aria-hidden />}
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <ResolutionChoice
+      label={`Qual vale em ${name}`}
+      sentence={sentence}
+      keep={only ? `Manter ${valuesOf(only).from}` : "Manter o que está"}
+      use={only ? `Usar ${valuesOf(only).to} do plano` : "Usar o do plano"}
+      resolution={resolution}
+      onChoose={onChoose}
+    />
   );
 }

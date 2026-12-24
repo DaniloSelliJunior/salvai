@@ -118,6 +118,53 @@ export function parseWorkloadText(text: string): WorkloadReading {
   return hours > 0 ? { kind: "workload", hours } : { kind: "unrecognized" };
 }
 
+export type MinimumAttendanceReading =
+  // `absences`: the percentage of absences written, when the minimum was
+  // computed from it (100 - absences); null when the minimum itself was written.
+  { kind: "attendance"; percent: number; absences: number | null } | { kind: "unrecognized" };
+
+const PERCENTAGE = /(?<![\d.,])(\d{1,3}(?:[.,]\d+)?)\s*(?:%|por\s+cento)/g;
+const PRESENCE = /\b(?:frequencia|presenca|assiduidade|comparec)\w*/g;
+const ABSENCE = /\b(?:falt(?:a|as|ar|arem|ou)|ausencias?|ausentes?)\b/g;
+// Below half, a "minimum attendance" is a misread sentence ("reprovado por
+// falta quem não tiver 75% das aulas" would give 25%).
+const LEAST_ATTENDANCE = 50;
+
+// The minimum attendance in the text copied from the plan: "frequência mínima
+// de 75%" is 75, "mais de 25% de faltas" is 100 - 25. Each percentage is about
+// the closest word (presence or absence) of its sentence, and all of them must
+// give the same minimum. Hours, sums and texts without a percentage are not
+// recognized.
+export function parseMinimumAttendanceText(text: string): MinimumAttendanceReading {
+  const plain = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const found: { percent: number; absences: number | null }[] = [];
+  // A sentence ends at ";", at a line break or at a period not inside a number.
+  for (const sentence of plain.split(/[;\n]|\.(?!\d)/)) {
+    for (const match of sentence.matchAll(PERCENTAGE)) {
+      const value = Number(match[1].replace(",", "."));
+      const start = match.index;
+      const distance = (words: RegExp) =>
+        Math.min(
+          ...[...sentence.matchAll(words)].map((word) =>
+            word.index < start ? start - word.index - word[0].length : word.index - start - match[0].length,
+          ),
+        );
+      const [presence, absence] = [distance(PRESENCE), distance(ABSENCE)];
+      if (presence === absence) return { kind: "unrecognized" }; // neither word: both are Infinity
+      const read =
+        presence < absence
+          ? { percent: value, absences: null }
+          : { percent: Math.round((100 - value) * 100) / 100, absences: value };
+      if (read.percent < LEAST_ATTENDANCE || read.percent > 100) return { kind: "unrecognized" };
+      found.push(read);
+    }
+  }
+  const [first] = found;
+  if (!first || found.some((read) => read.percent !== first.percent)) return { kind: "unrecognized" };
+  // Written as a minimum somewhere: nothing was computed.
+  return { kind: "attendance", percent: first.percent, absences: found.some((read) => read.absences === null) ? null : first.absences };
+}
+
 // ---- The grading rule ("Propor regra com IA") ----
 
 // Numbers of their own in a text: not the 1 of "P1", not a percentage. Null

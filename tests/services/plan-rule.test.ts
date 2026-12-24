@@ -65,7 +65,7 @@ async function read(reply: string) {
   const items = syllabusReviewItems(draft).map((item) => ({ ...item, accepted: true }));
   const open = () => {
     const existing: ExistingAssessment[] = listCourseAssessments(db, calc.id);
-    const context = { term, courseId: calc.id, existing, workloadHours: null };
+    const context = { term, courseId: calc.id, existing, savesCourseData: false };
     const list = ruleAssessments(reviewSyllabus(items, context).items, existing);
     const rule = plan.response && reviewRule(proposePlanRule(plan.response, plan.names, list, null), list, null);
     const review = reviewSyllabus(items, { ...context, rule });

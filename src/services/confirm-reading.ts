@@ -9,6 +9,7 @@ import { courses, scheduleSlots } from "../db/schema";
 import { gradingRuleSchema } from "../domain/grading/rule";
 import type { RuleLinks } from "../domain/grading/rule-editor";
 import { nameFields, nameKey } from "../domain/name-key";
+import { reviewMinimumAttendance, reviewProfessor } from "../domain/reading-course";
 import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCourseKey, withoutMissingCourses } from "../domain/reading-review";
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
 import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema, workloadHoursText } from "../domain/schemas";
@@ -31,8 +32,9 @@ export type ConfirmFailure =
 export type ConfirmResult =
   // `count`: created; `updated`: assessments the course already had and that
   // changed (always 0 for a schedule); `workloadSaved`: the course had no
-  // workload and got the one of the plan; `ruleSaved`: the grading rule too.
-  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number; workloadSaved: boolean; ruleSaved: boolean }
+  // workload and got the one of the plan; `courseDataSaved`: the
+  // professor or the minimum attendance; `ruleSaved`: the grading rule too.
+  | { ok: true; flow: "schedule" | "syllabus"; termId: string; courseId: string | null; count: number; updated: number; workloadSaved: boolean; courseDataSaved: boolean; ruleSaved: boolean }
   | ConfirmFailure;
 
 // An assessment of the rule: an id of the course, or "new:N", the Nth item sent.
@@ -47,9 +49,15 @@ const rulePayload = z.object({
   replaces: z.boolean(), // the student saw that the course already has a rule
 });
 
+const courseField = z
+  .object({ value: z.string(), resolution: z.enum(["keep", "plan"]).nullable() })
+  .default({ value: "", resolution: null });
+
 const syllabusPayload = z.object({
   courseId: z.string(),
   workload: z.string().default(""),
+  professor: courseField,
+  minimumAttendance: courseField, // typed in %
   rule: rulePayload.nullable().default(null), // null: only the assessments
   items: z
     .array(
@@ -151,11 +159,25 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
   const workload = workloadHoursText.safeParse(parsed.data.workload);
   if (!workload.success) throw new Refused(invalid({}, firstIssue(workload.error)));
 
+  // Decided again, by the same functions as the screen, against the course as
+  // it is now.
+  const professor = reviewProfessor(parsed.data.professor, course.professor);
+  const attendance = reviewMinimumAttendance(parsed.data.minimumAttendance, course.minimumAttendance);
+  for (const [label, field] of [["Professor(a)", professor], ["Presença mínima", attendance]] as const) {
+    if (field.error) throw new Refused(invalid({}, field.error));
+    if (field.pending) throw new Refused(invalid({}, `Escolha manter ou usar o do plano em ${label}.`));
+  }
+  const courseData = {
+    ...(professor.toSave !== null && { professor: professor.toSave }),
+    ...(attendance.toSave !== null && { minimumAttendance: attendance.toSave }),
+  };
+  const courseDataSaved = Object.keys(courseData).length > 0;
+
   const { rule } = parsed.data;
   if (rule && course.gradingRule !== null && !rule.replaces)
     throw new Refused(invalid({}, "A disciplina já tem uma regra de média salva. Confira a regra e confirme de novo para substituí-la."));
 
-  if (items.length === 0 && !rule && (workload.data === null || course.workloadHours !== null))
+  if (items.length === 0 && !rule && !courseDataSaved && (workload.data === null || course.workloadHours !== null))
     throw new Refused(invalid({}, "Não há nada para salvar. Descarte a leitura."));
 
   const errors: Record<number, string> = {};
@@ -208,16 +230,18 @@ function confirmSyllabus(tx: Tx, { job, material, term }: Found, payload: unknow
     }
   });
   const workloadSaved = saveWorkload(tx, course.id, workload.data);
+  // Before the rule, which may ask for the minimum attendance of the course.
+  if (courseDataSaved) tx.update(courses).set(courseData).where(eq(courses.id, course.id)).run();
   // Last, because it points to the assessments above. A refusal undoes them.
   if (rule) {
     const links = resolveLinks(rule.links, ids);
-    const saved = links && saveGradingRuleIn(tx, course, rule.rule, links);
+    const saved = links && saveGradingRuleIn(tx, { ...course, ...courseData }, rule.rule, links);
     if (!saved) throw new Refused(BAD_PAYLOAD);
     if (!saved.ok)
       throw new Refused(invalid({}, `Regra de média: ${saved.reason === "invalid" ? saved.message : "disciplina não encontrada."}`));
   }
   setConfirmedCourseIn(tx, job.id, course.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved, ruleSaved: rule !== null };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: course.id, count, updated, workloadSaved, courseDataSaved, ruleSaved: rule !== null };
 }
 
 // "new:N" becomes the id item N has now. Null: a position that was not sent.
@@ -344,7 +368,7 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
     insertSlotIn(tx, { id: created.get(key) ?? key, termId: term.id }, input, material.id);
   });
   syncTermLessonsIn(tx, term.id);
-  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0, workloadSaved: false, ruleSaved: false };
+  return { ok: true, flow: job.flow, termId: term.id, courseId: null, count: inputs.length, updated: 0, workloadSaved: false, courseDataSaved: false, ruleSaved: false };
 }
 
 // "Descartar leitura": nothing is saved, the file stays.

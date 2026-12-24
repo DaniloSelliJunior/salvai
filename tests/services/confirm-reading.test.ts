@@ -56,7 +56,7 @@ describe("confirmReading: syllabus", () => {
   it("saves the assessments, the event only when dated, the source, and completes the reading", () => {
     const { s, calc, material, jobId } = syllabusJob();
     const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, items: [p1, t1] });
-    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0, workloadSaved: false, ruleSaved: false });
+    expect(result).toEqual({ ok: true, flow: "syllabus", termId: calc.termId, courseId: calc.id, count: 2, updated: 0, workloadSaved: false, courseDataSaved: false, ruleSaved: false });
 
     const saved = db.select().from(assessments).all();
     expect(saved.map((a) => [a.name, a.kind, a.weight, a.sourceMaterialId, a.sourcePage])).toEqual([
@@ -67,6 +67,89 @@ describe("confirmReading: syllabus", () => {
       ["exam", "P1", "2026-10-02", 2],
     ]);
     expect(jobStatus(jobId)).toBe("completed");
+  });
+
+  describe("professor and minimum attendance", () => {
+    const data = (id: string) => {
+      const { professor, minimumAttendance } = db.select().from(courses).where(eq(courses.id, id)).get()!;
+      return [professor, minimumAttendance];
+    };
+    const typed = (value: string, resolution: "keep" | "plan" | null = null) => ({ value, resolution });
+    const has = (id: string, professor: string | null, minimumAttendance: number | null) =>
+      db.update(courses).set({ professor, minimumAttendance }).where(eq(courses.id, id)).run();
+
+    it("fills an empty course, alone or with the items, and completes the reading", () => {
+      const { s, calc, jobId } = syllabusJob();
+      expect(
+        confirmReading(db, s.userId, jobId, { courseId: calc.id, professor: typed(" Ana Exemplo "), minimumAttendance: typed("75"), items: [] }),
+      ).toMatchObject({ ok: true, count: 0, courseDataSaved: true, workloadSaved: false });
+      expect(data(calc.id)).toEqual(["Ana Exemplo", 0.75]);
+      expect(jobStatus(jobId)).toBe("completed");
+    });
+
+    it("an empty or equal value changes nothing, and alone is nothing to save", () => {
+      const { s, calc, jobId } = syllabusJob();
+      has(calc.id, "Ana Exemplo", 0.75);
+      const equal = { courseId: calc.id, professor: typed("ANA  exemplo"), minimumAttendance: typed("75,0") };
+      expect(confirmReading(db, s.userId, jobId, { ...equal, items: [] })).toMatchObject({
+        ok: false,
+        form: "Não há nada para salvar. Descarte a leitura.",
+      });
+      expect(confirmReading(db, s.userId, jobId, { ...equal, minimumAttendance: typed(""), items: [p1] })).toMatchObject({
+        ok: true,
+        courseDataSaved: false,
+      });
+      expect(data(calc.id)).toEqual(["Ana Exemplo", 0.75]);
+    });
+
+    // The course may have changed in another tab: the database decides.
+    it("refuses a different value without a choice, and saves nothing at all", () => {
+      const { s, calc, jobId } = syllabusJob();
+      has(calc.id, "Ana Exemplo", 0.7);
+      const send = (professor: object, minimumAttendance: object) =>
+        confirmReading(db, s.userId, jobId, { courseId: calc.id, professor, minimumAttendance, items: [p1] });
+      expect(send(typed("Bia Teste"), typed(""))).toMatchObject({ ok: false, form: "Escolha manter ou usar o do plano em Professor(a)." });
+      expect(send(typed(""), typed("75"))).toMatchObject({ ok: false, form: "Escolha manter ou usar o do plano em Presença mínima." });
+      expect([data(calc.id), count(assessments), jobStatus(jobId)]).toEqual([["Ana Exemplo", 0.7], 0, "awaiting_review"]);
+
+      expect(send(typed("Bia Teste", "keep"), typed("75", "plan"))).toMatchObject({ ok: true, courseDataSaved: true });
+      expect(data(calc.id)).toEqual(["Ana Exemplo", 0.75]);
+    });
+
+    it.each([
+      ["professor", { professor: typed("x".repeat(81)) }, "80 caracteres"],
+      ["minimumAttendance", { minimumAttendance: typed("120") }, "presença mínima"],
+    ])("refuses an invalid %s", (_, fields, message) => {
+      const { s, calc, jobId } = syllabusJob();
+      const result = confirmReading(db, s.userId, jobId, { courseId: calc.id, ...fields, items: [p1] });
+      expect(result).toMatchObject({ ok: false, reason: "invalid", form: expect.stringContaining(message) });
+      expect([data(calc.id), count(assessments)]).toEqual([[null, null], 0]);
+    });
+
+    it("the rule may ask for the minimum attendance saved with it", () => {
+      const { s, calc, jobId } = syllabusJob();
+      const rule = {
+        rule: {
+          version: 1,
+          scale: 10,
+          passingGrade: 6,
+          components: [{ id: "a", name: "P1", weight: 1 }],
+          complementary: { ifAverageBetween: [3, 5.99], minimumAttendance: 0.75, onPass: { setAverageTo: 6 }, onFail: "keep" },
+          customFormula: null,
+        },
+        links: { leafLinks: { a: "new:0" }, substituteAssessmentId: null, complementaryAssessmentId: null },
+        replaces: false,
+      };
+      const payload = { courseId: calc.id, items: [p1], rule };
+      // Without it, the whole confirmation is undone.
+      expect(confirmReading(db, s.userId, jobId, payload).ok).toBe(false);
+      expect(count(assessments)).toBe(0);
+      expect(confirmReading(db, s.userId, jobId, { ...payload, minimumAttendance: typed("75") })).toMatchObject({
+        ok: true,
+        courseDataSaved: true,
+        ruleSaved: true,
+      });
+    });
   });
 
   describe("workload read from the plan", () => {

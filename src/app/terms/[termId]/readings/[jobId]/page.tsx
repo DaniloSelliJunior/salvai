@@ -25,6 +25,7 @@ import {
   withoutMissingCourses,
   workloadReviewState,
 } from "@/domain/reading-review";
+import { courseDataState } from "@/domain/reading-course";
 import { planRuleOf } from "@/domain/reading-rule";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
   const courses = listTermCourses(db, term.id).map((course) => ({
     id: course.id,
     name: course.name,
+    professor: course.professor,
     workloadHours: course.workloadHours,
     minimumAttendance: course.minimumAttendance,
     hasSavedRule: isUsableRule(course.gradingRule),
@@ -152,6 +154,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
             courseFlags={draft.courseFlags}
             initialItems={syllabusReviewItems(draft)}
             initialWorkload={workloadReviewState(draft)}
+            initialCourseData={courseDataState(draft)}
             planRule={planRuleOf(draft)}
           />
         ) : (

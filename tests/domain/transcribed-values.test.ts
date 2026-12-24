@@ -6,6 +6,7 @@ import {
   parseScaleText,
   parseTimeText,
   parseWeightText,
+  parseMinimumAttendanceText,
   parseWorkloadText,
 } from "@/domain/transcribed-values";
 
@@ -187,4 +188,35 @@ describe("parseWorkloadText", () => {
     "60 min",
     "",
   ])("does not recognize %j", (text) => expect(parseWorkloadText(text)).toEqual({ kind: "unrecognized" }));
+});
+
+describe("parseMinimumAttendanceText", () => {
+  it.each<[string, number, number | null]>([
+    ["Frequência mínima de 75%.", 75, null],
+    ["PRESENÇA MÍNIMA: 75 %", 75, null],
+    ["É exigida a presença em 75,5% das aulas.", 75.5, null],
+    ["Mínimo de 75% (setenta e cinco por cento) de frequência", 75, null],
+    ["Setenta e cinco (75 por cento) de assiduidade", 75, null],
+    ["Reprovado com mais de 25% de faltas.", 75, 25],
+    ["Limite de faltas: 25%", 75, 25],
+    ["O aluno que faltar a mais de 20% das aulas está reprovado.", 80, 20],
+    ["Frequência mínima de 75%, ou seja, no máximo 25% de faltas.", 75, null],
+    ["Até 15 horas de falta. Frequência mínima de 75%.", 75, null],
+    ["Reprova por falta quem tiver menos de 75% de presença", 75, null],
+  ])("%s", (text, percent, absences) => {
+    expect(parseMinimumAttendanceText(text)).toEqual({ kind: "attendance", percent, absences });
+  });
+
+  it.each([
+    "No máximo 15 horas de falta.",
+    "Conforme o regimento.",
+    "Mínimo de 75%.", // of what?
+    "Frequência mínima de 75% na teoria e 80% de presença no laboratório.",
+    "Reprovado por falta quem não tiver 75% das aulas.",
+    "A frequência vale 10% da nota.",
+    "Frequência de 175%",
+    "",
+  ])("does not guess: %j", (text) => {
+    expect(parseMinimumAttendanceText(text)).toEqual({ kind: "unrecognized" });
+  });
 });

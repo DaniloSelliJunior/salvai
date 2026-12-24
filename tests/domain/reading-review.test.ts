@@ -60,7 +60,7 @@ function syllabus(list: Record<string, unknown>[]) {
 }
 
 const review = (items: ReturnType<typeof syllabus>, existing: ExistingAssessment[] = [], courseId: string | null = CALC, workloadHours: number | null = null) =>
-  reviewSyllabus(items, { term, courseId, existing, workloadHours });
+  reviewSyllabus(items, { term, courseId, existing, savesCourseData: workloadHours !== null });
 
 const has = (fields: Partial<ExistingAssessment> = {}): ExistingAssessment => ({
   id: "e1",
