@@ -19,6 +19,7 @@ import {
   syllabusConfirmation,
   workloadReviewState,
   syllabusReviewItems,
+  withoutMissingCourses,
 } from "@/domain/reading-review";
 import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
@@ -453,5 +454,24 @@ describe("readingDraft", () => {
     expect(readingDraft("syllabus", { ...draft, schemaVersion: 99 })).toBeNull();
     expect(readingDraft("syllabus", null)).toBeNull();
     expect(readingDraft("syllabus", "texto")).toBeNull();
+  });
+});
+
+describe("withoutMissingCourses", () => {
+  it("proposes again, once, a course deleted after the schedule was read", () => {
+    const { draft } = schedule([{}, { weekday: 3, professor: "Ana" }, { courseName: "Algoritmos" }, { courseName: "Física" }]);
+    const now = withoutMissingCourses(draft, new Set([ALGO]));
+    expect(now.slots.map((s) => s.courseId)).toEqual([null, null, ALGO, null]);
+    expect(now.newCourses).toEqual([
+      { name: "Física", nameKey: "fisica", professor: null },
+      { name: "Cálculo I", nameKey: "calculo i", professor: "Ana" },
+    ]);
+    expect(withoutMissingCourses(draft, new Set([ALGO, CALC]))).toBe(draft);
+  });
+
+  it("leaves the plan without a course", () => {
+    const draft = { flow: "syllabus", courseId: CALC, courseFlags: [{ code: "course_mismatch", message: "x" }] } as never;
+    expect(withoutMissingCourses(draft, new Set([ALGO]))).toMatchObject({ courseId: null, courseFlags: [] });
+    expect(withoutMissingCourses(draft, new Set([CALC]))).toBe(draft);
   });
 });

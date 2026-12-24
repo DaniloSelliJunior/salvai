@@ -8,3 +8,48 @@ export function fileRemovalLines(use: { assessments: number; planRule: boolean }
   if (use.planRule) lines.push("A regra copiada do plano deixa de aparecer.");
   return lines;
 }
+
+// What a course holds. `typed`: lessons with an attendance mark, corrected
+// hours or both; `withCorrectedHours`: how many of them have corrected hours.
+export type CourseContents = {
+  assessments: number;
+  graded: number;
+  slots: number;
+  lessons: number;
+  typed: number;
+  withCorrectedHours: number;
+  rule: boolean;
+  files: number;
+};
+
+const NO_UNDO = "Não dá para desfazer.";
+
+// "3 avaliações (2 com nota)", "1 avaliação (com nota)", "2 horários".
+function counted(total: number, one: string, many: string, detail = 0, what = ""): string {
+  const base = `${total} ${total === 1 ? one : many}`;
+  if (detail === 0) return base;
+  return total === 1 ? `${base} (${what})` : `${base} (${detail} ${what})`;
+}
+
+export function courseRemovalLines(course: CourseContents): string[] {
+  const typed = course.withCorrectedHours > 0 ? "com presença ou horas corrigidas" : "com presença marcada";
+  const gone = [
+    course.assessments > 0 && counted(course.assessments, "avaliação", "avaliações", course.graded, "com nota"),
+    course.slots > 0 && "o horário",
+    course.lessons > 0 && counted(course.lessons, "aula", "aulas", course.typed, typed),
+    course.rule && "a regra da média",
+  ].filter((part) => part !== false);
+  const lines: string[] = [];
+  if (gone.length > 0) {
+    const list = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(gone);
+    const single = gone.length === 1 && !(course.assessments > 1 || course.lessons > 1);
+    lines.push(`${single ? "Sai" : "Saem"}: ${list}.`);
+  }
+  const files =
+    course.files === 0
+      ? ""
+      : course.files === 1
+        ? "O arquivo fica guardado no semestre. "
+        : `Os ${course.files} arquivos ficam guardados no semestre. `;
+  return [...lines, files + NO_UNDO];
+}

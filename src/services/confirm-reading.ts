@@ -6,7 +6,7 @@ import { syncTermLessonsIn } from "../db/lessons";
 import type { Db } from "../db/open";
 import { courses, scheduleSlots } from "../db/schema";
 import { nameFields, nameKey } from "../domain/name-key";
-import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCourseKey } from "../domain/reading-review";
+import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCourseKey, withoutMissingCourses } from "../domain/reading-review";
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
 import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema, workloadHoursText } from "../domain/schemas";
 
@@ -211,13 +211,15 @@ function confirmSchedule(tx: Tx, { job, material, term }: Found, payload: unknow
 
   // The proposed new courses (names, professors) come from the draft saved
   // by the processor, never from the browser.
-  const draft = readingDraft("schedule", job.draft);
-  if (!draft)
+  const stored = readingDraft("schedule", job.draft);
+  if (!stored)
     throw new Refused(invalid({}, "Esta leitura não pode mais ser revisada. Descarte e leia de novo."));
-  const proposed = new Map(draft.newCourses.map((course) => [course.nameKey, course]));
-
   const termCourses = tx.select().from(courses).where(eq(courses.termId, term.id)).all();
   const courseIds = new Set(termCourses.map((course) => course.id));
+  // The same view of the draft as the screen: a course deleted since then is proposed as new.
+  const draft = withoutMissingCourses(stored, courseIds);
+  const proposed = new Map(draft.newCourses.map((course) => [course.nameKey, course]));
+
   for (const [key, target] of Object.entries(links)) {
     if (!proposed.has(key) || (target !== CREATE_COURSE && !courseIds.has(target)))
       throw new Refused(invalid({}, "Uma disciplina escolhida não é deste semestre. Recarregue a página."));

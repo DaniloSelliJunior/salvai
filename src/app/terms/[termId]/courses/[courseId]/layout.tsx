@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { UserRound } from "lucide-react";
-import { renameCourseAction } from "@/actions/courses";
 import { CourseBadge } from "@/components/courses/course-badge";
+import { CourseEditor } from "@/components/courses/course-editor";
 import { CourseTabs } from "@/components/courses/course-tabs";
-import { RenameDialog } from "@/components/forms/rename-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { getDb } from "@/db";
+import { courseContents } from "@/db/course-edits";
 import { findUserCourse, listTermCourses } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 
@@ -33,10 +33,9 @@ export default async function CourseLayout({ children, params }: LayoutProps<"/t
         before={<CourseBadge name={course.name} position={courses.findIndex((c) => c.id === course.id)} size="lg" />}
         actions={
           <>
-            <RenameDialog
-              action={renameCourseAction.bind(null, course.id)}
-              currentName={course.name}
-              what="disciplina"
+            <CourseEditor
+              course={{ id: course.id, name: course.name, professor: course.professor }}
+              contents={courseContents(db, course.id)}
             />
             <UploadDialog termId={termId} courses={courses} defaultCourseId={course.id} />
           </>

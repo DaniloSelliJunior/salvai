@@ -17,7 +17,14 @@ import { getCurrentUser } from "@/db/users";
 import { readingScreen, readingWait } from "@/domain/ai-reading";
 import { MAX_ATTEMPTS, failureMessage } from "@/domain/ai-retry";
 import { isUsableRule } from "@/domain/grading/rule";
-import { initialCourseLinks, readingDraft, scheduleReviewItems, syllabusReviewItems, workloadReviewState } from "@/domain/reading-review";
+import {
+  initialCourseLinks,
+  readingDraft,
+  scheduleReviewItems,
+  syllabusReviewItems,
+  withoutMissingCourses,
+  workloadReviewState,
+} from "@/domain/reading-review";
 import { formatPeriod } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +59,8 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
   const backHref = material.courseId ? `/terms/${term.id}/courses/${material.courseId}` : `/terms/${term.id}`;
   const period = { startDate: term.startDate, endDate: term.endDate };
   const file: ReviewFile = { id: material.id, name: material.originalName, isPdf: material.mimeType === "application/pdf" };
-  const draft = job.status === "awaiting_review" ? readingDraft(job.flow, job.draft) : null;
+  const saved = job.status === "awaiting_review" ? readingDraft(job.flow, job.draft) : null;
+  const draft = saved && withoutMissingCourses(saved, new Set(courses.map((course) => course.id)));
 
   const syllabusCourse =
     draft?.flow === "syllabus" ? courses.find((course) => course.id === draft.courseId) : undefined;

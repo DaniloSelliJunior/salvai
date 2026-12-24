@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAiJob } from "@/db/ai-jobs";
 import { createAssessment } from "@/db/calendar";
+import { deleteCourse } from "@/db/course-edits";
 import { findCourseGrades } from "@/db/grades";
 import type { Db } from "@/db/open";
 import { aiJobs, assessments, courses, events, lessons, scheduleSlots } from "@/db/schema";
@@ -568,4 +569,12 @@ describe("dismissFailedReading", () => {
     expect(jobStatus(jobId)).toBe("awaiting_review");
     expect(dismissFailedReading(db, crypto.randomUUID(), jobId)).toEqual({ ok: false, reason: "not_found" });
   });
+});
+
+it("schedule: a course deleted while the reading waited is created again", () => {
+  const { s, calc, jobId } = scheduleJob([{ courseName: "Cálculo I" }]);
+  expect(deleteCourse(db, s.userId, calc.id)).toBe(calc.termId);
+  const sent = { links: { "calculo i": "new" }, items: [slot({ newCourse: "calculo i" })] };
+  expect(confirmReading(db, s.userId, jobId, sent)).toMatchObject({ ok: true, count: 1 });
+  expect(db.select().from(courses).all()).toMatchObject([{ name: "Cálculo I", professor: "Rui" }]);
 });

@@ -37,6 +37,7 @@ export function FormDialog({
   title,
   description,
   submit,
+  corner,
   onOpen,
   children,
 }: {
@@ -50,6 +51,7 @@ export function FormDialog({
   title: string;
   description: string;
   submit: Submit;
+  corner?: React.ReactNode; // another button, at the left of the footer (below, on a phone)
   onOpen?: () => void; // each opening starts over: the caller resets its own state here
   children: (state: State) => React.ReactNode;
 }) {
@@ -95,6 +97,7 @@ export function FormDialog({
           title={title}
           description={description}
           submit={submit}
+          corner={corner}
         >
           {children}
         </DialogForm>
@@ -110,6 +113,7 @@ function DialogForm({
   title,
   description,
   submit,
+  corner,
   children,
 }: {
   action: Action;
@@ -118,6 +122,7 @@ function DialogForm({
   title: string;
   description: string;
   submit: Submit;
+  corner: React.ReactNode;
   children: (state: State) => React.ReactNode;
 }) {
   // The form as it was sent, to send it again once the student confirms: the
@@ -161,7 +166,8 @@ function DialogForm({
       </DialogHeader>
       {children(state)}
       <FieldError id="dialog-form-error" message={state.errors.form} />
-      <DialogFooter>
+      <DialogFooter className={corner ? "sm:justify-between" : undefined}>
+        {corner}
         {submit.blocked && (
           <p id="dialog-form-blocked" className="self-center text-sm text-muted-foreground sm:mr-auto">
             {submit.blocked}

@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { nameFields } from "../domain/name-key";
 import type { CourseInput, TermInput } from "../domain/schemas";
+import type { Tx } from "./lessons";
 import type { Db } from "./open";
 import { courses, materials, terms } from "./schema";
 
@@ -14,7 +15,8 @@ export function isUniqueViolation(error: unknown) {
   return (error as { code?: string } | null)?.code === "SQLITE_CONSTRAINT_UNIQUE";
 }
 
-function save<T>(write: () => T | undefined): SaveResult<T> {
+// Turns the unique index of the names into an answer the form can show.
+export function save<T>(write: () => T | undefined): SaveResult<T> {
   try {
     const value = write();
     return value ? { ok: true, value } : { ok: false, reason: "not_found" };
@@ -75,7 +77,7 @@ export function listTermCourses(db: Db, termId: string): Course[] {
 }
 
 // The course, only if its term belongs to the user.
-export function findUserCourse(db: Db, userId: string, courseId: string) {
+export function findUserCourse(db: Db | Tx, userId: string, courseId: string) {
   return db
     .select({ course: courses })
     .from(courses)
@@ -92,18 +94,6 @@ export function createCourse(db: Db, termId: string, input: CourseInput) {
       .returning()
       .get(),
   );
-}
-
-export function renameCourse(db: Db, userId: string, courseId: string, name: string) {
-  return save(() => {
-    if (!findUserCourse(db, userId, courseId)) return undefined;
-    return db
-      .update(courses)
-      .set(nameFields(name))
-      .where(eq(courses.id, courseId))
-      .returning()
-      .get();
-  });
 }
 
 // ---- Materials shown on screens ----

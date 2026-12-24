@@ -6,9 +6,9 @@ import {
   findUserCourse,
   listTermCourses,
   listUserTerms,
-  renameCourse,
   renameTerm,
 } from "../../src/db/terms";
+import { updateCourse } from "../../src/db/course-edits";
 import { users } from "../../src/db/schema";
 import { ensureSingleUser } from "../../src/db/users";
 import { uploadMaterial } from "../../src/services/upload-material";
@@ -101,9 +101,9 @@ describe("courses", () => {
 
     expect(findUserCourse(ctx.db, userId, myCourse.value.id)?.name).toBe("Cálculo");
     expect(findUserCourse(ctx.db, userId, theirCourse.value.id)).toBeUndefined();
-    expect(renameCourse(ctx.db, userId, theirCourse.value.id, "Meu")).toEqual({ ok: false, reason: "not_found" });
-    const renamed = renameCourse(ctx.db, userId, myCourse.value.id, "Cálculo I");
-    expect(renamed.ok && renamed.value.name).toBe("Cálculo I");
+    expect(updateCourse(ctx.db, userId, theirCourse.value.id, { name: "Meu", professor: null })).toEqual({ ok: false, reason: "not_found" });
+    const renamed = updateCourse(ctx.db, userId, myCourse.value.id, { name: "Cálculo I", professor: "Ana" });
+    expect(renamed.ok && renamed.value).toMatchObject({ name: "Cálculo I", nameKey: "calculo i", professor: "Ana" });
   });
 
   it("counts materials per course", async () => {

@@ -33,6 +33,28 @@ export function readingDraft(flow: "syllabus" | "schedule", draft: unknown): Syl
   return draft as SyllabusDraft | ScheduleDraft;
 }
 
+// A course linked by the draft may have been deleted while the reading waited
+// for review. The plan is then left without a course (the student chooses
+// one), and a slot of the schedule proposes the course again, as new.
+export function withoutMissingCourses<T extends SyllabusDraft | ScheduleDraft>(draft: T, courseIds: ReadonlySet<string>): T;
+export function withoutMissingCourses(
+  draft: SyllabusDraft | ScheduleDraft,
+  courseIds: ReadonlySet<string>,
+): SyllabusDraft | ScheduleDraft {
+  const missing = (courseId: string | null) => courseId !== null && !courseIds.has(courseId);
+  if (draft.flow === "syllabus") return missing(draft.courseId) ? { ...draft, courseId: null, courseFlags: [] } : draft;
+  if (!draft.slots.some((slot) => missing(slot.courseId))) return draft;
+  const newCourses = new Map(draft.newCourses.map((course) => [course.nameKey, course]));
+  const slots = draft.slots.map((slot) => {
+    if (!missing(slot.courseId)) return slot;
+    const key = nameKey(slot.courseName);
+    const known = newCourses.get(key);
+    newCourses.set(key, { name: known?.name ?? slot.courseName, nameKey: key, professor: known?.professor ?? slot.professor });
+    return { ...slot, courseId: null };
+  });
+  return { ...draft, slots, newCourses: [...newCourses.values()] };
+}
+
 // A [!] the student may accept as it is ("Está certo assim"), decided with
 // the author: only "sem data", "sem peso" and "peso não reconhecido", saved
 // empty (an assessment without a date has no event). Every other mark blocks

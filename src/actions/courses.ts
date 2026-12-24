@@ -9,10 +9,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { failure, NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
+import { deleteCourse, updateCourse } from "@/db/course-edits";
 import { findUserTerm } from "@/db/materials";
-import { createCourse, renameCourse } from "@/db/terms";
+import { createCourse } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
-import { courseNameSchema, courseSchema, fieldErrors } from "@/domain/schemas";
+import { courseSchema, fieldErrors } from "@/domain/schemas";
 
 export async function createCourseAction(termId: string, _prev: FormState, form: FormData): Promise<FormState> {
   const parsed = courseSchema.safeParse({
@@ -32,15 +33,29 @@ export async function createCourseAction(termId: string, _prev: FormState, form:
   redirect(`/terms/${termId}/courses/${result.value.id}`);
 }
 
-export async function renameCourseAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const parsed = courseNameSchema.safeParse(form.get("name"));
-  if (!parsed.success) return { errors: { name: parsed.error.issues[0].message } };
+export async function updateCourseAction(courseId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = courseSchema.safeParse({
+    name: form.get("name"),
+    professor: form.get("professor") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   if (!isUuid(courseId)) return NOT_FOUND;
 
   const user = await getCurrentUser();
-  const result = renameCourse(await getDb(), user.id, courseId, parsed.data);
+  const result = updateCourse(await getDb(), user.id, courseId, parsed.data);
   if (!result.ok) return failure(result, "Este semestre já tem uma disciplina com esse nome.");
 
   revalidatePath("/", "layout");
   return { errors: {}, done: true };
+}
+
+// The screen of the course is gone with it: back to the term.
+export async function deleteCourseAction(courseId: string): Promise<FormState> {
+  if (!isUuid(courseId)) return NOT_FOUND;
+  const user = await getCurrentUser();
+  const termId = deleteCourse(await getDb(), user.id, courseId);
+  if (!termId) return NOT_FOUND;
+
+  revalidatePath("/", "layout");
+  redirect(`/terms/${termId}`);
 }
