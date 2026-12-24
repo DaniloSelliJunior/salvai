@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { BookOpen, FolderOpen } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, FolderOpen, Plus } from "lucide-react";
 import { CourseCard, NewCourseCard } from "@/components/courses/course-card";
 import { EmptyState } from "@/components/layout/empty-state";
 import { MaterialList } from "@/components/materials/material-list";
@@ -7,6 +8,7 @@ import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-hea
 import { UploadDialog } from "@/components/materials/upload-dialog";
 import { TermEditor } from "@/components/terms/term-editor";
 import { TermProgressCard } from "@/components/terms/term-progress-card";
+import { buttonVariants } from "@/components/ui/button";
 import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { withReadings } from "@/db/ai-jobs";
@@ -17,6 +19,7 @@ import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "
 import { getCurrentUser } from "@/db/users";
 import { localIsoDate } from "@/domain/current-term";
 import { formatPeriod } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export default async function TermPage({ params }: PageProps<"/terms/[termId]">) {
   const { termId } = await params;
@@ -27,6 +30,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
   const courses = listTermCourses(db, term.id);
   const counts = countMaterialsByCourse(db, term.id);
   const termWide = withReadings(db, withUses(db, listTermWideMaterials(db, term.id)));
+  const canRead = aiConfigured();
   const newCourseHref = `/terms/${term.id}/courses/new`;
 
   return (
@@ -41,7 +45,13 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
               contents={termContents(db, term.id)}
               today={localIsoDate()}
             />
-            <UploadDialog termId={term.id} courses={courses} aiConfigured={aiConfigured()} />
+            {/* One yellow button per screen: without courses, the one below. */}
+            <UploadDialog
+              termId={term.id}
+              courses={courses}
+              aiConfigured={canRead}
+              variant={courses.length === 0 ? "outline" : "default"}
+            />
           </>
         }
       />
@@ -54,9 +64,23 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
           </SectionTitle>
           {courses.length === 0 ? (
             <EmptyState
-              title="Nenhuma disciplina neste semestre ainda"
-              description="Cadastre as disciplinas para separar os arquivos de cada uma."
-              action={{ href: newCourseHref, label: "Cadastrar disciplina" }}
+              title="Comece pelo seu horário"
+              description="Envie o print e o app cria as disciplinas e as aulas."
+              button={
+                <div className="grid gap-2 sm:flex sm:flex-wrap">
+                  <UploadDialog
+                    termId={term.id}
+                    courses={courses}
+                    aiConfigured={canRead}
+                    label="Enviar print do horário"
+                    defaultFlow="schedule"
+                  />
+                  <Link href={newCourseHref} className={cn(buttonVariants({ variant: "outline" }))}>
+                    <Plus />
+                    Criar disciplina à mão
+                  </Link>
+                </div>
+              }
             />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -87,7 +111,7 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
             termId={term.id}
             materials={termWide}
             courses={courses}
-            aiConfigured={aiConfigured()}
+            aiConfigured={canRead}
             empty="Nenhum arquivo do semestre ainda"
             emptyHint='O print do horário entra aqui. Use "Enviar arquivo" e escolha "Arquivo do semestre".'
             compactEmpty={courses.length === 0}

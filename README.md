@@ -128,7 +128,7 @@ Sem chave ou sem internet, dá para experimentar a tela de revisão com um prove
 Confere o critério de pronto da etapa 2: um semestre real é montado só corrigindo detalhes. Use os seus arquivos, com a IA ligada (seção acima).
 
 1. **Semestre e disciplinas:** crie o semestre com as datas reais. No Calendário, **Feriados nacionais**: confira a lista e confirme.
-2. **Horário:** na página do semestre, **Enviar arquivo** com o print do horário (recorte a matrícula) e **Ler horário**. Na revisão, confira cada aula com o print ao lado, corrija o que tiver `[!]`, decida as disciplinas novas e **Confirmar**. O Calendário abre com as aulas.
+2. **Horário:** na página do semestre, **Enviar print do horário** (recorte a matrícula); "Ler horário" já vem escolhido. Na revisão, confira cada aula com o print ao lado, corrija o que tiver `[!]`, decida as disciplinas novas e **Confirmar**. O Calendário abre com as aulas.
 3. **Planos de ensino:** em cada disciplina, envie o plano e **Ler plano**. Confira datas e pesos com o PDF ao lado (o **p. N** leva à página), corrija ou aceite os `[!]` e **Confirmar**. As avaliações aparecem na aba **Notas** da disciplina e as provas no Calendário.
 4. **Calendário:** passe pelas semanas e pelo mês. Feriados riscam as aulas do dia; provas e trabalhos aparecem com a bandeira.
 5. **Sem IA:** acrescente à mão um horário, uma avaliação e um feriado que faltaram. Tudo funciona igual.

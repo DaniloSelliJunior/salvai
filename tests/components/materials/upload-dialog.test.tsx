@@ -77,11 +77,19 @@ it("a long course name cannot widen the dialog on a phone", async () => {
   expect(contentSizedGrids(screen.getByLabelText("Arquivo"), dialog)).toEqual([]);
 });
 
+it("opens on the reading and with the name its button promises", async () => {
+  render(<UploadDialog aiConfigured termId={TERM} courses={[]} label="Enviar print do horário" defaultFlow="schedule" />);
+  fireEvent.click(screen.getByRole("button", { name: "Enviar print do horário" }));
+  expect(await screen.findByRole("dialog", { name: "Enviar print do horário" })).toBeTruthy();
+  expect((screen.getByRole("radio", { name: "Ler horário" }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole("button", { name: "Enviar e ler horário" })).toBeTruthy();
+});
+
 describe("without an AI provider", () => {
   it("says so before sending, offers no reading, and only stores the file", async () => {
     fetchMock.mockResolvedValue(created(null));
-    render(<UploadDialog aiConfigured={false} termId={TERM} courses={[]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Enviar arquivo" }));
+    render(<UploadDialog aiConfigured={false} termId={TERM} courses={[]} label="Enviar print do horário" defaultFlow="schedule" />);
+    fireEvent.click(screen.getByRole("button", { name: "Enviar print do horário" }));
     expect(await screen.findByText("A leitura por IA está desligada")).toBeTruthy();
     expect(screen.getByText("Falta configurar a chave. O README explica como. O arquivo será guardado mesmo assim.")).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();

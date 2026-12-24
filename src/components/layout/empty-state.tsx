@@ -21,7 +21,7 @@ export function EmptyState({
   title: string;
   description?: string;
   action?: { href: string; label: string };
-  button?: React.ReactNode; // instead of `action`, when it opens a dialog (compact only)
+  button?: React.ReactNode; // instead of `action`, when it opens a dialog or there is more than one
   compact?: boolean;
   pose?: ToniPose;
 }) {
@@ -52,6 +52,7 @@ export function EmptyState({
             {action.label}
           </Link>
         )}
+        {button && <div className="mt-3">{button}</div>}
       </div>
     </div>
   );

@@ -75,12 +75,19 @@ export function UploadDialog({
   courses,
   aiConfigured,
   defaultCourseId,
+  defaultFlow = "none",
+  label = "Enviar arquivo",
+  variant = "default",
 }: {
   termId: string;
   courses: { id: string; name: string }[];
   aiConfigured: boolean;
   defaultCourseId?: string;
+  defaultFlow?: ReadingChoiceValue; // chosen when it opens
+  label?: string; // of the button and of the dialog
+  variant?: "default" | "outline";
 }) {
+  const initialFlow = aiConfigured ? defaultFlow : "none";
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -90,7 +97,7 @@ export function UploadDialog({
   const [duplicate, setDuplicate] = useState<Duplicate>();
   const [chosen, setChosen] = useState<File>();
   const [dragging, setDragging] = useState(false);
-  const [flow, setFlow] = useState<ReadingChoiceValue>("none");
+  const [flow, setFlow] = useState<ReadingChoiceValue>(initialFlow);
   const [askPrivacy, setAskPrivacy] = useState(false);
   const [answers, setAnswers] = useState<SendOptions>({ allowDuplicate: false, acceptAiPrivacy: false });
 
@@ -174,16 +181,16 @@ export function UploadDialog({
       setError(undefined);
       setChosen(undefined);
       setCourseId(defaultCourseId ?? TERM_WIDE);
-      setFlow("none");
+      setFlow(initialFlow);
     }
   }
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogTrigger render={<Button />}>
+        <DialogTrigger render={<Button variant={variant} />}>
           <Upload />
-          Enviar arquivo
+          {label}
         </DialogTrigger>
         {/* grid-cols-1 (minmax(0, 1fr)) here and below: a long course or file
             name is cut inside the column instead of widening it. */}
@@ -196,7 +203,7 @@ export function UploadDialog({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Enviar arquivo</DialogTitle>
+              <DialogTitle>{label}</DialogTitle>
               <DialogDescription>
                 {courseId === TERM_WIDE
                   ? "O arquivo fica guardado no semestre e abre quando você quiser."

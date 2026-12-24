@@ -68,5 +68,5 @@ test("pelo teclado: pular o menu e confirmar a perda antes de apagar a disciplin
   await button(page.getByRole("dialog"), "Apagar disciplina").press("Enter");
   await button(question, "Apagar disciplina").press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Semestre 2026/2" })).toBeVisible();
-  await expect(page.getByText("Nenhuma disciplina neste semestre ainda")).toBeVisible();
+  await expect(page.getByText("Comece pelo seu horário")).toBeVisible();
 });
