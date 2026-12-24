@@ -7,6 +7,7 @@ import { CalendarPlus } from "lucide-react";
 import { getDb } from "@/db";
 import { listUserTerms } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
+import { localIsoDate } from "@/domain/current-term";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function NewTermPage() {
@@ -31,7 +32,7 @@ export default async function NewTermPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <TermForm action={createTermAction} />
+              <TermForm action={createTermAction} today={localIsoDate()} />
             </CardContent>
           </Card>
           <Toni pose={first ? "acenando" : "positivo"} size={200} className="hidden md:block" />

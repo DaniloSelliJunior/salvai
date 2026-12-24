@@ -52,17 +52,6 @@ export function createTerm(db: Db, userId: string, input: TermInput) {
   );
 }
 
-export function renameTerm(db: Db, userId: string, termId: string, name: string) {
-  return save(() =>
-    db
-      .update(terms)
-      .set(nameFields(name))
-      .where(and(eq(terms.id, termId), eq(terms.userId, userId)))
-      .returning()
-      .get(),
-  );
-}
-
 // ---- Courses ----
 
 // Oldest first: the position gives each course its color dot. Ties on the

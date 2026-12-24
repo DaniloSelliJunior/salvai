@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { proposeGradingRuleAction } from "@/actions/rule-proposal";
 import { setGradeAction } from "@/actions/grades";
-import { renameTermAction } from "@/actions/terms";
+import { updateTermAction } from "@/actions/terms";
 import CourseGradesPage from "@/app/terms/[termId]/courses/[courseId]/grades/page";
 import CourseLayout from "@/app/terms/[termId]/courses/[courseId]/layout";
 import NewTermPage from "@/app/terms/new/page";
@@ -38,7 +38,9 @@ afterEach(() => {
 const rename = () => {
   const form = new FormData();
   form.set("name", "Invadido");
-  return renameTermAction(ids.termId, { errors: {} }, form);
+  form.set("startDate", "2026-08-05");
+  form.set("endDate", "2026-12-11");
+  return updateTermAction(ids.termId, { errors: {} }, form);
 };
 const params = () => Promise.resolve({ termId: ids.termId, courseId: ids.courseId });
 const pages: [string, () => Promise<unknown>][] = [

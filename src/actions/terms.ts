@@ -10,9 +10,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { failure, NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
-import { createTerm, renameTerm } from "@/db/terms";
+import { deleteTerm, updateTerm } from "@/db/term-edits";
+import { createTerm } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
-import { fieldErrors, termNameSchema, termSchema } from "@/domain/schemas";
+import { fieldErrors, termSchema } from "@/domain/schemas";
+import { describeSlot } from "@/domain/slot-conflict";
+import { type TermDatesChange, termDatesChangeMessage } from "@/domain/term-dates";
 
 export async function createTermAction(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = termSchema.safeParse({
@@ -30,15 +33,61 @@ export async function createTermAction(_prev: FormState, form: FormData): Promis
   redirect(`/terms/${result.value.id}`);
 }
 
-export async function renameTermAction(termId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const parsed = termNameSchema.safeParse(form.get("name"));
-  if (!parsed.success) return { errors: { name: parsed.error.issues[0].message } };
+export async function updateTermAction(termId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = termSchema.safeParse({
+    name: form.get("name"),
+    startDate: form.get("startDate"),
+    endDate: form.get("endDate"),
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   if (!isUuid(termId)) return NOT_FOUND;
 
   const user = await getCurrentUser();
-  const result = renameTerm(await getDb(), user.id, termId, parsed.data);
-  if (!result.ok) return failure(result, "Você já tem um semestre com esse nome.");
+  const confirmed = form.get("confirmLostMarks") === "true";
+  const result = updateTerm(await getDb(), user.id, termId, parsed.data, { confirmed });
+  if (!result.ok) {
+    if (result.reason === "needs_confirmation") return askAboutDates(result.change);
+    if (result.reason === "slot_conflict") {
+      const [a, b] = result.slots.map(describeSlot);
+      return {
+        errors: {
+          form: `Com estas datas, dois horários de ${result.courseName} ficam ao mesmo tempo: ${a}; e ${b}. Corrija um deles antes.`,
+        },
+      };
+    }
+    return result.reason === "duplicate_name"
+      ? failure({ ok: false, reason: "duplicate_name" }, "Você já tem um semestre com esse nome.")
+      : NOT_FOUND;
+  }
 
   revalidatePath("/", "layout");
   return { errors: {}, done: true };
+}
+
+// The same second step as the other changes that erase marks. Without a mark
+// to lose, the question is a neutral one.
+function askAboutDates(change: TermDatesChange): FormState {
+  return {
+    errors: { form: termDatesChangeMessage(change) },
+    needsConfirmation: true,
+    lostMarks: change.lostMarks.lessons,
+    ...(change.lostMarks.lessons === 0 && {
+      question: { title: "Mudar as datas do semestre?", confirm: "Salvar mesmo assim" },
+    }),
+  };
+}
+
+// The term is gone: back to the current one, or to "Novo semestre".
+export async function deleteTermAction(termId: string): Promise<FormState> {
+  if (!isUuid(termId)) return NOT_FOUND;
+  const user = await getCurrentUser();
+  const result = deleteTerm(await getDb(), user.id, termId);
+  if (!result.ok) {
+    return result.reason === "not_empty"
+      ? { errors: { form: "Este semestre tem disciplinas ou arquivos. Apague-os antes." } }
+      : NOT_FOUND;
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/");
 }

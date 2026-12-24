@@ -56,7 +56,7 @@ function checkInsideTerm(term: TermPeriod, ctx: z.RefinementCtx, field: string, 
   });
 }
 
-export const termNameSchema = name("do semestre", 40);
+const termNameSchema = name("do semestre", 40);
 
 export const termSchema = z
   .object({

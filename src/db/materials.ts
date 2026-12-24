@@ -7,7 +7,7 @@ export type Material = typeof materials.$inferSelect;
 export type NewMaterial = typeof materials.$inferInsert;
 
 // The term, only if it belongs to the user.
-export function findUserTerm(db: Db, userId: string, termId: string) {
+export function findUserTerm(db: Db | Tx, userId: string, termId: string) {
   return db
     .select()
     .from(terms)

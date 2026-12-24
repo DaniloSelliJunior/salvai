@@ -53,3 +53,10 @@ export function courseRemovalLines(course: CourseContents): string[] {
         : `Os ${course.files} arquivos ficam guardados no semestre. `;
   return [...lines, files + NO_UNDO];
 }
+
+export function termRemovalLines({ holidays }: { holidays: number }): string[] {
+  const lines = ["O semestre sai do app e não dá para desfazer."];
+  if (holidays === 1) lines.push("O feriado cadastrado nele sai junto.");
+  if (holidays > 1) lines.push(`Os ${holidays} feriados cadastrados nele saem junto.`);
+  return lines;
+}

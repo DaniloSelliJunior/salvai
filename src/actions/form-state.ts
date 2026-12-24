@@ -13,6 +13,8 @@ export type FormState = {
   // corrected hours of `lostMarks` lessons. Sending again with confirmLostMarks=true applies it.
   needsConfirmation?: boolean;
   lostMarks?: number;
+  // The title and the button of that second step when no mark would be lost.
+  question?: { title: string; confirm: string };
 };
 
 export const NOT_FOUND: FormState = { errors: { form: "Não encontrado. Recarregue a página." } };

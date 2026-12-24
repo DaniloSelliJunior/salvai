@@ -146,13 +146,18 @@ function DialogForm({
     return (
       <div className="grid grid-cols-1 gap-5">
         <DialogHeader>
-          <DialogTitle>{LOST_MARKS_TITLE}</DialogTitle>
+          <DialogTitle>{sent.question?.title ?? LOST_MARKS_TITLE}</DialogTitle>
           <DialogDescription>
-            <LostMarksMessage message={sent.errors.form} />
+            <LostMarksMessage message={sent.errors.form} neutral={!!sent.question} />
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <LostMarksButtons pending={pending} onCancel={onDone} onConfirm={confirm} />
+          <LostMarksButtons
+            pending={pending}
+            onCancel={onDone}
+            onConfirm={confirm}
+            neutralLabel={sent.question?.confirm}
+          />
         </DialogFooter>
       </div>
     );

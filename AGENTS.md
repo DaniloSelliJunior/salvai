@@ -185,7 +185,7 @@ src/
   components/
     ui/           componentes do shadcn (gerados por `npx shadcn add`)
     layout/       moldura das telas: menu lateral, cabeçalho
-    forms/        peças comuns de formulário (campo, erro, diálogo de renomear)
+    forms/        peças comuns de formulário (campo, erro, diálogos de editar e de apagar)
     <assunto>/    componentes de um assunto: terms/, courses/, materials/, calendar/, readings/
     brand/        marca na interface (ilustração do Toni)
   services/       casos de uso (ex.: envio de material), sem saber de HTTP
@@ -315,6 +315,10 @@ Nome [2027/1]   Início [__/__]   Fim [__/__]
 ```
 
 Hoje a tela tem só o nome e as datas. O print do horário é enviado depois, na página do semestre ("Enviar arquivo" e "Ler horário"), e a leitura do calendário acadêmico não existe: feriados são cadastrados à mão, na tela Calendário (7.5), um a um ou pelo botão "Feriados nacionais" (passo 4 da etapa 2). Cursos anuais ou trimestrais usam o mesmo cadastro, com outro nome e outras datas.
+
+- **Aviso nas datas** (`TermDates`, `src/components/terms/term-dates.tsx`; regra em `termDatesNotice()`, `src/domain/term-dates.ts`), ao criar e ao editar: menos de 2 meses, mais de 8 (os dois dias das pontas contam) ou semestre já terminado. Acompanha a digitação e **não bloqueia**.
+- **"Editar semestre"** (`TermEditor`, no cabeçalho do semestre): nome, início e fim. Se a mudança de datas tira aulas ou deixa avaliações ou feriados de fora, o mesmo diálogo diz quantos e pergunta antes de salvar (seção 8).
+- **"Apagar semestre"** fica no canto desse diálogo, só enquanto não há disciplina nem arquivo.
 
 ### 7.3 Envio e revisão
 
@@ -534,7 +538,11 @@ Todo dado pertence a um usuário, desde a etapa 1. Enquanto não há login, exis
 - **Apagar uma disciplina** (`deleteCourse()`, `src/db/course-edits.ts`) leva, numa transação, as avaliações com as notas, os eventos delas, as aulas com as marcas, os horários, a regra, a carga horária e a presença mínima. Os arquivos **não** são apagados: viram arquivos do semestre, com as leituras deles.
   - Uma leitura para revisar pode citar a disciplina apagada. `withoutMissingCourses()` (`src/domain/reading-review.ts`), usada na tela e no Confirmar, deixa o plano sem disciplina e propõe de novo, como nova, a do horário.
 - **Mover um arquivo** só troca a disciplina dele, no mesmo semestre, ou o deixa no semestre. O que já foi lido dele continua na disciplina onde foi confirmado. Se a IA estiver lendo o plano, o rascunho sai com a disciplina nova.
-- Semestre com disciplina ou arquivo não pode ser apagado, só renomeado.
+- **Apagar um semestre** (`deleteTerm()`, `src/db/term-edits.ts`): só sem disciplinas e sem arquivos, conferido de novo no servidor. Os feriados dele saem junto.
+- **Mudar as datas de um semestre** (`updateTerm()`, `src/db/term-edits.ts`) recalcula as aulas na mesma transação; as que continuam mantêm o ID e as marcas.
+  - **Pergunta antes,** sem gravar nada, quando alguma aula deixa de existir ou quando avaliação com data ou feriado passa a ficar fora do semestre. Com marca de presença ou horas corrigidas a perder, é a pergunta de sempre (seção 9); sem nada disso, é neutra: "Mudar as datas do semestre?" e "Salvar mesmo assim" (`question`, em `FormState`).
+  - Avaliações, eventos e feriados que ficam de fora **não** são apagados.
+  - Recusado se as datas novas fizerem dois horários de uma disciplina se cruzarem. Só acontece com um horário que estava fora do semestre.
 - **Remover horário, disciplina e semestre será sempre por funções em transação** (em `src/db/`), nunca por `DELETE` solto: elas apagam antes as aulas dependentes, que são geradas e não valem sozinhas, e soltam ou recusam com erro claro o que não pode sumir junto (as chaves `RESTRICT` são a última barreira, não a mensagem). `deleteScheduleSlot()` fica em `src/db/calendar.ts`; a checagem de material ligado à aula entra na etapa 4, com a ligação. Remover feriado e avaliação também é por função em transação: o feriado recalcula as aulas, e a avaliação leva junto o evento dela.
 - Nome de disciplina é único dentro do semestre. O fim do semestre vem depois do início. Semestres podem se sobrepor (ver "Semestre atual", seção 7).
 - O usuário único é criado na primeira execução com nome padrão e e-mail vazio. O e-mail passa a ser obrigatório no login, na etapa 10.
@@ -633,7 +641,7 @@ As faltas são contadas **por aula marcada**, sobre as aulas geradas pelo horár
 - **Situação:** `ok`; `at_limit` (ainda dentro do limite, mas mais uma aula típica o estoura); `exceeded`. Faltar exatamente o limite ainda é estar dentro.
 - **Aula sem marca não conta como falta** (decidido com o autor). O resumo devolve `unmarkedPastLessons`, quantas aulas até hoje (hoje incluído) estão sem marca, para a tela avisar; aula futura nunca entra. A data de hoje é um parâmetro.
 - **Horas corrigidas:** `lessons.hours_override`, quando existe, vale no lugar da duração do horário em toda a conta (inteiro, de 1 a 24). Mudar as horas, ou voltar à duração do horário, é recusado quando a aula ficaria com menos horas que o "faltei parte" já marcado.
-- **Mudança que apagaria marcas de presença ou horas corrigidas avisa e pede confirmação, não recusa** (decidido com o autor). Mudar um horário ou acrescentar um feriado tira aulas, e o que o estudante digitou nelas iria junto. A gravação conta antes, na mesma transação, quantas aulas com marca, com `hours_override` ou com os dois sairiam, cada aula uma vez (`countMarkedLessonsLostBySlotChange()` e `countMarkedLessonsLostByHoliday()`, `src/db/lost-marks.ts`; regra pura `countLostMarks()`). Se houver alguma, nada muda e a ação responde `{ needsConfirmation: true, lostMarks: N }`; o mesmo formulário com `confirmLostMarks=true` aplica. Os nomes `lostMarks` e `confirmLostMarks` ficaram do tempo em que só a marca contava: N é o total de aulas, também as que só têm horas corrigidas. A frase (`lostMarksMessage()`) cita as horas corrigidas só quando alguma dessas aulas as tem.
+- **Mudança que apagaria marcas de presença ou horas corrigidas avisa e pede confirmação, não recusa** (decidido com o autor). Mudar um horário, as datas do semestre ou acrescentar um feriado tira aulas, e o que o estudante digitou nelas iria junto. A gravação conta antes, na mesma transação, quantas aulas com marca, com `hours_override` ou com os dois sairiam, cada aula uma vez (`countMarkedLessonsLostBySlotChange()` e `countMarkedLessonsLostByHoliday()`, `src/db/lost-marks.ts`; regra pura `countLostMarks()`). Se houver alguma, nada muda e a ação responde `{ needsConfirmation: true, lostMarks: N }`; o mesmo formulário com `confirmLostMarks=true` aplica. Os nomes `lostMarks` e `confirmLostMarks` ficaram do tempo em que só a marca contava: N é o total de aulas, também as que só têm horas corrigidas. A frase (`lostMarksMessage()`) cita as horas corrigidas só quando alguma dessas aulas as tem.
 - **Sem carga horária ou sem presença mínima, o app não chuta** (nem supõe 75%): `attendanceSummary()` devolve `{ known: false }` e diz o que falta.
 - A leitura do plano pede a carga horária desde o passo 2 da etapa 3 (`workloadText`, e a página em `workloadPage`); o limite de faltas (`absenceLimit`) continua só como texto copiado.
 
@@ -1107,11 +1115,11 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
 | Usuário único criado na primeira execução, via `getCurrentUser()` | Dono em todo dado sem precisar de login agora |
 | Apagar disciplina solta os arquivos no semestre, em vez de apagá-los ou recusar (decidido pelo autor) | Dá para corrigir um cadastro errado sem perder nenhum arquivo |
 | Não apagar semestre com disciplina ou arquivo | Evita perder arquivos antes de existir backup |
+| Datas estranhas de semestre avisam, não bloqueiam (decidido pelo autor) | Cursos anuais e de férias existem; o aviso pega o ano digitado errado |
 | better-sqlite3 como driver | Estável; `node:sqlite` ainda é experimental |
 | npm como gerenciador de pacotes | Já vem com o Node |
 | Arquivo repetido: servidor responde 409 e a tela reenvia com `allowDuplicate=true` | O servidor é quem decide; nada de hash no navegador |
 | Gravar arquivo antes do banco e apagar o arquivo se o banco falhar | Não deixa sobras; coberto por teste |
-| Renomear semestre já na etapa 1 | Apagar é proibido com material, então renomear precisa existir |
 | Semestres podem se sobrepor; vale o de início mais recente | Cursos de férias e calendários atípicos |
 | Migrações por comando, não ao iniciar | O banco só muda quando o autor manda |
 | E-mail do usuário opcional até a etapa 10 | Sem login, não há e-mail real para pedir |
@@ -1236,7 +1244,7 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
 | Cor nova "sem aula" (ardósia) para feriados; o selo `disc-4`, que era ardósia, vira verde-azulado | O calendário precisa separar à primeira vista o dia sem aula; uma disciplina ardósia pareceria "sem aula" |
 | Calendário com Semana (tabela) e Mês (grade), visão e data na URL, montagem em funções puras | Recarregar e voltar funcionam, sem estado no navegador; a regra fica testável sem tela |
 | Aulas tiradas por feriado aparecem riscadas, calculadas na hora (`ghostLessons()`), não gravadas | O estudante vê o que perdeu; aula que não existe não vira linha no banco |
-| Botão de remover neutro, com confirmação que diz o que sai | Terracota é só para problema que exige ação; remover é uma escolha. Só apagar marcas de presença, horas corrigidas uma avaliação (que leva a nota), um arquivo ou uma disciplina tem o botão terracota |
+| Botão de remover neutro, com confirmação que diz o que sai | Terracota é só para problema que exige ação; remover é uma escolha. Só apagar marcas de presença, horas corrigidas uma avaliação (que leva a nota), um arquivo, uma disciplina ou um semestre tem o botão terracota |
 | Revisão da leitura numa rota própria, com o arquivo ao lado e a correção dentro do item | O estudante confere a origem sem trocar de aba (princípio 2) e não perde de vista a lista enquanto corrige |
 | Edições da revisão só na tela até o Confirmar | Nada da leitura vai ao banco antes da confirmação (princípio 1); custo: recarregar a página volta ao rascunho, depois do aviso do navegador |
 | Sair com mudança não salva pergunta, sem guardar rascunho no navegador (decidido pelo autor) | Perder uma revisão inteira num toque é caro; um rascunho guardado viraria uma segunda versão para conferir |
@@ -1274,7 +1282,7 @@ Decidir com o autor antes da etapa indicada.
 
 | Pergunta | Etapa |
 | --- | --- |
-| Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? | antes de permitir apagar dados |
+| Em qual etapa entram exportar e importar a cópia de segurança (requisito não funcional)? Já dá para apagar arquivo, disciplina e semestre vazio, sem volta: até lá, vale a cópia manual da pasta `data/` (seção 5) | a definir |
 
 **Resolvida:** "um segundo plano da mesma disciplina substitui o anterior ou cancela?" Nenhum dos dois: atualiza só o que o estudante confirma (seção 7.3).
 
@@ -1344,7 +1352,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Regras de cor (cada cor tem um único significado)
 
 - **Amarelo `#F59E0B`:** o botão principal (ex.: "Enviar arquivo", "Criar", "Salvar") e, no menu grafite, a borda do item ativo ("você está aqui", 6,8:1 sobre o grafite). Nunca fundo, nunca texto sobre fundo claro. Os demais botões usam variantes neutras do shadcn (`outline`, `ghost`, `secondary`), porque `primary` é amarelo.
-- **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…" e "Estourou o limite". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar" o "Remover" de uma avaliação, "Apagar arquivo" e "Apagar disciplina", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
+- **Terracota `#B4441F`:** só problema: erro de formulário e as situações "Reprovado…" e "Estourou o limite". Sempre com ícone e texto; no erro de formulário, também a borda do campo (`aria-invalid`). Nunca só a cor. Proibido em "precisa de X" e em qualquer outra coisa. É a cor `destructive` do shadcn. Exceção decidida com o autor: o botão que confirma apagar o que o estudante digitou ("Apagar e continuar" o "Remover" de uma avaliação, "Apagar arquivo", "Apagar disciplina" e "Apagar semestre", variante `destructive` do `Button`: fundo `risk-soft`, borda, degrau e texto em terracota), sempre num segundo passo.
 - **Nunca opacidade em texto que o estudante precisa ler** (`opacity-*`, `text-…/80`): ela derruba o contraste sem ninguém perceber. Para apagar, a cor `faded`, que passa de 4,5:1 em todos os fundos em que aparece. Exceção: controle desativado (`disabled:opacity-50`).
 - **"Propor regra com IA"** é o único botão azul-claro (o estilo da opção escolhida, com o ícone `Sparkles`), decidido pelo autor no protótipo.
 - **"Precisa de X"** é neutro, sem cor.
@@ -1394,7 +1402,7 @@ Fonte dos tokens: repositório `visual-identity-guide` (`src/styles.css`), copia
 ### Layout
 
 - **Menu lateral grafite sólido** (versão C, escolhida em 10/12/2026), de cima para baixo: logo para fundo escuro; seletor "Semestre 2026/2" em cartão translúcido (a palavra "Semestre" em `sidebar-foreground`: em `sidebar-muted` dava 4,47:1 sobre o cartão); "Hoje" e "Calendário" com ícone em quadrado ("Hoje" desativado por enquanto; "Calendário" abre a lista por semana do semestre do menu); "Disciplinas · 2026/2" com ícone de livro, cada disciplina com o selo de iniciais e o nome em até duas linhas; "+ Disciplina" tracejado. Itens altos (48 px), selo de 36 px (quatro letras em 10 px). Seletor aberto com cantos de 14 px, borda de 2 px e itens de 44 px. No celular, o botão que abre o menu tem 44 px. Textos para leitor de tela em português ("Menu", "Abrir menu", "Fechar"). Texto `#F1F5F9`, secundário `#94A3B8` (`sidebar-muted`). O ativo fica numa caixa translúcida com borda amarela. O mesmo visual vale no celular, onde o menu abre por cima.
-- **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Renomear" (no semestre) ou "Editar disciplina" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
+- **Cabeçalho** de cada tela sem barra: título grande (30 px), descrição e, à direita, "Editar semestre" ou "Editar disciplina" e o botão amarelo "Enviar arquivo". Conteúdo com largura máxima de 1152 px.
 - **Semestre:** cartão azul sólido de andamento (ícone de capelo, "Semana 19 de 20", dias que faltam com "Reta final!" nas duas últimas semanas, barra branca com bandeira; regra em `src/domain/term-progress.ts`), grade de cartões de disciplina (selo, nome, professor, número de arquivos) terminando num cartão tracejado "Nova disciplina", e os arquivos do semestre.
 - **Disciplina:** selo grande ao lado do título. A Visão geral começa pelos cartões do painel, brancos com degrau e só o da média em azul (seção 7.4), e segue com as seções Horário e Materiais, uma embaixo da outra, com a contagem e, no Horário, o botão neutro de adicionar à direita do título (`SectionTitle action`). A aba Notas usa o mesmo desenho em "Avaliações". As notas e a presença têm abas próprias (barra logo abaixo do cabeçalho).
 - **Lista de materiais:** cada linha inteira abre o arquivo em nova aba; ícone em quadrado, nome, tipo, tamanho e data. A etiqueta mostra o estado da última leitura da IA (passo 9 da etapa 2); no celular, ela mostra só o ícone, e o texto fica para o leitor de tela. Leitura que falhou ganha, embaixo da linha, a mensagem e o botão "Cadastrar à mão". Arquivo sem leitura aberta ganha "Ler plano" e "Ler horário", e todo arquivo tem o menu "⋯" no fim da linha (passo 9 da etapa 2).

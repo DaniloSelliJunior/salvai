@@ -6,9 +6,9 @@ import {
   findUserCourse,
   listTermCourses,
   listUserTerms,
-  renameTerm,
 } from "../../src/db/terms";
 import { updateCourse } from "../../src/db/course-edits";
+import { updateTerm } from "../../src/db/term-edits";
 import { users } from "../../src/db/schema";
 import { ensureSingleUser } from "../../src/db/users";
 import { uploadMaterial } from "../../src/services/upload-material";
@@ -59,19 +59,19 @@ describe("terms", () => {
 
   it("renames and recomputes the name key", () => {
     const t = mustCreateTerm(userId, "2027/1");
-    const result = renameTerm(ctx.db, userId, t.id, "  Primeiro de 2027 ");
+    const result = updateTerm(ctx.db, userId, t.id, term("  Primeiro de 2027 "));
     expect(result.ok && result.value).toMatchObject({ name: "Primeiro de 2027", nameKey: "primeiro de 2027" });
   });
 
   it("does not rename another user's term", () => {
     const t = mustCreateTerm(otherUserId, "Do colega");
-    expect(renameTerm(ctx.db, userId, t.id, "Meu")).toEqual({ ok: false, reason: "not_found" });
+    expect(updateTerm(ctx.db, userId, t.id, term("Meu"))).toEqual({ ok: false, reason: "not_found" });
   });
 
   it("refuses renaming to a name already in use", () => {
     mustCreateTerm(userId, "2026/2", "2026-08-01", "2026-12-15");
     const t = mustCreateTerm(userId, "2027/1");
-    expect(renameTerm(ctx.db, userId, t.id, "2026/2")).toEqual({ ok: false, reason: "duplicate_name" });
+    expect(updateTerm(ctx.db, userId, t.id, term("2026/2"))).toEqual({ ok: false, reason: "duplicate_name" });
   });
 });
 

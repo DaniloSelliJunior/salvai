@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CourseContents, courseRemovalLines, fileRemovalLines } from "@/domain/removal-text";
+import { type CourseContents, courseRemovalLines, fileRemovalLines, termRemovalLines } from "@/domain/removal-text";
 
 describe("fileRemovalLines", () => {
   const FIRST = "O arquivo sai do app e não dá para desfazer.";
@@ -44,4 +44,11 @@ describe("courseRemovalLines", () => {
       "Saem: o horário e 9 aulas (2 com presença ou horas corrigidas).",
     );
   });
+});
+
+it("termRemovalLines says the holidays go too", () => {
+  const FIRST = "O semestre sai do app e não dá para desfazer.";
+  expect(termRemovalLines({ holidays: 0 })).toEqual([FIRST]);
+  expect(termRemovalLines({ holidays: 1 })).toEqual([FIRST, "O feriado cadastrado nele sai junto."]);
+  expect(termRemovalLines({ holidays: 9 })).toEqual([FIRST, "Os 9 feriados cadastrados nele saem junto."]);
 });

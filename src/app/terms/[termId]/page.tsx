@@ -1,18 +1,18 @@
 import { notFound } from "next/navigation";
 import { BookOpen, FolderOpen } from "lucide-react";
-import { renameTermAction } from "@/actions/terms";
 import { CourseCard, NewCourseCard } from "@/components/courses/course-card";
-import { RenameDialog } from "@/components/forms/rename-dialog";
 import { EmptyState } from "@/components/layout/empty-state";
 import { MaterialList } from "@/components/materials/material-list";
 import { PageBody, PageHeader, SectionTitle } from "@/components/layout/page-header";
 import { UploadDialog } from "@/components/materials/upload-dialog";
+import { TermEditor } from "@/components/terms/term-editor";
 import { TermProgressCard } from "@/components/terms/term-progress-card";
 import { aiConfigured } from "@/config";
 import { getDb } from "@/db";
 import { withReadings } from "@/db/ai-jobs";
 import { withUses } from "@/db/material-edits";
 import { findUserTerm } from "@/db/materials";
+import { termContents } from "@/db/term-edits";
 import { countMaterialsByCourse, listTermCourses, listTermWideMaterials } from "@/db/terms";
 import { getCurrentUser } from "@/db/users";
 import { localIsoDate } from "@/domain/current-term";
@@ -36,10 +36,10 @@ export default async function TermPage({ params }: PageProps<"/terms/[termId]">)
         description={formatPeriod(term.startDate, term.endDate)}
         actions={
           <>
-            <RenameDialog
-              action={renameTermAction.bind(null, term.id)}
-              currentName={term.name}
-              what="semestre"
+            <TermEditor
+              term={{ id: term.id, name: term.name, startDate: term.startDate, endDate: term.endDate }}
+              contents={termContents(db, term.id)}
+              today={localIsoDate()}
             />
             <UploadDialog termId={term.id} courses={courses} />
           </>
