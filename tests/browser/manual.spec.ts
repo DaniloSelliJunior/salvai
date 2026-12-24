@@ -99,5 +99,17 @@ test("notas e presença: média, simulação que não salva e marca que continua
   await expect(page.getByText("Você faltou 4 h de 15 h permitidas.")).toBeVisible();
   await page.reload();
   await expect(absent).toHaveAttribute("aria-pressed", "true");
+
+  // The earlier ones all at once; today's absence stays.
+  await expect(page.getByText(/^\d aulas sem marca$/)).toBeVisible();
+  await expectToFit(page);
+  await button(page, /^Marcar as \d como Fui$/).click();
+  await expect(page.getByRole("status").filter({ hasText: /aulas marcadas como Fui/ })).toBeFocused();
+  await expect(absent).toHaveAttribute("aria-pressed", "true");
+  const earlier = page.getByRole("list", { name: "Aulas até hoje" }).getByRole("button", { name: `Fui, ${day(-7).short}` });
+  await expect(earlier).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: `Não teve aula, ${day(-7).short}` }).click();
+  await page.reload();
+  await expect(earlier).toHaveAttribute("aria-pressed", "false");
   await expectToFit(page);
 });

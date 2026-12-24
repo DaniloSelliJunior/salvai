@@ -33,7 +33,7 @@ export type AttendanceUsage = {
 export type AttendanceView = {
   usage: AttendanceUsage | null; // null = something is missing
   missing: string[]; // "Falta a carga horária da disciplina."
-  unmarkedText: string | null;
+  unmarkedIds: string[]; // before today, without a mark: "Marcar as N como Fui"
   past: LessonRow[]; // until today, the latest first
   upcoming: LessonRow[]; // the next one first
 };
@@ -76,16 +76,10 @@ export function buildAttendanceView({
   minimumAttendance: number | null;
 }): AttendanceView {
   const rows = rowsOf(lessons);
-  const unmarked = summary.unmarkedPastLessons;
   return {
     usage: summary.known ? toUsage(summary, workloadHours ?? 0, minimumAttendance ?? 0) : null,
     missing: summary.known ? [] : summary.missing.map((what) => MISSING[what]),
-    unmarkedText:
-      unmarked === 0
-        ? null
-        : unmarked === 1
-          ? "1 aula sem marca. Ela não conta como falta."
-          : `${unmarked} aulas sem marca. Elas não contam como falta.`,
+    unmarkedIds: lessons.filter((lesson) => lesson.mark === null && lesson.date < today).map((lesson) => lesson.id),
     past: rows((lesson) => lesson.date <= today).reverse(),
     upcoming: rows((lesson) => lesson.date > today),
   };

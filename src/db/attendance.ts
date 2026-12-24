@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { lessonHours, tooManyHoursMessage } from "../domain/attendance";
 import type { Tx } from "./lessons";
 import type { Db } from "./open";
@@ -59,6 +59,42 @@ export function setLessonMark(
         .where(eq(lessons.id, lessonId))
         .run();
       return { ok: true, termId, courseId: lesson.courseId };
+    },
+    { behavior: "immediate" },
+  );
+}
+
+// Marks as attended the given lessons of one course that have no mark and are
+// before `today` (today's may still be to come). A mark, "Não teve aula"
+// included, is never replaced; a lesson that got one meanwhile is left alone.
+export function markLessonsAttended(
+  db: Db,
+  userId: string,
+  courseId: string,
+  lessonIds: string[],
+  today: string,
+): LessonWrite {
+  return db.transaction(
+    (tx): LessonWrite => {
+      const course = tx
+        .select({ termId: courses.termId })
+        .from(courses)
+        .innerJoin(terms, eq(terms.id, courses.termId))
+        .where(and(eq(courses.id, courseId), eq(terms.userId, userId)))
+        .get();
+      if (!course) return { ok: false, reason: "not_found" };
+      tx.update(lessons)
+        .set({ attendance: "attended" })
+        .where(
+          and(
+            eq(lessons.courseId, courseId),
+            inArray(lessons.id, lessonIds),
+            isNull(lessons.attendance),
+            lt(lessons.date, today),
+          ),
+        )
+        .run();
+      return { ok: true, termId: course.termId, courseId };
     },
     { behavior: "immediate" },
   );

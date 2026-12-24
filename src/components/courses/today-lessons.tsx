@@ -51,7 +51,7 @@ function TodayLesson({ lesson }: { lesson: LessonRow }) {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
             {lesson.dayMonth}, {lesson.weekday}
-            {state.mark === null && <Badge variant="uncertain">Falta marcar</Badge>}
+            {state.mark === null && <Badge variant="neutral">Falta marcar</Badge>}
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
             {lesson.time} · {lesson.hours} h

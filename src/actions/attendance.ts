@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { NOT_FOUND, isUuid, type FormState } from "@/actions/form-state";
 import { getDb } from "@/db";
-import { type AttendanceMark, type LessonWrite, setLessonHours, setLessonMark } from "@/db/attendance";
+import { type AttendanceMark, type LessonWrite, markLessonsAttended, setLessonHours, setLessonMark } from "@/db/attendance";
 import { getCurrentUser } from "@/db/users";
 import { localIsoDate } from "@/domain/current-term";
 import { fieldErrors, lessonHoursSchema, lessonMarkSchema } from "@/domain/schemas";
@@ -34,6 +34,13 @@ export async function setLessonMarkAction(
   const user = await getCurrentUser();
   const { mark: value, hours } = parsed.data;
   return outcome(setLessonMark(await getDb(), user.id, lessonId, { mark: value, absenceHours: hours, today: localIsoDate() }));
+}
+
+// "Marcar as N como Fui": the lessons the student saw without a mark.
+export async function markLessonsAttendedAction(courseId: string, lessonIds: string[]): Promise<FormState> {
+  if (!isUuid(courseId) || !Array.isArray(lessonIds) || lessonIds.length > 1000 || !lessonIds.every(isUuid)) return NOT_FOUND;
+  const user = await getCurrentUser();
+  return outcome(markLessonsAttended(await getDb(), user.id, courseId, lessonIds, localIsoDate()));
 }
 
 // `hours` null goes back to the length of the schedule.

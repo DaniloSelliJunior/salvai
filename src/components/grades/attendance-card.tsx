@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarCheck, ChevronRight, CircleCheck, CircleX, Info, Scale, TriangleAlert } from "lucide-react";
 import { AttendanceSettings, type AttendanceSettingsValues } from "@/components/grades/attendance-settings";
 import { LessonItem } from "@/components/grades/lesson-item";
+import { MarkAllAttended } from "@/components/grades/mark-all-attended";
 import { SectionTitle } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import type { AttendanceUsage, AttendanceView } from "@/domain/attendance-view";
@@ -40,7 +41,7 @@ export function AttendanceCard({
   courseHref: string;
   settings: AttendanceSettingsValues;
 }) {
-  const { usage, missing, unmarkedText, past, upcoming } = view;
+  const { usage, missing, unmarkedIds, past, upcoming } = view;
   return (
     <section aria-label="Presença" className="grid gap-5 rounded-[20px] border-2 border-b-[5px] border-border p-5">
       <SectionTitle icon={<CalendarCheck />}>Presença</SectionTitle>
@@ -65,7 +66,7 @@ export function AttendanceCard({
         </p>
       ) : (
         <div className="grid gap-3">
-          {unmarkedText && <p className="text-[15px]">{unmarkedText}</p>}
+          <MarkAllAttended courseId={courseId} lessonIds={unmarkedIds} />
           {past.length > 0 ? (
             <ul aria-label="Aulas até hoje">
               {past.map((lesson) => (

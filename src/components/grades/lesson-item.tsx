@@ -32,7 +32,7 @@ export function LessonItem({ lesson, canMark }: { lesson: LessonRow; canMark: bo
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
             {lesson.dayMonth}, {lesson.weekday}
-            {canMark && mark === null && <Badge variant="uncertain">Falta marcar</Badge>}
+            {canMark && mark === null && <Badge variant="neutral">Falta marcar</Badge>}
           </p>
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground tabular-nums">
             <span>

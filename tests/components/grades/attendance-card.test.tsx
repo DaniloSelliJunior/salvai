@@ -7,9 +7,11 @@ import { type CourseLesson, attendanceSummary } from "@/domain/attendance";
 import { buildAttendanceView } from "@/domain/attendance-view";
 
 const setMark = vi.fn<(...args: unknown[]) => Promise<FormState>>();
+const markAll = vi.fn<(...args: unknown[]) => Promise<FormState>>();
 const setHours = vi.fn<(...args: unknown[]) => Promise<FormState>>();
 vi.mock("@/actions/attendance", () => ({
   setLessonMarkAction: (...args: unknown[]) => setMark(...args),
+  markLessonsAttendedAction: (...args: unknown[]) => markAll(...args),
   setLessonHoursAction: (...args: unknown[]) => setHours(...args),
 }));
 const saveSettings = vi.fn<(courseId: string, prev: FormState, form: FormData) => Promise<FormState>>();
@@ -20,6 +22,7 @@ vi.mock("@/actions/grades", () => ({
 const DONE = { errors: {}, done: true };
 beforeEach(() => {
   setMark.mockReset().mockResolvedValue(DONE);
+  markAll.mockReset().mockResolvedValue(DONE);
   setHours.mockReset().mockResolvedValue(DONE);
   saveSettings.mockReset().mockResolvedValue(DONE);
 });
@@ -113,7 +116,42 @@ describe("lessons", () => {
       "10/11, terçaFalta marcar",
       "05/11, quinta",
     ]);
-    expect(card().textContent).toContain("2 aulas sem marca. Elas não contam como falta.");
+    // "Falta marcar" is not an error, nor something to check.
+    expect(within(card()).getAllByText("Falta marcar")[0].className).not.toMatch(/highlight|risk/);
+    // Today's lesson may still be to come: it has only its own buttons.
+    expect(card().textContent).toContain("1 aula sem marca");
+  });
+
+  it("marks the ones without a mark as Fui in one click, and says so where the button was", async () => {
+    const none = [lesson("2026-11-05"), lesson("2026-11-10")];
+    const others = [
+      lesson("2026-10-20", { mark: "absent" }),
+      lesson("2026-10-22", { mark: "no_class" }),
+      lesson(TODAY),
+      lesson("2026-11-17"),
+    ];
+    const { rerender } = show([...none, ...others]);
+    expect(within(card()).getByText("2 aulas sem marca")).toBeTruthy();
+    expect(within(card()).getByText("Falta marcar · depois você corrige as exceções")).toBeTruthy();
+    button("Marcar as 2 como Fui").focus();
+    await click("Marcar as 2 como Fui");
+    expect(markAll).toHaveBeenCalledExactlyOnceWith("c", none.map(({ id }) => id));
+
+    rerender(page([...none.map((one) => ({ ...one, mark: "attended" as const })), ...others]));
+    const notice = within(card()).getByText("2 aulas marcadas como Fui. Corrija as exceções na lista.");
+    expect(document.activeElement).toBe(notice);
+    expect(screen.queryByRole("button", { name: /como Fui/ })).toBeNull();
+    expect(button("Fui, 10/11, terça").getAttribute("aria-pressed")).toBe("true");
+    await click("Faltei, 10/11, terça"); // still editable
+    expect(setMark).toHaveBeenCalledWith("2026-11-10", "absent");
+  });
+
+  it("a refused batch says why and keeps the button", async () => {
+    markAll.mockResolvedValue({ errors: { form: "Não encontrado. Recarregue a página." } });
+    show([lesson("2026-11-10")]);
+    await click("Marcar como Fui");
+    expect(within(card()).getByText("Não encontrado. Recarregue a página.")).toBeTruthy();
+    expect(button("Marcar como Fui")).toBeTruthy();
   });
 
   it("future lessons are collapsed, without marks and without the warning", () => {
