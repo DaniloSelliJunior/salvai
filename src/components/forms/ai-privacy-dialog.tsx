@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 // Privacy notice of the free AI tier (AGENTS.md, section 4), before the first
-// thing sent to it: a file to read or the text of the grading rule.
+// thing sent to it: a file to read or the text of the grading rule, with the
+// names and kinds of the assessments.
 export function AiPrivacyDialog({
   open,
   sends,
@@ -43,7 +44,7 @@ export function AiPrivacyDialog({
             <p>
               {sends === "file"
                 ? "Não envie dados sensíveis: recorte a matrícula e outros dados pessoais dos prints antes de enviar."
-                : "Só o trecho do plano que está na tela é enviado, não o arquivo."}{" "}
+                : "São enviados o trecho do plano que está na tela e os nomes e tipos das avaliações, não o arquivo nem as notas."}{" "}
               Este aviso aparece só uma vez.
             </p>
           </AlertDialogDescription>

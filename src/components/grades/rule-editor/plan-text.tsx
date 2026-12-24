@@ -118,7 +118,7 @@ export function PlanText({ courseId, planRule: { text, page, materialId }, typed
         <div className="grid min-w-0 gap-1">
           <FieldError id="proposal-error" message={error} />
           <p className="text-sm text-muted-foreground">
-            Envia só este texto ao Google (não o arquivo). Gasta 1 das 20 chamadas gratuitas do dia. Nada é salvo sem você.
+            Envia este texto e os nomes e tipos das avaliações ao Google (não o arquivo nem as notas). Gasta 1 das 20 chamadas gratuitas do dia. Nada é salvo sem você.
           </p>
         </div>
         <span aria-live="polite" className="sr-only">

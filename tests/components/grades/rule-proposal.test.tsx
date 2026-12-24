@@ -74,7 +74,7 @@ describe("the button", () => {
     cleanup();
     show();
     expect(button(PROPOSE)).toBeTruthy();
-    expect(screen.getByText(/Envia só este texto ao Google \(não o arquivo\)/)).toBeTruthy();
+    expect(screen.getByText(/Envia este texto e os nomes e tipos das avaliações ao Google \(não o arquivo nem as notas\)/)).toBeTruthy();
   });
 
   it("is busy during the call, and only once", async () => {
@@ -113,6 +113,7 @@ describe("the button", () => {
     show();
     await click(button(PROPOSE));
     expect(dialog()!.textContent).toContain("O texto vai para o Google");
+    expect(dialog()!.textContent).toContain("os nomes e tipos das avaliações, não o arquivo nem as notas");
     expect(accept).not.toHaveBeenCalled();
     await click(button("Enviar para leitura"));
     expect(accept).toHaveBeenCalledTimes(1);
