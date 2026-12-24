@@ -19,6 +19,14 @@ Instruções e especificação para quem (pessoa ou agente de IA) for desenvolve
 - **Nunca escreva o texto literal desses marcadores em outro lugar deste arquivo.** O `next dev` procura a primeira ocorrência e substitui tudo dali até o marcador `END` pelo bloco dele: já apagou quase todo este arquivo uma vez.
 - Antes de cada commit, confira `git diff --staged --stat` e veja se não entrou nada inesperado.
 
+**Regras fixas, para todo pedido** (decididas pelo autor; valem mesmo que o pedido não as repita):
+
+- Não ler, imprimir, copiar nem commitar `.env` ou `.env.local`.
+- Nunca copiar, abrir, listar nem usar `data/` e `data-backup/`. Só banco inventado, em pasta temporária nova.
+- Nenhuma chamada real de IA, e nunca rodar `ai:check` nem `ai:measure`: quem roda é o autor.
+- Não dar push nem perguntar sobre push.
+- Todo pedido termina com um relatório curto: o que foi feito, o que não foi e o que decidiu sozinho.
+
 ## 2. Produto
 
 O estudante envia os arquivos da faculdade e a IA organiza tudo por semestre e disciplina. O usuário confirma o que a IA leu antes de salvar.
