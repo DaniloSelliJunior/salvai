@@ -175,7 +175,7 @@ tests/          espelha src/, mais os testes no navegador
 > Na camada gratuita, o Google pode usar o conteúdo enviado. Não envie dados sensíveis e recorte a matrícula dos prints.
 
 > [!IMPORTANT]
-> O app ainda não tem login. Não publique na internet.
+> O app ainda não tem login. Não deve ser publicado até este momento.
 
 ## Como rodar
 
