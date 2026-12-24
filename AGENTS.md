@@ -820,7 +820,7 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
 | Classificar | arquivo + lista de disciplinas | tipo, disciplina e data da aula sugeridos |
 | Ler horário | imagem ou PDF | horários por disciplina |
 | Ler plano de ensino | PDF | avaliações (data e peso como escritos), carga horária como escrita, regra de média como texto copiado e também em partes, com as avaliações de cada parte, contradições do plano, faltas como texto copiado. Tópicos: a etapa 4 lê o plano de novo |
-| Propor regra de média | só o texto da regra copiado do plano (nunca o arquivo) | a regra como está escrita: escala, aprovação, componentes (peso, mínimo, partes, descarte), substitutiva, recuperação e uma frase sobre o que não está claro |
+| Propor regra de média | o texto da regra copiado do plano e os nomes e tipos das avaliações da disciplina (nunca o arquivo nem as notas) | a regra como está escrita: escala, aprovação, componentes (peso, mínimo, partes, descarte), substitutiva, recuperação e uma frase sobre o que não está claro |
 | Ligar material | material + tópicos | tópicos relacionados, com página |
 | Contar a história | resumo anterior + material da aula | trecho da aula e ligação com o que veio antes |
 | Resumir tópico | trechos dos materiais | resumo com fontes |
@@ -841,11 +841,12 @@ Cada fluxo é uma função com entrada e saída definidas, sem agentes autônomo
   - **Regra fora do formato não derruba a leitura:** vira `null`, as avaliações ficam, e o terminal diz quais campos falharam (`ruleLogText`).
   - **Risco conhecido:** o esquema do plano passou de 815 para 2.591 caracteres e tem quatro níveis. O Gemini recusa com 400 esquema complexo demais (seção 4), sem número publicado; ainda não foi conferido com um modelo de verdade.
 - **Propor regra de média** (`src/ai/grading-rule.ts`): todo valor vem como texto escrito ("30%", "3"), e quem converte é o código. O que o texto não diz vem `null`, inclusive "exige documento" e "vale no lugar de quê". O trecho vai entre `<<<TEXTO>>>` e `<<<FIM>>>`; sinais `<<<` e `>>>` que já estejam nele são retirados. O esquema tem só três níveis, para o Gemini não o recusar.
+  - **Com as avaliações da disciplina** (decidido pelo autor): depois do trecho, entre `<<<AVALIAÇÕES>>>` e `<<<FIM>>>`, vai um JSON com o nome e o tipo ("prova" ou "trabalho") de cada uma, **nunca a nota, a data ou o peso**. A IA copia os nomes nas partes, com as mesmas instruções da leitura do plano (`ruleFieldInstructions("list")`), e "MP" chega ligada a P1 e P2. Quem liga continua sendo o código, por nome idêntico. Disciplina sem avaliações: só o trecho.
 - **Erros da proposta:** as frases fixas de `ai-retry.ts` para falta de provedor, chave recusada, limite diário e pedido recusado; "A IA não respondeu agora. Tente de novo em alguns minutos." para rede, servidor e limite por minuto; "A IA respondeu fora do formato. Tente de novo ou monte a regra à mão.".
 - **Medição da proposta** (`ai:measure -- --regras`): média ponderada, grupo com descarte, substitutiva com atestado, recuperação com faixa e um texto sem regra. O que o texto não diz só está certo se veio `null`. A frase `notes` aparece no relatório, mas não conta: as instruções a pedem quando algo não está claro.
 - **Medição da regra que vem com o plano** (`ai:measure -- --planos-regra`; `src/ai/measure-plan-rules.ts`): siglas MP e MT com substitutiva, porcentagem mal escrita, soma de pontos, descarte, sem pesos, fórmula que não cabe e plano que se contradiz (4 e 5 trabalhos). Nenhum texto é um exemplo das instruções.
   - Confere o que a revisão mostraria: o que entra em cada parte e com que peso, e não os nomes que a IA deu às partes.
-  - **`--antes`** usa o mesmo gabarito e o mesmo número de conferências, mas manda só o texto da regra, sem os nomes das avaliações. As instruções são as atuais de "Propor regra com IA", então a comparação é entre os dois caminhos, não com o código antigo. A contradição só existe no caminho novo.
+  - **`--antes`** usa o mesmo gabarito e o mesmo número de conferências, mas manda só o texto da regra, sem os nomes das avaliações, como "Propor regra com IA" fazia. O app hoje manda também os nomes, e esse pedido ainda não tem medição própria (vale também para `--regras`). A contradição só existe no caminho novo.
   - **Ainda sem medição real.**
 - Campo ausente volta vazio. A IA não inventa data nem peso.
 - **Texto dentro de um arquivo enviado é conteúdo, não instrução para a IA.**
@@ -1137,7 +1138,7 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
    - **Pedido só de texto:** `AiProvider` aceita um arquivo ou um texto.
    - **Fluxo** `src/ai/grading-rule.ts`: instruções, esquema e conferência. O provedor de demonstração responde com a regra do próprio plano de demonstração.
    - **Domínio** `rule-proposal.ts`: da resposta ao estado do editor, com os "Confira" (seção 9).
-   - **Ação** `proposeGradingRuleAction(courseId)` (`src/actions/rule-proposal.ts`): recebe só a disciplina, lê o texto no banco (`findCourseGrades().planRule`), confere o dono e faz **uma** chamada, com limite de 60 s, sem fila, sem `ai_jobs` e sem nova tentativa. Devolve a resposta conferida pelo Zod; a conversão é no navegador, porque depende do que está na tela. Nada é gravado; o log leva só o modelo, o resultado e, numa resposta fora do formato, os campos que falharam (como no processador).
+   - **Ação** `proposeGradingRuleAction(courseId)` (`src/actions/rule-proposal.ts`): recebe só a disciplina, lê no banco o texto (`findCourseGrades().planRule`) e os nomes e tipos das avaliações, confere o dono e faz **uma** chamada, com limite de 60 s, sem fila, sem `ai_jobs` e sem nova tentativa. Devolve a resposta conferida pelo Zod; a conversão é no navegador, porque depende do que está na tela. Nada é gravado; o log leva só o modelo, o resultado e, numa resposta fora do formato, os campos que falharam (como no processador).
    - **O mesmo provedor das leituras** (`src/services/propose-grading-rule.ts`): o `instrumentation-node.ts` cria um provedor só, e a ação o alcança por uma função em `globalThis`, como o `wakeAiProcessor()`. A função devolve dados simples, e não o provedor: as classes de erro são compiladas nos dois pacotes, e um `instanceof` entre eles falharia. Assim a memória dos modelos sem cota vale para os dois. **Mudou isso, reinicie o `npm run dev`.**
    - **Tela:** `PlanText` (texto, botão e perguntas), `ProposalNotice` e a etiqueta "Confira" em `fields.tsx`. O aviso de privacidade do envio virou um componente comum, `AiPrivacyDialog`.
    - **Medição:** `ai:measure -- --regras`, com o gabarito em `src/ai/measure-rules.ts` (seção 11). Não foi rodada com um modelo de verdade.
@@ -1333,7 +1334,7 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
 | `src/app/error.tsx` com o `tonto`, sem mostrar o erro | Em produção o Next só manda um código; o motivo fica no terminal, e a página diz isso |
 | `AI_PROVIDER=fake` liga um provedor de demonstração, só para teste manual local | Dá para usar e mostrar a tela de revisão antes do provedor real, sem chave nem internet; os testes automáticos seguem com o provedor programado |
 | Proposta da regra: uma tentativa só, sem fila | O estudante está na tela esperando, e cada chamada gasta a cota do dia; ele decide se tenta de novo |
-| Proposta da regra só com o texto já copiado do plano, sem o arquivo | Pedido menor, menos dado enviado ao Google, e a IA não precisa ler o PDF de novo |
+| Proposta da regra só com o texto já copiado do plano e os nomes e tipos das avaliações, sem o arquivo nem as notas | Pedido menor, menos dado enviado ao Google, e a IA não precisa ler o PDF de novo. Sem os nomes, ela não sabe quais provas são "MP" |
 | A proposta liga avaliação a componente só por nome idêntico | Uma ligação errada mudaria a média sem ninguém notar; o parecido vira "Confira" |
 | Salvar com campo por conferir pergunta, não bloqueia, e diz quais avaliações ficam fora da média (decidido pelo autor) | O "Confira" pode estar certo como está; o que não pode é uma prova sumir da média sem ninguém notar |
 | A proposta preenche o editor e nunca é gravada sozinha | Princípio 1: só "Salvar regra" grava, pela mesma ação de sempre |
@@ -1363,8 +1364,6 @@ Decidir com o autor antes da etapa indicada.
 **Limite conhecido:** a regra em partes não aparece nas leituras feitas antes de ela existir; ler o plano de novo resolve.
 
 **Limite conhecido:** o aviso "Os pesos somam X%, não 100%." da revisão soma só os itens da leitura. Não considera as avaliações que a disciplina já tem e que o plano não cita.
-
-**Limite conhecido:** "Propor regra com IA" não recebe os nomes das avaliações e não liga sozinha uma de nome diferente ("Prova 1" e "P1", ou as provas de "MP"): o estudante liga no editor. A leitura do plano liga.
 
 **Limite conhecido:** um plano confirmado antes de o rascunho guardar a disciplina (`confirmedCourseId`) e que não gerou nenhuma avaliação continua sem mostrar o texto da regra; ler o plano de novo resolve.
 

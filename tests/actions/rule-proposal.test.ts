@@ -9,7 +9,10 @@ import { UnconfiguredAiProvider } from "@/ai/unconfigured-provider";
 import { createAiJob } from "@/db/ai-jobs";
 import { createAssessment } from "@/db/calendar";
 import type { Db } from "@/db/open";
-import { aiJobs, assessments, users } from "@/db/schema";
+import { findCourseGrades } from "@/db/grades";
+import { aiJobs, assessments, courses, users } from "@/db/schema";
+import { initialEditorState } from "@/domain/grading/rule-editor";
+import { proposalToEditor } from "@/domain/grading/rule-proposal";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { createRuleProposer, setRuleProposer } from "@/services/propose-grading-rule";
 import { seed } from "../helpers/seed";
@@ -65,8 +68,9 @@ const failed = (message: string) => ({ status: "failed", message });
 const NO_ANSWER = "A IA não respondeu agora. Tente de novo em alguns minutos.";
 
 describe("proposeGradingRuleAction", () => {
-  it("sends only the text of the rule and gives the checked answer, saving nothing", async () => {
+  it("sends only the text of the rule and the names and kinds, and gives the checked answer, saving nothing", async () => {
     const id = readCourse();
+    ctx.db.update(assessments).set({ grade: 8.7, maxGrade: 9 }).run(); // never sent
     const provider = answers({ ...textReply(gradingRuleReplies.good), attempts: [{ model: "modelo-x", outcome: "answered" }] });
     const before = ctx.db.$client.serialize();
     const answer = await proposeGradingRuleAction(id);
@@ -75,10 +79,41 @@ describe("proposeGradingRuleAction", () => {
 
     const [request] = provider.requests;
     expect(request.file).toBeUndefined();
-    expect(request.text).toBe(`<<<TEXTO>>>\n${RULE}\n<<<FIM>>>`);
-    expect(request.instructions).toBe(gradingRuleInstructions());
+    expect(request.text).toBe(`<<<TEXTO>>>\n${RULE}\n<<<FIM>>>\n\n<<<AVALIAÇÕES>>>\n[{"nome":"P1","tipo":"prova"}]\n<<<FIM>>>`);
+    expect(request.instructions).toBe(gradingRuleInstructions("list"));
     // The log has the model and the result, never the text nor the answer.
     expect(log).toEqual(["Proposta de regra: modelo modelo-x respondeu.", "Proposta de regra: pronta."]);
+  });
+
+  // "MP" is the name of a part, not of an assessment: only the list tells
+  // which exams it is.
+  it("the exams of \"MP\" come linked to the part", async () => {
+    const id = readCourse({ text: "Média = 0,6·MP + 0,4·Trabalho. MP é a média aritmética das provas." });
+    const course = ctx.db.select().from(courses).where(eq(courses.id, id)).get()!;
+    for (const [name, kind] of [["P2", "exam"], ["Projeto", "assignment"]] as const)
+      expect(createAssessment(ctx.db, course, { name, kind, date: null, weight: null }).ok).toBe(true);
+    const part = (name: string, weightText: string, items: string[]) => ({ name, weightText, aggregationText: name === "MP" ? "simple" : null, items: items.map((item) => ({ name: item, weightText: null })) });
+    const provider = answers(textReply(JSON.stringify({ components: [part("MP", "0,6", ["P1", "P2"]), part("Trabalho", "0,4", ["Projeto"])] })));
+
+    const answer = await proposeGradingRuleAction(id);
+    if (answer.status !== "proposed") throw new Error("expected a proposal");
+    expect(provider.requests[0].text).toContain('{"nome":"P2","tipo":"prova"},{"nome":"Projeto","tipo":"trabalho"}');
+
+    const found = findCourseGrades(ctx.db, s.userId, id)!;
+    const own = found.assessments;
+    let next = 0;
+    const { state, flags } = proposalToEditor({
+      response: answer.response,
+      assessments: own,
+      minimumAttendance: null,
+      base: initialEditorState({ rule: null, isDefaultRule: false, assessments: own }),
+      newId: () => `n${next++}`,
+    });
+    expect(state.components.map((c) => [c.name, c.weight, c.items.map((item) => item.name)])).toEqual([
+      ["MP", "60", ["P1", "P2"]],
+      ["Trabalho", "40", ["Projeto"]],
+    ]);
+    expect(Object.keys(flags).filter((key) => key.includes("links"))).toEqual([]);
   });
 
   it.each<[string, FakeReply, string]>([

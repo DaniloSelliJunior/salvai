@@ -61,17 +61,16 @@ test("plano de ensino: ler, corrigir, confirmar e montar a regra com a proposta 
   await button(page, "Propor regra com IA").click();
   await expect(page.getByText("Proposta da IA. Nada foi salvo.")).toBeVisible();
   await expectToFit(page);
-  // "Trabalho" is not the name of any assessment: the student is told.
+  // "Trabalho" is not the name of any assessment: the names sent to the AI
+  // link it to "Trabalho em grupo".
+  const component = page.getByRole("listitem", { name: "Componente Trabalho" });
+  await expect(component).toContainText("Trabalho em grupo");
   await button(page, "Salvar regra").click();
   const question = page.getByRole("alertdialog", { name: /por conferir\?$/ });
-  await expect(question).toContainText("Trabalho em grupo");
+  await expect(question).not.toContainText("fora da média");
   await button(question, "Voltar e conferir").click();
   await expect(question).toBeHidden();
-  const component = page.getByRole("listitem", { name: "Componente Trabalho" });
-  await button(component, "Ligar avaliação").click();
-  await page.getByRole("menuitem", { name: /^Trabalho em grupo/ }).click();
   await button(page, "Salvar regra").click();
-  await expect(question).not.toContainText("vai ficar fora da média");
   await button(question, "Salvar mesmo assim").click(); // the scale is still to check
   await expect(page.getByText("Regra salva")).toBeVisible();
   await expectToFit(page);

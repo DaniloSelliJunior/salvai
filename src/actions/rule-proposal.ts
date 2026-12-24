@@ -18,7 +18,8 @@ export type RuleProposalAnswer =
 
 const failed = (message: string): RuleProposalAnswer => ({ status: "failed", message });
 
-// Takes only the course: the text sent to the AI is the one in the database.
+// Takes only the course: what is sent to the AI comes from the database, and of
+// the assessments, only the name and the kind.
 export async function proposeGradingRuleAction(courseId: string): Promise<RuleProposalAnswer> {
   const notFound = failed(NOT_FOUND.errors.form!);
   if (!isUuid(courseId)) return notFound;
@@ -29,7 +30,10 @@ export async function proposeGradingRuleAction(courseId: string): Promise<RulePr
   if (!found.planRule) return failed("Esta disciplina não tem o texto da regra do plano.");
   if (!hasAcceptedAiPrivacy(db, user.id)) return { status: "privacy_required" };
 
-  const result = await askRuleProposal(found.planRule.text);
+  const result = await askRuleProposal(
+    found.planRule.text,
+    found.assessments.map(({ name, kind }) => ({ name, kind })),
+  );
   return result.ok ? { status: "proposed", response: result.response } : failed(result.message);
 }
 

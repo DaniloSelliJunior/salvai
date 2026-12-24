@@ -1,4 +1,4 @@
-import { type GradingRuleResponse, parseGradingRuleResponse, requestGradingRule } from "@/ai/grading-rule";
+import { type GradingRuleResponse, type RuleAssessment, parseGradingRuleResponse, requestGradingRule } from "@/ai/grading-rule";
 import {
   AiDailyLimitError,
   AiError,
@@ -13,10 +13,10 @@ import { KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, dailyLimitMessage, failur
 // "Propor regra com IA" (AGENTS.md, section 11): one call, while the student
 // waits. No queue, no ai_jobs row and no new attempt: the student presses the
 // button again. Nothing is saved, and the log gets only the model, how it went
-// and which fields were out of the format, never the text nor the answer.
+// and which fields were out of the format, never the text, a name nor the answer.
 
 export type RuleProposalResult = { ok: true; response: GradingRuleResponse } | { ok: false; message: string };
-export type RuleProposer = (text: string) => Promise<RuleProposalResult>;
+export type RuleProposer = (text: string, assessments: readonly RuleAssessment[]) => Promise<RuleProposalResult>;
 
 export const PROPOSAL_TIMEOUT_MS = 60_000;
 export const NO_ANSWER_MESSAGE = "A IA não respondeu agora. Tente de novo em alguns minutos.";
@@ -34,11 +34,12 @@ export function createRuleProposer(
   log: (message: string) => void,
   timeoutMs = PROPOSAL_TIMEOUT_MS,
 ): RuleProposer {
-  return async (text) => {
+  return async (text, assessments) => {
     let answer: string;
     try {
       answer = await requestGradingRule(provider, {
         text,
+        assessments,
         timeoutMs,
         onAttempt: (attempt) => log(`Proposta de regra: ${describeAttempt(attempt)}.`),
       });
@@ -67,5 +68,5 @@ export function setRuleProposer(proposer: RuleProposer | undefined) {
 }
 
 // Without one, the server is still starting.
-export const askRuleProposal: RuleProposer = async (text) =>
-  (await globalForAi.salvaiRuleProposer?.(text)) ?? { ok: false, message: NO_ANSWER_MESSAGE };
+export const askRuleProposal: RuleProposer = async (text, assessments) =>
+  (await globalForAi.salvaiRuleProposer?.(text, assessments)) ?? { ok: false, message: NO_ANSWER_MESSAGE };

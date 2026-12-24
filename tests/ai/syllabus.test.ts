@@ -87,12 +87,15 @@ describe("the rule in parts, in the same answer", () => {
   });
 
   it("describes the fields with the same words as the rule proposal, but for who enters each part", () => {
-    const lines = (source: "text" | "plan") => ruleFieldInstructions(source).split("\n");
+    const lines = (source: "text" | "list" | "plan") => ruleFieldInstructions(source).split("\n");
     const plan = lines("plan");
-    const different = lines("text").flatMap((line, i) => (line === plan[i] ? [] : [line.trim().split(":")[0]]));
-    expect(different).toEqual(["- items", "- assessmentName"]);
+    for (const source of ["text", "list"] as const) {
+      const different = lines(source).flatMap((line, i) => (line === plan[i] ? [] : [line.trim().split(":")[0]]));
+      expect(different).toEqual(["- items", "- assessmentName"]);
+    }
     expect(syllabusInstructions()).toContain(ruleFieldInstructions("plan"));
     expect(gradingRuleInstructions()).toContain(ruleFieldInstructions("text"));
+    expect(gradingRuleInstructions("list")).toContain(ruleFieldInstructions("list"));
   });
 
   it("sends only the shape of it, one level deeper than the rule alone", () => {

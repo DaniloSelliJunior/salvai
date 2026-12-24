@@ -59,6 +59,21 @@ describe("DemoAiProvider", () => {
     expect(parsed.data.components.map((c) => `${c.weightText} × ${c.name}`).join(" + ")).toBe("0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho");
     expect(plan).toContain("0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho");
     expect(plan).toContain(parsed.data.passingText);
+    expect(parsed.data.components.flatMap((c) => c.items)).toEqual([]);
+  });
+
+  it("links only the assessments it was told about", async () => {
+    const answer = await requestGradingRule(new DemoAiProvider(() => new Date(), 0), {
+      text: "texto",
+      assessments: [
+        { name: "P1", kind: "exam" },
+        { name: "Trabalho em grupo", kind: "assignment" },
+      ],
+    });
+    const parsed = parseGradingRuleResponse(answer);
+    if (!parsed.ok) throw new Error(parsed.message);
+    expect(parsed.data.components.map((c) => c.items.map((item) => item.name))).toEqual([["P1"], [], ["Trabalho em grupo"]]);
+    expect(parsed.data.substitute?.assessmentName).toBeNull();
   });
 
   it("reads the course names back from the schedule instructions", () => {

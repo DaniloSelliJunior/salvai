@@ -1,3 +1,4 @@
+import { listedAssessments } from "./grading-rule";
 import type { AiProvider, AiRequest } from "./provider";
 import { AiError } from "./provider";
 
@@ -43,23 +44,25 @@ export function knownCourseNames(instructions: string): string[] {
 const DEMO_RULE_TEXT =
   "Média final = 0,3 × P1 + 0,3 × P2 + 0,4 × Trabalho. A prova substitutiva entra no lugar da menor nota de prova. Aprovado com média 6,0.";
 
-// The rule of the demo plan, as the model would copy it. With `linked`, as in
-// "Ler plano": each part says which assessment of the same answer enters it.
-function demoRule(linked: boolean) {
+// The rule of the demo plan, as the model would copy it. `names`: the
+// assessments it was told about (or gave in the same answer, in "Ler plano");
+// each part says which of them enters it. Null: none, only the text.
+function demoRule(names: readonly string[] | null) {
+  const known = (name: string) => names?.includes(name) ?? false;
   const component = (name: string, weightText: string, assessment = name) => ({
     name,
     weightText,
     minimumText: null,
     aggregationText: null,
     dropLowestText: null,
-    items: linked ? [{ name: assessment, weightText: null }] : [],
+    items: known(assessment) ? [{ name: assessment, weightText: null }] : [],
   });
   return {
     scaleText: null,
     passingText: "6,0",
     components: [component("P1", "0,3"), component("P2", "0,3"), component("Trabalho", "0,4", "Trabalho em grupo")],
     substitute: {
-      assessmentName: linked ? "Prova substitutiva" : null,
+      assessmentName: known("Prova substitutiva") ? "Prova substitutiva" : null,
       requiresDocument: null,
       appliesTo: "lowest",
       componentNames: ["P1", "P2"],
@@ -90,14 +93,14 @@ export function demoSyllabusReply(today: Date): string {
       },
     ],
     gradingRule: { text: DEMO_RULE_TEXT, page: 1 },
-    rule: demoRule(true),
+    rule: demoRule(["P1", "P2", "Trabalho em grupo", "Prova substitutiva"]),
     contradictions: ["A página 1 fala em um trabalho, e o cronograma da página 3 traz dois."],
     absenceLimit: { text: "Reprovado com mais de 25% de faltas.", page: 1 },
   });
 }
 
 // "Propor regra com IA", from the text above.
-export const demoGradingRuleReply = (): string => JSON.stringify(demoRule(false));
+export const demoGradingRuleReply = (names: readonly string[] | null = null): string => JSON.stringify(demoRule(names));
 
 export function demoScheduleReply(courseNames: string[], isPdf: boolean): string {
   const known = courseNames[0] ?? "Cálculo I";
@@ -149,7 +152,7 @@ export class DemoAiProvider implements AiProvider {
     const properties = (request.responseSchema?.properties ?? {}) as Record<string, unknown>;
     if ("slots" in properties)
       return demoScheduleReply(knownCourseNames(request.instructions), request.file?.mimeType === "application/pdf");
-    if ("components" in properties) return demoGradingRuleReply();
+    if ("components" in properties) return demoGradingRuleReply(listedAssessments(request.text ?? ""));
     return demoSyllabusReply(this.today());
   }
 }
