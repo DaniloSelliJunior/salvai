@@ -32,3 +32,7 @@ next-env.d.ts
 # outros
 *.pem
 .vercel
+
+# testes no navegador: telas e registros de uma falha
+/test-results/
+/playwright-report/

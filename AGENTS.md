@@ -90,7 +90,7 @@ TypeScript do começo ao fim, em um único projeto Next.js.
 | Arquivos | Pasta local | Basta para um usuário |
 | IA | Interface própria; começar pela camada gratuita do Gemini | Lê PDF e imagem; permite trocar de provedor |
 | Validação | Zod | Rejeitar resposta da IA fora do formato |
-| Testes | Vitest; nos testes de componente, jsdom e Testing Library | Principalmente o cálculo de notas; os componentes com comportamento próprio (como o campo de data) também |
+| Testes | Vitest; nos testes de componente, jsdom e Testing Library; no navegador, Playwright | Principalmente o cálculo de notas; os componentes com comportamento próprio (como o campo de data) também; e os fluxos principais, do clique ao banco |
 | Pacotes | npm | Já vem com o Node; uma ferramenta a menos para instalar |
 
 **Tipos do Node:** `@types/node` acompanha a versão do Node em uso (22). O Vitest 5 não aceita os tipos do Node 20 que o template trazia.
@@ -201,6 +201,7 @@ src/
   search/         (etapa 6) interface de busca (FTS5)
 public/brand/     só os arquivos da marca que alguma tela usa (exceção: poses do Toni reservadas, seção 16)
 tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
+tests/browser/    fluxos principais no Chrome (Playwright): <assunto>.spec.ts
 scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
 data/             banco e arquivos enviados (fora do Git)
 ```
@@ -214,6 +215,12 @@ data/             banco e arquivos enviados (fora do Git)
 - **Teste:** `tests/` com o mesmo caminho da pasta testada (`src/services/x.ts` → `tests/services/x.test.ts`); rotas de servidor (`src/app/api/`) em `tests/api/` e ações (`src/actions/`) em `tests/actions/`. Auxiliares de teste em `tests/helpers/`.
 - **Teste de página e layout:** em `tests/app/`, chamando a função da página com `params` e um banco de teste, sem servidor.
 - **Teste de componente:** `tests/components/<pasta>/<arquivo>.test.tsx`, com `// @vitest-environment jsdom` na primeira linha (os outros testes rodam em Node, mais rápidos). Renderiza com `@testing-library/react` e confere o que o formulário enviaria (o `input` com `name`).
+- **Teste no navegador:** `tests/browser/<assunto>.spec.ts`, com o `test` de `tests/browser/app.ts` (nunca o do Playwright direto). Roda a 1280 e a 390 px.
+  - **Cada teste tem o próprio app:** pasta temporária nova, migrações de verdade (`npm run db:migrate`), `next start` numa porta livre de `127.0.0.1` e a pasta apagada no fim. As variáveis passadas ali valem mais que o `.env` e o `.env.local`, então os dados, a chave e o provedor do autor nunca entram; o teste só continua se o app disser que está com o provedor de demonstração.
+  - **Erro de página ou do console reprova o teste,** mesmo que ninguém o procurasse. A exceção é o 409, com que o servidor pergunta antes de enviar.
+  - **Cobre:** semestre montado à mão, notas, simulação e presença, arquivos (enviar, repetir, renomear, mover, apagar), leitura do plano com a regra proposta, leitura do horário, "Sair sem salvar?", o aviso de privacidade e o uso pelo teclado.
+  - **Procure os elementos pelo nome acessível** (`getByRole`), como o estudante e o leitor de tela.
+- **Teste que falha uma vez tem uma causa:** sem nova tentativa automática (`retries: 0`).
 - **Teste não espera por tempo fixo.** Um `setTimeout` de "deve bastar" falha com o computador ocupado: espere o próprio evento (como `goBack()`, em `tests/helpers/leaving.ts`), use `vi.waitFor()` ou os timers falsos.
 - **Arquivo da marca:** em `public/brand/` só quando uma tela o usar; ícones do navegador ficam em `src/app/`.
 
@@ -265,6 +272,7 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 | `npm run build` e `npm start` | Versão otimizada, também só em `127.0.0.1:3000`. Conferir no `build` que as rotas com dados saem como `ƒ` |
 | `npm test` | Roda todos os testes uma vez (Vitest) |
 | `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
+| `npm run test:browser` | Gera a versão otimizada e roda os testes no navegador (menos de 1 minuto depois do build). Precisa do Google Chrome instalado; não baixa navegador. Numa falha, o registro fica em `test-results/` e abre com `npx playwright show-trace` |
 | `npm run lint` | Confere o código com o ESLint |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, o modelo que respondeu e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota (mais uma por troca de modelo); os testes automáticos nunca o rodam |
 | `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --regras` troca os arquivos pelos cinco textos de regra de média ("Propor regra com IA", cinco chamadas); `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
@@ -1138,6 +1146,8 @@ Primeiro vieram as regras, sem telas (passos 1 a 5 desta lista); as telas (passo
 | `Content-Security-Policy: sandbox` na entrega de arquivos | Arquivo enviado nunca roda como página do app |
 | Campo de data próprio (`DateField`), texto `dd/mm/aaaa` com as barras automáticas, no lugar do `<input type="date">` | No navegador do autor, o campo nativo não deixava digitar dois dígitos no dia e no mês; o texto funciona igual em todo navegador e ainda oferece o calendário nativo pelo botão |
 | `jsdom` e `@testing-library/react` (e `@testing-library/dom`, exigida por ela) como dependências de desenvolvimento | Testar o componente digitando e conferindo o que o formulário envia. Alternativa descartada: `react-dom/server`, que só mostra o HTML inicial e não testa digitação nem o calendário |
+| `@playwright/test` como dependência de desenvolvimento, com o Chrome já instalado | O jsdom não tem layout, histórico de verdade nem servidor: um erro na página do Calendário e uma corrida no "Voltar" só apareceram no navegador. Alternativa descartada: `puppeteer-core`, que controla o Chrome mas não traz executor, esperas nem registro da falha |
+| Um app por teste no navegador, em vez de um só para todos | Um teste não vê os dados do outro nem depende da ordem. Custa cerca de 1 segundo por teste |
 | Vitest resolve `@/` pelo `tsconfig.json` (`resolve.tsconfigPaths`) | Testar rotas que usam os mesmos imports do app, sem plugin extra |
 | `data/` exige sistema de arquivos com hard links | O `link()` é o que impede sobrescrever um arquivo; FAT/exFAT não têm |
 | Ignorar o alerta do `npm audit` sobre o esbuild do drizzle-kit | Afeta só o servidor do esbuild, que o drizzle-kit não liga; é dependência de desenvolvimento; o "conserto" rebaixaria o drizzle-kit para 0.18 |
