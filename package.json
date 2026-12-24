@@ -14,7 +14,8 @@
     "ai:measure": "tsx scripts/ai-measure.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:browser": "npm run build && playwright test"
+    "test:browser": "npm run build && playwright test",
+    "docs:prints": "npm run build && playwright test --config scripts/docs-prints/playwright.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

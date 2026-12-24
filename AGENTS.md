@@ -212,7 +212,9 @@ tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
 tests/browser/    fluxos principais no Chrome (Playwright): <assunto>.spec.ts
 .github/workflows/ci.yml  conferência automática no GitHub (seção "Comandos")
 scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
+scripts/docs-prints/  gera as telas do README (docs:prints)
 docs/testes.md    roteiros à mão e detalhes dos comandos que usam a IA
+docs/img/         imagens do README; as telas são geradas, não editadas à mão
 data/             banco e arquivos enviados (fora do Git)
 ```
 
@@ -283,6 +285,7 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 | `npm test` | Roda todos os testes uma vez (Vitest) |
 | `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
 | `npm run test:browser` | Gera a versão otimizada e roda os testes no navegador (menos de 1 minuto depois do build). Precisa do Google Chrome instalado; não baixa navegador. Numa falha, o registro fica em `test-results/` e abre com `npx playwright show-trace` |
+| `npm run docs:prints` | Gera a versão otimizada e as nove telas do README em `docs/img/` (menos de 1 minuto). Precisa do Google Chrome. Regras no item "Telas do README", abaixo |
 | `npm run lint` | Confere o código com o ESLint |
 | `npm run typecheck` | Gera os tipos das rotas do Next e confere o TypeScript |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, o modelo que respondeu e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota (mais uma por troca de modelo); os testes automáticos nunca o rodam |
@@ -290,6 +293,11 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 | `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
 
 - **CI** (`.github/workflows/ci.yml`): a cada push e pull request, o GitHub Actions roda duas tarefas ao mesmo tempo: lint, tipos e `npm test`; e o build com os testes no navegador. Sem segredos e só com a IA de demonstração: `ai:check` e `ai:measure` nunca entram ali. Falha no navegador guarda `test-results/` por 7 dias.
+- **Telas do README** (`npm run docs:prints`, `scripts/docs-prints/`): mudou uma tela que aparece ali, rode de novo, **abra cada imagem** e commite junto.
+  - Usa o mesmo começo dos testes no navegador (`tests/browser/app.ts`): pasta temporária, provedor de demonstração, nunca os dados nem a chave do autor. Nenhuma leitura é pedida, nem a de demonstração: o rascunho da revisão é escrito direto no banco.
+  - **Dados inventados** em `term.ts`: cinco disciplinas, notas, faltas, regra salva e um plano para revisar. Nenhum nome de pessoa real.
+  - **Dia fixo, 14/10/2026,** no servidor (`clock.cjs`) e no navegador: as imagens não mudam com a data em que são geradas.
+  - Não é teste: fica fora do `test:browser` e do CI.
 - Se o app disser que faltam migrações, rode `npm run db:migrate`.
 - Para parar o servidor, `Ctrl+C` no terminal.
 - Os roteiros à mão (o critério da etapa 1, a etapa 2 inteira, a revisão sem IA) e os detalhes do `ai:check` e do `ai:measure` estão em `docs/testes.md`. O `README.md` só apresenta o projeto e diz como rodar.

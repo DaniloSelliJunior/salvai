@@ -20,7 +20,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-type Server = { url: string; log: () => string; stop: () => Promise<void> };
+type Server = { url: string; folder: string; log: () => string; stop: () => Promise<void> };
 
 async function startApp(settings: Record<string, string>): Promise<Server> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "salvai-browser-"));
@@ -59,7 +59,7 @@ async function startApp(settings: Record<string, string>): Promise<Server> {
       expect(log.includes("provedor de demonstração")).toBe(env.AI_PROVIDER === "fake");
       expect(log).not.toContain("Gemini");
     }).toPass({ timeout: 20_000 });
-    return { url, log: () => log, stop };
+    return { url, folder, log: () => log, stop };
   } catch (error) {
     await stop();
     throw error;
