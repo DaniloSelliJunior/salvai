@@ -38,8 +38,8 @@ import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
 
 // The AI reading processor (AGENTS.md, stage 2, step 7): one reading at a
 // time, and one processor only, thanks to the lock in the database. It never
-// logs the file content or the AI answer: only ids, flows and error kinds.
-
+// logs the file content or the AI answer: only ids, flows, error kinds and,
+// for an answer out of the format, which fields failed (never what they had).
 
 export type ProcessorDeps = {
   db: Db;
@@ -126,6 +126,11 @@ export function createAiProcessor(deps: ProcessorDeps) {
     return { ...decideAfterFailure(job, kind, deps.now(), deps.random()), errorKind: kind, error: message };
   }
 
+  function outOfFormat(job: ClaimedJob, fields: string): JobOutcome {
+    deps.log(`Processador de IA: leitura ${job.id} (${job.flow}): resposta fora do formato (${fields}).`);
+    return failure(job, "invalid_response");
+  }
+
   async function runJob(job: ClaimedJob): Promise<JobOutcome> {
     if (job.sizeBytes > AI_MAX_FILE_BYTES) {
       return failure(job, "permanent", TOO_LARGE_FOR_AI_MESSAGE);
@@ -169,7 +174,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
 
     if (job.flow === "schedule") {
       const parsed = parseScheduleResponse(text);
-      if (!parsed.ok) return failure(job, "invalid_response");
+      if (!parsed.ok) return outOfFormat(job, parsed.logText);
       const existingSlots = deps.db
         .select({
           courseId: scheduleSlots.courseId,
@@ -186,7 +191,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
       return { status: "awaiting_review", draft };
     }
     const parsed = parseSyllabusResponse(text);
-    if (!parsed.ok) return failure(job, "invalid_response");
+    if (!parsed.ok) return outOfFormat(job, parsed.logText);
     // Where the file is now: the student may have moved it during the reading.
     const material = deps.db
       .select({ courseId: materials.courseId })

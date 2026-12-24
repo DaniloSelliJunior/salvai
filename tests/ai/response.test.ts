@@ -95,3 +95,27 @@ describe("JSON Schema sent to the AI", () => {
     expect(syllabus([assessment], "x".repeat(6001)).ok).toBe(false);
   });
 });
+
+describe("what the terminal says about an answer out of the format", () => {
+  const logText = (text: string) => {
+    const parsed = parseAiResponse(scheduleResponseSchema, text);
+    return parsed.ok ? null : parsed.logText;
+  };
+  const SECRET = "Fulano da Silva";
+
+  it("only the path and the code of each error", () => {
+    expect(logText(SECRET)).toBe("não é um JSON válido");
+    expect(logText(JSON.stringify(SECRET))).toBe("(raiz): invalid_type");
+    expect(logText(JSON.stringify({ [SECRET]: 1 }))).toBe("slots: invalid_type");
+    const slot = { courseName: "", weekday: 8, startTime: { [SECRET]: SECRET } };
+    expect(logText(JSON.stringify({ slots: [slot] }))).toBe(
+      "slots.0.courseName: too_small; slots.0.weekday: too_big; slots.0.startTime: invalid_type",
+    );
+  });
+
+  it("at most 10 fields", () => {
+    const text = logText(JSON.stringify({ slots: Array(14).fill({ courseName: null }) }))!;
+    expect(text.split("; ")).toHaveLength(11);
+    expect(text).toMatch(/slots\.9\.courseName: invalid_type; e mais 4$/);
+  });
+});

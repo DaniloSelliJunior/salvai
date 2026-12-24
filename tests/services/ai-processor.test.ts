@@ -648,6 +648,20 @@ describe("AI processor", () => {
     expect(logs.join("\n")).not.toContain("slots");
   });
 
+  it("says which fields were out of the format, and never what they had", async () => {
+    const { term } = setup();
+    const added = await addJob("syllabus", term.id);
+    const wrong = { assessments: [{ name: "P1" }, { name: SECRET.repeat(40), kind: SECRET, page: SECRET, [SECRET]: 1 }], [SECRET]: SECRET };
+    await processor(fake(textReply(JSON.stringify(wrong)))).step();
+    const line = logs.find((text) => text.includes("fora do formato"));
+    expect(line).toBe(
+      `Processador de IA: leitura ${added.id} (syllabus): resposta fora do formato ` +
+        "(assessments.1.name: too_big; assessments.1.kind: invalid_value; assessments.1.page: invalid_type).",
+    );
+    expect(logs.join("\n")).not.toContain(SECRET);
+    expect(job(added.id).error).not.toContain("assessments");
+  });
+
   it("never logs or saves the provider's detail, which only ai:check reads", async () => {
     const { term } = setup();
     const refused = await addJob("syllabus", term.id);

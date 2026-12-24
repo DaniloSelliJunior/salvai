@@ -96,6 +96,13 @@ describe("proposeGradingRuleAction", () => {
     expect(log.join()).not.toMatch(/texto do provedor|Segredo|P1/);
   });
 
+  it("the log says which fields were out of the format, never what they had", async () => {
+    answers(textReply(JSON.stringify({ passingText: 6, components: "Segredo" })));
+    await proposeGradingRuleAction(readCourse());
+    expect(log.at(-1)).toMatch(/^Proposta de regra: resposta fora do formato \(.*passingText: invalid_type.*\)\.$/);
+    expect(log.join()).not.toContain("Segredo");
+  });
+
   it("explains a missing provider and a refused key", async () => {
     const id = readCourse();
     setRuleProposer(createRuleProposer(new UnconfiguredAiProvider(), () => {}));

@@ -11,8 +11,8 @@ import { KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, dailyLimitMessage, failur
 
 // "Propor regra com IA" (AGENTS.md, section 11): one call, while the student
 // waits. No queue, no ai_jobs row and no new attempt: the student presses the
-// button again. Nothing is saved, and the log gets only the model and how it
-// went, never the text nor the answer.
+// button again. Nothing is saved, and the log gets only the model, how it went
+// and which fields were out of the format, never the text nor the answer.
 
 export type RuleProposalResult = { ok: true; response: GradingRuleResponse } | { ok: false; message: string };
 export type RuleProposer = (text: string) => Promise<RuleProposalResult>;
@@ -46,7 +46,7 @@ export function createRuleProposer(
       return { ok: false, message: messageOf(error) };
     }
     const parsed = parseGradingRuleResponse(answer);
-    log(`Proposta de regra: ${parsed.ok ? "pronta" : "resposta fora do formato"}.`);
+    log(`Proposta de regra: ${parsed.ok ? "pronta" : `resposta fora do formato (${parsed.logText})`}.`);
     return parsed.ok ? { ok: true, response: parsed.data } : { ok: false, message: OUT_OF_FORMAT_MESSAGE };
   };
 }

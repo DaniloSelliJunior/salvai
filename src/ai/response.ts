@@ -6,14 +6,26 @@ import { z } from "zod";
 
 export type ParsedResponse<T> =
   | { ok: true; data: T }
-  | { ok: false; problem: "invalid_json" | "invalid_shape"; message: string };
+  | { ok: false; problem: "invalid_json" | "invalid_shape"; message: string; logText: string };
+
+const LOGGED_FIELDS = 10;
+
+// Which fields failed, for the terminal: only the path (our field names and
+// positions in a list) and the code of the error. Never `issue.message`,
+// which may quote the answer, and never a value.
+function failedFields(issues: z.core.$ZodIssue[]): string {
+  const fields = issues.slice(0, LOGGED_FIELDS).map(({ path, code }) => `${path.join(".") || "(raiz)"}: ${code}`);
+  const more = issues.length - fields.length;
+  return fields.join("; ") + (more > 0 ? `; e mais ${more}` : "");
+}
 
 export function parseAiResponse<T>(schema: z.ZodType<T>, text: string): ParsedResponse<T> {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, problem: "invalid_json", message: "A resposta da IA não é um JSON válido." };
+    const message = "A resposta da IA não é um JSON válido.";
+    return { ok: false, problem: "invalid_json", message, logText: "não é um JSON válido" };
   }
   const result = schema.safeParse(json);
   if (!result.success) {
@@ -21,7 +33,12 @@ export function parseAiResponse<T>(schema: z.ZodType<T>, text: string): ParsedRe
       .slice(0, 3)
       .map((issue) => `${issue.path.join(".") || "(raiz)"}: ${issue.message}`)
       .join("; ");
-    return { ok: false, problem: "invalid_shape", message: `A resposta da IA está fora do formato (${where}).` };
+    return {
+      ok: false,
+      problem: "invalid_shape",
+      message: `A resposta da IA está fora do formato (${where}).`,
+      logText: failedFields(result.error.issues),
+    };
   }
   return { ok: true, data: result.data };
 }
