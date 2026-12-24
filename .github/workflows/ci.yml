@@ -1,0 +1,57 @@
+name: CI
+
+# Every push and pull request. No secrets: the AI is always the demo provider,
+# and each browser test makes its own temporary database.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  code:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}
+      - run: npm test
+        if: ${{ !cancelled() }}
+
+  browser:
+    name: Build e testes no navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The build and, with it, the tests. Google Chrome comes with the runner.
+      - run: npm run test:browser
+      # What each failed test saw (invented data only).
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: testes-no-navegador
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

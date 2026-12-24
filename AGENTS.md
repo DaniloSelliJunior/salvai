@@ -202,6 +202,7 @@ src/
 public/brand/     só os arquivos da marca que alguma tela usa (exceção: poses do Toni reservadas, seção 16)
 tests/            espelha src/: tests/<pasta>/<arquivo>.test.ts
 tests/browser/    fluxos principais no Chrome (Playwright): <assunto>.spec.ts
+.github/workflows/ci.yml  conferência automática no GitHub (seção "Comandos")
 scripts/          comandos rodados à mão pelo autor (ai:check, ai:measure)
 data/             banco e arquivos enviados (fora do Git)
 ```
@@ -274,10 +275,12 @@ Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais nov
 | `npm run test:watch` | Testes que rodam de novo a cada arquivo salvo |
 | `npm run test:browser` | Gera a versão otimizada e roda os testes no navegador (menos de 1 minuto depois do build). Precisa do Google Chrome instalado; não baixa navegador. Numa falha, o registro fica em `test-results/` e abre com `npx playwright show-trace` |
 | `npm run lint` | Confere o código com o ESLint |
+| `npm run typecheck` | Gera os tipos das rotas do Next e confere o TypeScript |
 | `npm run ai:check` | Confere o Gemini de verdade, à mão: duas chamadas por fluxo (com e sem o esquema), com um PDF e uma imagem sintéticos. Mostra OK ou o tipo do erro com a explicação do Google, o modelo que respondeu e uma conclusão por fluxo. Lê a chave do `.env.local` ou do `.env`, nunca a mostra. Gasta quatro chamadas da cota (mais uma por troca de modelo); os testes automáticos nunca o rodam |
 | `npm run ai:measure` | Mede a leitura, à mão: lê quatro arquivos sintéticos com o provedor de `AI_PROVIDER` (uma chamada real por arquivo, com `gemini`) e compara com o gabarito. Mostra o modelo que respondeu, o tempo, uma linha "certo" ou "ERRADO" por conferência e os totais. `-- --only <caso>` roda um caso; `-- --regras` troca os arquivos pelos cinco textos de regra de média ("Propor regra com IA", cinco chamadas); `-- --save-files <pasta>` grava os arquivos para abrir. Os testes automáticos nunca o rodam |
 | `npm run db:generate` | Depois de mudar `src/db/schema.ts`: gera a migração SQL em `src/db/migrations/` (commitar o arquivo gerado). Sem mudança, responde "No schema changes" |
 
+- **CI** (`.github/workflows/ci.yml`): a cada push e pull request, o GitHub Actions roda duas tarefas ao mesmo tempo: lint, tipos e `npm test`; e o build com os testes no navegador. Sem segredos e só com a IA de demonstração: `ai:check` e `ai:measure` nunca entram ali. Falha no navegador guarda `test-results/` por 7 dias.
 - Se o app disser que faltam migrações, rode `npm run db:migrate`.
 - Para parar o servidor, `Ctrl+C` no terminal.
 - O roteiro manual do critério da etapa 1 (enviar, reiniciar, abrir) está no `README.md`.
