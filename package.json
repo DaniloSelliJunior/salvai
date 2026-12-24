@@ -8,7 +8,7 @@
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
     "ai:check": "tsx scripts/ai-check.ts",
     "ai:measure": "tsx scripts/ai-measure.ts",
     "test": "vitest run",

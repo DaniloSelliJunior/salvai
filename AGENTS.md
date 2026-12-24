@@ -253,13 +253,13 @@ data/             banco e arquivos enviados (fora do Git)
 
 ### Comandos
 
-Requisitos: Node 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` seguem o 22) e npm, que vem com o Node. A pasta `data/` precisa de um sistema de arquivos com hard links (seção 5).
+Requisitos: Node 22.9 ou mais novo da linha 22 (o Next 16 exige 20.9 ou mais novo; os tipos `@types/node` seguem o 22) e npm, que vem com o Node. A pasta `data/` precisa de um sistema de arquivos com hard links (seção 5).
 
 | Comando | Para quê |
 | --- | --- |
 | `npm install` | Instala as dependências (compila o better-sqlite3 na primeira vez) |
 | `cp .env.example .env` | Cria a configuração local: `DATA_DIR` (pasta do banco e dos arquivos, padrão `./data`), `MAX_UPLOAD_MB` (até 20) `AI_PROVIDER` (vazio: sem IA; `gemini`: provedor real; `fake` só para teste manual, passo 10 da etapa 2), `GEMINI_API_KEY` (a chave do AI Studio, só no `.env`) e `GEMINI_MODEL` (vazio: `gemini-3.8-flash`; aceita uma lista separada por vírgula, passo 15) |
-| `npm run db:migrate` | Cria ou atualiza o banco em `DATA_DIR/salvai.db`. Rodar na primeira vez e depois de cada `git pull` que trouxer migração |
+| `npm run db:migrate` | Cria ou atualiza o banco em `DATA_DIR/salvai.db`, com a mesma ordem do app: ambiente, `.env.local`, `.env`. Rodar na primeira vez e depois de cada `git pull` que trouxer migração |
 | `npm run dev` | Servidor de desenvolvimento em http://127.0.0.1:3000, recarrega ao salvar |
 | `npm run build` e `npm start` | Versão otimizada, também só em `127.0.0.1:3000`. Conferir no `build` que as rotas com dados saem como `ƒ` |
 | `npm test` | Roda todos os testes uma vez (Vitest) |
@@ -1000,7 +1000,7 @@ Cada passo termina em algo testável. O autor aprova um passo antes do próximo.
      - **Horário semanal** (`horario-semanal`, PNG): grade de segunda a sexta em letras maiúsculas sem acento, como num print do sistema da faculdade, com duas disciplinas que o semestre já tem ("Cálculo I" e "Algoritmos e Programação", ligadas por `name_key`), uma nova ("Física Experimental") e uma aula que termina às 17:20.
    - **O que é conferido:** no plano, cada avaliação do gabarito (lida, data, peso, tipo e página), itens soltos, itens a mais e os trechos copiados (regra de média e limite de faltas, com a página); no horário, cada aula (lida pela disciplina, dia e início; fim, local e ligação com a disciplina existente ou nova) e aulas a mais. A disciplina é comparada por `nameKey()`, como no app.
    - **Arquivos sintéticos sem biblioteca** (`src/ai/synthetic-files.ts`): `textPdf()` escreve um PDF de várias páginas com Helvetica e `WinAnsiEncoding` (acentos do português; caractere fora do Latin-1 é recusado) e `GrayCanvas` desenha um PNG em tons de cinza com uma fonte de pixels 5×7 própria (maiúsculas sem acento, algarismos e `: - . /`). O `ai:check` passou a usar os mesmos geradores. Os testes conferem a tabela de referências do PDF, o PNG e que cada data e peso do gabarito está escrito no arquivo.
-   - **Leitura do `.env`** dos dois comandos em `scripts/load-env.ts`.
+   - **Leitura do `.env.local` e do `.env`** dos dois comandos em `scripts/load-env.ts`. No `db:migrate`, quem lê os dois arquivos é o próprio Node (`--env-file-if-exists`, no `package.json`), antes do `drizzle-kit`, que sozinho só lê o `.env`: por isso, rode sempre pelo `npm run`.
    - **Roteiro manual** da etapa 2 inteira no README ("Roteiro: a etapa 2 inteira").
 14. **Correções da medição real** (feito em 20/12/2026). O autor rodou o `ai:measure` com o `gemini-3.8-flash`: data, tipo, página e texto copiado vieram certos. Três problemas, corrigidos sem mudar telas nem o esquema enviado:
    - **Sprints viraram avaliações soltas.** As instruções do plano (`syllabusInstructions()`) agora dizem que etapas, sprints, entregas parciais e partes de um mesmo trabalho não são avaliações: lista-se só o trabalho, e os pesos das etapas ficam no texto da regra de média.

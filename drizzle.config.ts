@@ -2,9 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { defineConfig } from "drizzle-kit";
 
-// drizzle-kit does not read .env by itself; Node can (no extra dependency).
-if (fs.existsSync(".env")) process.loadEnvFile(".env");
-
+// drizzle-kit reads .env by itself, before this file, and knows nothing of
+// .env.local. So npm run db:migrate has Node read both first (the last file
+// wins, and the environment wins over the files), the same order as the app:
+// otherwise the migrations would go to one database and the app would open
+// another. Running drizzle-kit directly skips that.
 const dataDir = path.resolve(process.env.DATA_DIR ?? "./data");
 // SQLite creates the file, not the folder.
 fs.mkdirSync(dataDir, { recursive: true });
