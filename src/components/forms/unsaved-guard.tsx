@@ -65,16 +65,15 @@ export function UnsavedGuard({ hasChanges }: { hasChanges: () => boolean }) {
     // address and cannot be stopped: Next is kept from seeing it, and the
     // address goes back to this page.
     function onPopState(event: PopStateEvent) {
-      if (returning) {
-        returning = false;
-        event.stopImmediatePropagation();
-        return;
-      }
-      if (pageOf(window.location) === page || !mustAsk()) return;
-      event.stopImmediatePropagation();
       const now = historyIndex();
+      const here = pageOf(window.location) === page && (!returning || index === undefined || now === index);
+      if (!returning && (here || !mustAsk())) return;
+      event.stopImmediatePropagation();
+      // Still away while returning: Back was pressed again before the return
+      // happened. Asks for the way back from there, until it arrives.
+      returning = !here;
+      if (here) return;
       const steps = index === undefined || now === undefined || now === index ? -1 : now - index;
-      returning = true;
       window.history.go(-steps);
       ask(() => window.history.go(steps));
     }

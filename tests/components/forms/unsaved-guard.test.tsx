@@ -96,6 +96,31 @@ describe("with changes", () => {
     expect(window.location.pathname).toBe("/tela");
   });
 
+  // Chrome may run the second Back before the return of the first; jsdom does
+  // not, so the events come by hand here (the real ones, in tests/browser).
+  it("a second Back before the return happens is brought back too", async () => {
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+    const land = (path: string) =>
+      act(async () => {
+        window.history.replaceState(null, "", path);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    render(<Page />);
+    type("a");
+    await land("/antes");
+    await land("/inicio");
+    expect(go.mock.calls).toEqual([[1], [1]]);
+    await land("/tela");
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeTruthy();
+    await press("Continuar aqui");
+    await land("/antes"); // guarded again
+    expect(go).toHaveBeenCalledTimes(3);
+    expect(dialog()).toBeTruthy();
+    expect(router.seen).toEqual([]);
+    go.mockRestore();
+  });
+
   it("Back, then 'Sair sem salvar', really goes back", async () => {
     render(<Page />);
     type("a");
