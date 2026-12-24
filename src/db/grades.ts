@@ -21,7 +21,7 @@ import {
   terms,
 } from "./schema";
 
-// Grades and attendance of a course (AGENTS.md, stage 3). Every function
+// Grades and attendance of a course (docs/especificacao.md, section 7.6.1). Every function
 // takes the user and answers "not found" for anything that is not theirs.
 
 export type GradeAssessment = {

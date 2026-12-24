@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 type Lesson = Extract<AgendaEntry, { type: "lesson" }>;
 
-// The week as a table (AGENTS.md, section 7.5): days in columns, the class
+// The week as a table (docs/especificacao.md, section 7.5): days in columns, the class
 // times of the term in rows. A holiday column is "sem aula", with the lessons
 // it took away crossed out. Days outside the term have a
 // plain header in the faded text color, never opacity: it must stay readable.

@@ -1,9 +1,9 @@
-// What the screens say about an AI reading (AGENTS.md, stage 2, step 9).
+// What the screens say about an AI reading (docs/especificacao.md, section 7.3.1).
 // Pure: used by the server (upload, processor) and by the upload dialog in
 // the browser.
 
 // Files go embedded in the request: 14 MB becomes about 18.7 MB in base64,
-// under the 20 MB limit of a request (AGENTS.md, section 4).
+// under the 20 MB limit of a request (docs/especificacao.md, section 4).
 export const AI_MAX_FILE_BYTES = 14 * 1024 * 1024;
 
 export const TOO_LARGE_FOR_AI_MESSAGE = "Grande demais para leitura automática; cadastre à mão.";
@@ -22,7 +22,7 @@ export type ReadingStatus = "pending" | "running" | "awaiting_review" | "failed"
 
 export type ReadingBadge = {
   label: string;
-  // Badge variant (AGENTS.md, section 16): neutral, "confira isto",
+  // Badge variant (docs/especificacao.md, section 16): neutral, "confira isto",
   // problem that needs action, confirmed.
   tone: "default" | "uncertain" | "risk" | "ok";
 };

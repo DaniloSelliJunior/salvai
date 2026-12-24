@@ -26,7 +26,7 @@ function summary(week: AgendaWeek): string {
 }
 
 // One week as a list of days: the Calendar on a phone, where the table does
-// not fit (AGENTS.md, section 7.5). The current week is "where you are", so
+// not fit (docs/especificacao.md, section 7.5). The current week is "where you are", so
 // it gets the link blue (section 16).
 export function WeekCard({ week, courses, today }: { week: AgendaWeek; courses: Map<string, CourseInfo>; today: string }) {
   const titleId = `semana-${week.start}`;

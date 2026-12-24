@@ -38,7 +38,7 @@ type Screen = {
 };
 
 // The form that builds the grading rule and links each assessment to it
-// (AGENTS.md, section 7.6). Everything lives here until "Salvar regra"; what
+// (docs/especificacao.md, section 7.6). Everything lives here until "Salvar regra"; what
 // each button does is in src/domain/grading/rule-editor.ts.
 export function RuleEditor({
   courseId,

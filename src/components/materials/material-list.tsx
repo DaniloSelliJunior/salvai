@@ -41,7 +41,7 @@ const statusIcon: Record<ReadingStatus, typeof Clock> = {
 };
 
 // Where the manual entry of a failed reading is: the schedule and the
-// assessments are entered per course (AGENTS.md, stage 2, step 4). A file of
+// assessments are entered per course (docs/especificacao.md, section 7.3.1). A file of
 // the term goes to the list of courses.
 export function manualEntryHref(termId: string, material: Pick<Material, "courseId">, flow: MaterialReading["flow"]) {
   if (!material.courseId) return `/terms/${termId}#disciplinas`;
@@ -125,7 +125,7 @@ export function MaterialList({
                   </span>
                   {reading && badge && StatusIcon && (
                     // On a phone only the icon shows; the words stay for screen
-                    // readers (AGENTS.md, section 16).
+                    // readers (docs/especificacao.md, section 16).
                     <Badge variant={badge.tone} className="shrink-0">
                       <StatusIcon
                         aria-hidden

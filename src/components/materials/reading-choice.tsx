@@ -12,8 +12,8 @@ const options: { value: ReadingChoiceValue; label: string; Icon: typeof Save }[]
   { value: "syllabus", label: "Ler plano", Icon: ClipboardList },
 ];
 
-// "Só guardar", "Ler horário" or "Ler plano" in the upload dialog (AGENTS.md,
-// stage 2, step 9). Native radio buttons, so the arrow keys move between
+// "Só guardar", "Ler horário" or "Ler plano" in the upload dialog (docs/especificacao.md,
+// section 7.3.1). Native radio buttons, so the arrow keys move between
 // them. A file above 14 MB cannot be read: the reading options are disabled
 // and the dialog says why. The line about Google is always visible.
 export function ReadingChoice({

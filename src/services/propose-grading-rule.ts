@@ -10,7 +10,7 @@ import {
 import { UNSUPPORTED_RULE } from "@/domain/grading/rule-proposal";
 import { KEY_REJECTED_MESSAGE, NOT_CONFIGURED_MESSAGE, dailyLimitMessage, failureMessage } from "@/domain/ai-retry";
 
-// "Propor regra com IA" (AGENTS.md, section 11): one call, while the student
+// "Propor regra com IA" (docs/especificacao.md, section 11): one call, while the student
 // waits. No queue, no ai_jobs row and no new attempt: the student presses the
 // button again. Nothing is saved, and the log gets only the model, how it went
 // and which fields were out of the format, never the text, a name nor the answer.

@@ -2,7 +2,7 @@ import { fromDayNumber, isRealDate, isoWeekday, toDayNumber } from "./calendar-d
 import { type GeneratedLesson, type ScheduleSlotInput, type TermPeriod, generateLessons } from "./generate-lessons";
 import type { AgendaEntry } from "./week-agenda";
 
-// The Calendar screen (AGENTS.md, section 7.5): a week as a table (days x
+// The Calendar screen (docs/especificacao.md, section 7.5): a week as a table (days x
 // class times) and a month as a grid. Pure: today comes as an argument, and
 // dates are day counts, never Date (no time zone).
 

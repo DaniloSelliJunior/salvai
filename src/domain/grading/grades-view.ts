@@ -6,7 +6,7 @@ import { type GradingComponent, type GradingRule, leafIds } from "./rule";
 import { gradeExplanation } from "./status-labels";
 import { type GradedAssessment, leafIdOf, toGrades } from "./to-grades";
 
-// What the "Notas" screen shows (AGENTS.md, section 7.6), from the rule and
+// What the "Notas" screen shows (docs/especificacao.md, section 7.6), from the rule and
 // the assessments. Pure: every number comes from computeGrades() and
 // neededGrade(); here they only become rows and sentences.
 

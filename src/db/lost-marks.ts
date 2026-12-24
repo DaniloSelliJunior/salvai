@@ -5,7 +5,7 @@ import type { Tx } from "./lessons";
 import { events, lessons, scheduleSlots, terms } from "./schema";
 
 // Changing a slot or adding a holiday removes lessons, and the attendance
-// mark and the corrected hours go with them (AGENTS.md, section 9). The write
+// mark and the corrected hours go with them (docs/especificacao.md, section 9). The write
 // counts them first, in its own transaction, and stops until the student
 // confirms.
 

@@ -2,7 +2,7 @@
 // Actions compare Origin with Host. Without these checks, any website open in
 // the browser could send files to http://127.0.0.1:3000/api/materials.
 
-// While the app runs only on the author's notebook (AGENTS.md, section 5).
+// While the app runs only on the author's notebook (docs/especificacao.md, section 5).
 // Stage 10 (hosting) must replace this list with the real domain.
 const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

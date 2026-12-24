@@ -11,7 +11,7 @@ import { dailyLimitMessage } from "@/domain/ai-retry";
 import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 
-// `npm run ai:measure` (AGENTS.md, stage 2, step 13): reads each synthetic
+// `npm run ai:measure` (docs/especificacao.md, section 11.5): reads each synthetic
 // file with the chosen provider, through the SAME path as the app (our
 // instructions and schema, the Zod check and the draft normalization), and
 // compares the draft with the answer key. It prints the time, one line per

@@ -1,7 +1,7 @@
 import { AiDailyLimitError, AiError, type AiErrorKind, type AiModelAttempt, type AiProvider, type AiRequest } from "./provider";
 
 // A provider with scripted answers, for tests (they never call the real API,
-// AGENTS.md section 11). Each call consumes the next reply; the requests are
+// docs/especificacao.md section 11). Each call consumes the next reply; the requests are
 // kept so a test can check what was sent.
 
 // `attempts`: the models the reply says it tried (request.onAttempt), as a

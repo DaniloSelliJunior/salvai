@@ -4,7 +4,7 @@ import { nameKey } from "@/domain/name-key";
 import type { AiFile } from "./provider";
 import { GrayCanvas, GLYPH_HEIGHT, type PdfLine, textPdf, textWidth } from "./synthetic-files";
 
-// The cases of `npm run ai:measure` (AGENTS.md, stage 2, step 13): synthetic
+// The cases of `npm run ai:measure` (docs/especificacao.md, section 11.5): synthetic
 // files made by the code, with the answer key next to them. No real person,
 // course or school: names are made up ("Exemplo", "Fulano"). Changing a file
 // means changing its answer key in the same place.
@@ -181,7 +181,7 @@ const noDates: SyllabusCase = {
 
 // 3. Workload and attendance written in the text, on page 1; the assessments
 // on page 2. The hours of each class and of the absence limit are there to be
-// confused with the workload (stage 3, AGENTS.md, section 9, "Presença").
+// confused with the workload (stage 3, docs/especificacao.md, section 9, "Presença").
 const workload: SyllabusCase = {
   id: "carga-horaria",
   title: "Plano com carga horária e presença no texto",

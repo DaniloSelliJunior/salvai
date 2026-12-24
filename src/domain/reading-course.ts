@@ -5,7 +5,7 @@ import type { SyllabusDraft } from "./syllabus-draft";
 import { parseMinimumAttendanceText } from "./transcribed-values";
 
 // The professor and the minimum attendance of the course, in the review of a
-// plan (AGENTS.md, section 7.3). The AI only copied the text; the number comes
+// plan (docs/especificacao.md, section 7.3). The AI only copied the text; the number comes
 // from parseMinimumAttendanceText(). The screen and the server decide with the
 // same reviewProfessor() and reviewMinimumAttendance().
 

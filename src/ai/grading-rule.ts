@@ -4,7 +4,7 @@ import { COMMON_RULES } from "./instructions";
 import { type AiProvider, type AiRequest, callAi } from "./provider";
 import { type ParsedResponse, parseAiResponse, responseJsonSchema } from "./response";
 
-// "Propor regra com IA" (AGENTS.md, section 11): the model gets ONLY the text
+// "Propor regra com IA" (docs/especificacao.md, section 11): the model gets ONLY the text
 // of the grading rule already copied from the plan and the names and kinds of
 // the assessments of the course, never the file nor a grade, and gives back its parts as they are written. The code turns them into numbers and
 // fills the editor (src/domain/grading/rule-proposal.ts); nothing is saved.

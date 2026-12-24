@@ -31,7 +31,7 @@ type Props = {
 };
 
 // The rule as the plan writes it, always as plain text, and the button that
-// asks the AI to fill the form from it (AGENTS.md, section 7.6).
+// asks the AI to fill the form from it (docs/especificacao.md, section 7.6).
 export function PlanText({ courseId, planRule: { text, page, materialId }, typed, asksFirst, onProposal }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();

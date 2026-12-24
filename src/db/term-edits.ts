@@ -11,7 +11,7 @@ import type { Db } from "./open";
 import { courses, events, lessons, materials, scheduleSlots, terms } from "./schema";
 import { save, type Term } from "./terms";
 
-// Edit and delete a term (AGENTS.md, section 8). Each write is one
+// Edit and delete a term (docs/especificacao.md, section 8). Each write is one
 // transaction that checks the owner first.
 
 type Refusal =

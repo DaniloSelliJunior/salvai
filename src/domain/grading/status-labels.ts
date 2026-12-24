@@ -3,7 +3,7 @@ import { type GradeResult, type GradeStatus, gradeText } from "./compute-grades"
 import type { GradingRule } from "./rule";
 
 // What the screens write for each situation. Always complete words: a color
-// or an icon may go along, never replace them (AGENTS.md, section 16).
+// or an icon may go along, never replace them (docs/especificacao.md, section 16).
 
 export const GRADE_STATUS_LABELS: Record<GradeStatus, string> = {
   in_progress: "Em andamento",

@@ -22,7 +22,7 @@ import {
   percentText,
 } from "./rule-editor";
 
-// From the rule as the AI copied it to the fields of the editor (AGENTS.md,
+// From the rule as the AI copied it to the fields of the editor (docs/especificacao.md,
 // section 9). Only what the code can read becomes a value; the rest stays
 // empty, or as it was, with a flag. Nothing here is saved: the student checks
 // it and presses "Salvar regra".

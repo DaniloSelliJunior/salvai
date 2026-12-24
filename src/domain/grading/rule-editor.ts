@@ -4,7 +4,7 @@ import { gradeInputText, gradeRangeMessage } from "./grade-text";
 import { type GradingRule, gradingRuleSchema, leafIds } from "./rule";
 import { type GradedAssessment, leafIdOf } from "./to-grades";
 
-// The editor of the grading rule (AGENTS.md, section 7.6), as pure rules:
+// The editor of the grading rule (docs/especificacao.md, section 7.6), as pure rules:
 // the state of the form (fields as typed), what each button does to it, and
 // the way back to a GradingRule with the links between its leaves and the
 // assessments. The rule only knows leaf ids; the assessment points to its

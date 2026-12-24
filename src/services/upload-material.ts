@@ -40,7 +40,7 @@ export type UploadResult =
         | "empty"
         | "too_large"
         | "unsupported_type"
-        // Asked to read a file above 14 MB (AGENTS.md, section 4).
+        // Asked to read a file above 14 MB (docs/especificacao.md, section 4).
         | "too_large_for_ai"
         // Asked to read before accepting the privacy notice: the screen
         // shows it and sends again with acceptAiPrivacy.

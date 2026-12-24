@@ -5,7 +5,7 @@ import { findTermCourse, findUserMaterial } from "./materials";
 import type { Db } from "./open";
 import { aiJobs, assessments, courses, events, materials, scheduleSlots } from "./schema";
 
-// Rename, move and delete a file (AGENTS.md, section 8). Each write is one
+// Rename, move and delete a file (docs/especificacao.md, section 8). Each write is one
 // transaction that checks the owner first.
 
 export function renameMaterial(db: Db, userId: string, materialId: string, name: string): boolean {

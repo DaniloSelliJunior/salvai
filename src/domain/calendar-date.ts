@@ -21,7 +21,7 @@ export function toDayNumber(iso: string): number {
 
 // True for a "YYYY-MM-DD" date that exists. The CHECK in SQLite only looks
 // at the shape and would accept 2026-02-30, so every date goes through this
-// before reaching the database (AGENTS.md, section 4).
+// before reaching the database (docs/especificacao.md, section 4).
 export function isRealDate(value: string): boolean {
   try {
     toDayNumber(value);

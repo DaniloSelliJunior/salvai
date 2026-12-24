@@ -1,5 +1,5 @@
-// Lessons of a term, generated from the schedule slots (AGENTS.md, sections 8
-// and 13, stage 2, step 2). Pure: no database, no clock, no time zone.
+// Lessons of a term, generated from the schedule slots (docs/especificacao.md,
+// section 8). Pure: no database, no clock, no time zone.
 //
 // - A slot repeats every week on its weekday, from its start to its end of
 //   validity, both days included. Empty validity means "the whole term", and

@@ -23,7 +23,7 @@ import { localIsoDate } from "@/domain/current-term";
 import { buildGradesView, nextAssessments } from "@/domain/grading/grades-view";
 
 // "Visão geral" of a course: today first, then a summary of the other tabs,
-// the schedule and the files (AGENTS.md, section 7.4).
+// the schedule and the files (docs/especificacao.md, section 7.4).
 export default async function CoursePage({ params, searchParams }: PageProps<"/terms/[termId]/courses/[courseId]">) {
   const { termId, courseId } = await params;
   const query = await searchParams;

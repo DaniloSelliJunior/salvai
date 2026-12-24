@@ -1,6 +1,6 @@
 "use server";
 
-// Server Functions of "Propor regra com IA", in the rule editor (AGENTS.md,
+// Server Functions of "Propor regra com IA", in the rule editor (docs/especificacao.md,
 // section 7.6). The proposal only fills the form in the browser: saving is
 // saveGradingRuleWithLinksAction, as always.
 

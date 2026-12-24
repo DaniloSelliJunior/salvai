@@ -9,7 +9,7 @@ import { getFileStorage } from "@/storage";
 
 // Starts the AI processor in the background. register() must finish, so the
 // loop runs without await. Changing the processor needs a restart of
-// npm run dev: register() does not run again on reload (AGENTS.md, step 1).
+// npm run dev: register() does not run again on reload (docs/especificacao.md, section 11.3).
 const globalForProcessor = globalThis as unknown as {
   salvaiAiProcessor?: AbortController;
   salvaiAiProcessorWake?: () => void;

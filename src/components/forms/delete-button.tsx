@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 
 // Trash icon in a list row and a confirmation that names what goes away.
 // Neutral colors: terracotta is only for "a problem the user must act on"
-// (AGENTS.md, section 16), and removing is a choice, not a problem. The
+// (docs/especificacao.md, section 16), and removing is a choice, not a problem. The
 // exception is `destructive`.
 export function DeleteButton({
   action,

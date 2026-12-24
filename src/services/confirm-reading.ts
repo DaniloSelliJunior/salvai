@@ -14,7 +14,7 @@ import { CREATE_COURSE, appliedChanges, matchAssessment, readingDraft, slotCours
 import { conflictFlags, newCourseKey, slotTimesOf } from "../domain/schedule-draft";
 import { type AssessmentInput, type SlotInput, assessmentSchema, slotSchema, workloadHoursText } from "../domain/schemas";
 
-// Confirms the review of an AI reading (AGENTS.md, stage 2, step 10). The
+// Confirms the review of an AI reading (docs/especificacao.md, section 7.3.3). The
 // browser sends the items the student kept; nothing in it is trusted. Every
 // value is checked again here with the manual entry rules (assessmentSchema,
 // slotSchema, which go through isRealDate/toDayNumber), the names and

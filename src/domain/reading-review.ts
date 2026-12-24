@@ -14,7 +14,7 @@ import type { SlotTimes } from "./slot-conflict";
 import { type SyllabusDraft, readAssessment, weightsSumFlag } from "./syllabus-draft";
 import { parseWeightText } from "./transcribed-values";
 
-// The review screen of an AI reading (AGENTS.md, stage 2, step 10), as pure
+// The review screen of an AI reading (docs/especificacao.md, section 7.3.3), as pure
 // rules: the state of each item while the student checks it, the [!] marks
 // recomputed after every change (with the same functions as the draft, step
 // 6), what blocks "Confirmar" and what is sent to the server. The server
@@ -217,7 +217,7 @@ export const clearResolutions = (items: SyllabusReviewItem[]): SyllabusReviewIte
   items.map((item) => ({ ...item, resolution: null }));
 
 // `existing`: the assessments of the chosen course. An item with the name of
-// one of them updates it, only in what the student confirms (AGENTS.md,
+// one of them updates it, only in what the student confirms (docs/especificacao.md,
 // section 7.3). `savesCourseData`: this confirmation would save the workload,
 // the professor or the minimum attendance; alone, already something to confirm.
 // `rule`: the grading rule goes with it (reading-rule.ts), with the items it

@@ -17,7 +17,7 @@ export function eventLabel(event: Pick<CalendarEvent, "kind" | "title">, courseN
 
 // An exam or assignment in a day of the month: the same course badge the
 // lessons use, then the name, so two "P1" are told apart without the color
-// (AGENTS.md, section 16). On a phone or tablet the tag takes the whole
+// (docs/especificacao.md, section 16). On a phone or tablet the tag takes the whole
 // width of the cell; the name is cut with an ellipsis, the badge never is.
 export function EventTag({ event, course }: { event: CalendarEvent; course?: { name: string; position: number } }) {
   const label = eventLabel(event, course?.name);

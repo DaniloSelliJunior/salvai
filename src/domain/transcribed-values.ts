@@ -4,7 +4,7 @@ import type { TermPeriod } from "./generate-lessons";
 // Values the AI copies as they are written in the file (times, dates,
 // weights, workload), turned into data only when the text is unambiguous. Anything
 // else stays unrecognized, and the draft marks [!] with the original text in
-// view (AGENTS.md, stage 2, step 6).
+// view (docs/especificacao.md, section 11.2).
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -108,7 +108,7 @@ export type WorkloadReading = { kind: "workload"; hours: number } | { kind: "unr
 
 // The workload of a course in whole hours: "60 h", "60h", "60 horas", "60
 // horas-aula" ("hora/aula" and "h/a" too), with or without "carga horária
-// (total)" before. An hora-aula counts as a full clock hour (AGENTS.md,
+// (total)" before. An hora-aula counts as a full clock hour (docs/especificacao.md,
 // section 9, "Presença"). Credits ("4 créditos"), a bare "60", hours per week
 // and sums ("40 h + 20 h") depend on the rest of the plan: not recognized.
 const WORKLOAD = /^(?:carga\s+hor[áa]ria(?:\s+total)?\s*:?\s*)?(\d{1,4})\s*(?:horas?|hs?)(?:\s*[-\u2010-\u2013/\s]\s*a(?:ulas?)?)?\.?$/i;

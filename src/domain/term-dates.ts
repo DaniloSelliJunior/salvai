@@ -2,7 +2,7 @@ import { fromDayNumber, isRealDate, toDayNumber } from "./calendar-date";
 import type { LostMarks } from "./lost-marks";
 
 // The dates of a term: what looks wrong while they are typed, and what a
-// change of dates does to what is already there (AGENTS.md, section 8). Pure.
+// change of dates does to what is already there (docs/especificacao.md, section 8). Pure.
 
 // The same day `months` later, or the last day of that month (31/12 + 2 = 28/02).
 function addMonths(iso: string, months: number): number {

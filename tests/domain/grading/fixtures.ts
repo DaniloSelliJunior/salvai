@@ -8,7 +8,7 @@ export const grades = (byId: Record<string, number | null>): Grades => ({
 // Attendance with the 75% minimum of ES1.
 export const with75 = (attended: number | null) => ({ attended, minimum: 0.75 });
 
-// The shape of the ES1 rule in AGENTS.md, section 9. The weights are examples:
+// The shape of the ES1 rule in docs/especificacao.md, section 9. The weights are examples:
 // the document records the rules, not the numbers.
 export const es1Rule = gradingRuleSchema.parse({
   version: 1,

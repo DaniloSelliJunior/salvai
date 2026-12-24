@@ -5,7 +5,7 @@ import { type AiJobErrorKind, type AiJobFlow, type AiJobStatus, AI_JOB_ERROR_MAX
 import type { Tx } from "./lessons";
 
 // AI readings (ai_jobs) and the lock that lets a single processor take them
-// (AGENTS.md, stage 2, step 7). Every function is one synchronous transaction.
+// (docs/especificacao.md, section 11.3). Every function is one synchronous transaction.
 
 export const AI_JOBS_LOCK = "ai_jobs";
 

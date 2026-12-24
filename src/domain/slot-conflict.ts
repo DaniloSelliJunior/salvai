@@ -1,7 +1,7 @@
 import { toDayNumber } from "./calendar-date";
 import type { TermPeriod } from "./generate-lessons";
 
-// Conflicting schedule slots (AGENTS.md, section 8): same course, same
+// Conflicting schedule slots (docs/especificacao.md, section 8): same course, same
 // weekday, hours that cross and validities that cross. They are refused on
 // manual entry and marked on the AI review screen (stage 2, step 10);
 // generateLessons() trusts that this check already ran.

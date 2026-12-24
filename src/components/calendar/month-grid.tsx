@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const HEADERS = [1, 2, 3, 4, 5, 6, 7].map((weekday) => weekdayName(weekday).slice(0, 3));
 
-// The month, Monday to Sunday (AGENTS.md, section 7.5). Each day opens its
+// The month, Monday to Sunday (docs/especificacao.md, section 7.5). Each day opens its
 // week. On a phone the lessons show only the badge: the hours need the width.
 export function MonthGrid({
   month,

@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 
 // Synthetic files made in memory, for `npm run ai:check` and
-// `npm run ai:measure` (AGENTS.md, stage 2, steps 11 and 13). No library: a
+// `npm run ai:measure` (docs/especificacao.md, section 11.5). No library: a
 // tiny PDF writer with the 14 standard fonts, and a grayscale PNG writer with
 // a 5x7 pixel font. Nothing here comes from a real person, course or school.
 

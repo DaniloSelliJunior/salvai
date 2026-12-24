@@ -3,7 +3,7 @@ import type { AiProvider, AiRequest } from "./provider";
 import { AiError } from "./provider";
 
 // Provider for MANUAL tests on the author's computer (AI_PROVIDER=fake in
-// .env; AGENTS.md, stage 2, step 10). It never calls a network: it answers
+// .env; docs/especificacao.md, section 11.1). It never calls a network: it answers
 // "Ler horário", "Ler plano" and "Propor regra com IA" with a fixed, synthetic reading that has good
 // items and items with [!], so the review screen can be tried without a real
 // AI. Automated tests use FakeAiProvider (fake-provider.ts), which is scripted.

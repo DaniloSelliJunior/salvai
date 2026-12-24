@@ -7,7 +7,7 @@ import type { AssessmentKind } from "@/domain/schemas";
 import { formatIsoDate, formatPercent, pluralize } from "@/lib/format";
 import { ResolutionChoice } from "./review-parts";
 
-// What an item of the plan is for the chosen course (AGENTS.md, section 7.3):
+// What an item of the plan is for the chosen course (docs/especificacao.md, section 7.3):
 // new, already there (with what the plan changes and, in a conflict, the
 // choice) or equal. Everything comes from matchAssessment().
 

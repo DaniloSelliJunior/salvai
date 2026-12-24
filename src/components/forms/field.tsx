@@ -30,7 +30,7 @@ export function useFormAction(action: Action, onDone?: () => void) {
 
 // Form errors use terracotta ("a problem the user must act on"), always with
 // icon and text; the field itself gets the terracotta border via aria-invalid
-// (AGENTS.md, section 16).
+// (docs/especificacao.md, section 16).
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (

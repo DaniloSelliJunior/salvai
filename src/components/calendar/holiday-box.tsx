@@ -7,7 +7,7 @@ import type { Holiday } from "@/db/calendar";
 import { formatDayMonth, formatIsoDateWithWeekday, holidayName } from "@/lib/format";
 
 // "Feriados e dias sem aula", at the top of the Calendar, in the "sem aula"
-// color (AGENTS.md, section 16): each holiday is a tag with the same edit and
+// color (docs/especificacao.md, section 16): each holiday is a tag with the same edit and
 // remove dialogs as before.
 export function HolidayBox({
   termId,

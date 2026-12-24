@@ -1,7 +1,7 @@
 import { round2 } from "./grading/compute-grades";
 
 // Attendance of a course, counted in hours over the lessons of the schedule
-// (AGENTS.md, section 9). Pure: no database, no clock, never the AI.
+// (docs/especificacao.md, section 9). Pure: no database, no clock, never the AI.
 //
 // Everything is in clock hours. Arriving late is not an absence, so it has no
 // mark. Holidays have no lesson, and "no_class" never changes the workload or

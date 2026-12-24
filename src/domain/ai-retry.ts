@@ -1,4 +1,4 @@
-// What happens to an AI reading after a failed attempt (AGENTS.md, section 11
+// What happens to an AI reading after a failed attempt (docs/especificacao.md, section 11
 // and the state diagram of section 10). Pure: the clock and the randomness
 // come as arguments, so the tests choose them.
 

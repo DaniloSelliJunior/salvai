@@ -1,6 +1,6 @@
 import { type GradingComponent, type GradingRule, leafIds } from "./rule";
 
-// Averages and situation in a course, from the rule and the grades (AGENTS.md,
+// Averages and situation in a course, from the rule and the grades (docs/especificacao.md,
 // section 9). Pure: no database, no clock, and never the AI (principle 3).
 //
 // Limits (passing grade, minimums, the range of the complementary exam) are

@@ -7,7 +7,7 @@ import { applySimulation, simulationVerdict, startSimulation } from "@/domain/gr
 
 // The average only closes when the weights in use reach 100% and, in the
 // default rule, no regular assessment is without a weight. Before that no
-// screen may say "Aprovado" or "Reprovado por nota" (AGENTS.md, section 9).
+// screen may say "Aprovado" or "Reprovado por nota" (docs/especificacao.md, section 9).
 const assessment = (id: string, weight: number | null, grade: number | null = null, values: Partial<ViewAssessment> = {}): ViewAssessment => ({
   id,
   name: id,

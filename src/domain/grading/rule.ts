@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The grading rule of a course, version 1 (AGENTS.md, section 9). Saved as
+// The grading rule of a course, version 1 (docs/especificacao.md, section 9). Saved as
 // JSON in courses.grading_rule and always read through this schema. Weights
 // and attendance are fractions (0.3 = 30%); grades are on the rule's scale.
 //

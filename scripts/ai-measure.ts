@@ -1,4 +1,4 @@
-// npm run ai:measure (AGENTS.md, stage 2, step 13): reads the synthetic files
+// npm run ai:measure (docs/especificacao.md, section 11.5): reads the synthetic files
 // of src/ai/measure-cases.ts with the provider of AI_PROVIDER and compares
 // the result with the answer key. Run by hand by the author: with
 // AI_PROVIDER=gemini it makes REAL calls (one per file) and spends the quota.

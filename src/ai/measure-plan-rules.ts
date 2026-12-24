@@ -10,7 +10,7 @@ import { MEASURE_TERM, hasWords } from "./measure-cases";
 import type { AiFile } from "./provider";
 import { type PdfLine, textPdf } from "./synthetic-files";
 
-// The cases of `npm run ai:measure -- --planos-regra` (AGENTS.md, section 11):
+// The cases of `npm run ai:measure -- --planos-regra` (docs/especificacao.md, section 11):
 // made-up plans, to compare two ways to the same rule with the same answer key:
 // - now: the PDF, and the rule that comes with the reading;
 // - `--antes`: only the text of the rule, without the names of the

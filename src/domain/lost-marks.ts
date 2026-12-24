@@ -21,7 +21,7 @@ export function lostMarksMessage({ lessons, withCorrectedHours }: LostMarks): st
 }
 
 // How many marked lessons stop existing with these slots and holidays
-// (AGENTS.md, section 9). Pure, and the same comparison as syncTermLessonsIn():
+// (docs/especificacao.md, section 9). Pure, and the same comparison as syncTermLessonsIn():
 // a lesson stays while generateLessons() still gives its (slot, date).
 export function countLostMarks(
   marked: readonly MarkedLessonRow[],

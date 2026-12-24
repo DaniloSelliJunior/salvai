@@ -28,7 +28,7 @@ const SITUATION: Record<
 const SUMMARY =
   "inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden";
 
-// The "Presença" tab of a course (AGENTS.md, section 7.6): how much of the
+// The "Presença" tab of a course (docs/especificacao.md, section 7.6): how much of the
 // limit is used and one mark per lesson.
 export function AttendanceCard({
   view,

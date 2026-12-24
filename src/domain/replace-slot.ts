@@ -2,8 +2,8 @@ import { fromDayNumber, toDayNumber } from "./calendar-date";
 import { generateLessons, type ScheduleSlotInput, type TermPeriod } from "./generate-lessons";
 import { describeSlot, findSlotConflict } from "./slot-conflict";
 
-// Changing a class from a date on (AGENTS.md, section 8, and stage 2, step
-// 12). One slot becomes two: the old one valid until the day before, the new
+// Changing a class from a date on (docs/especificacao.md, sections 8
+// and 8.3). One slot becomes two: the old one valid until the day before, the new
 // one valid from that date. So the day of the change has only the new lesson.
 // Pure: the database write (replaceSlotFrom) and the preview in the dialog
 // both use it, so the screen never promises something else.

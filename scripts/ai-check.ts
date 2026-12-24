@@ -1,5 +1,4 @@
-// npm run ai:check: two REAL calls to Gemini for each flow (AGENTS.md, stage 2,
-// step 11), run by hand by the author. It reads GEMINI_API_KEY and
+// npm run ai:check: two REAL calls to Gemini for each flow (docs/especificacao.md, section 11.5), run by hand by the author. It reads GEMINI_API_KEY and
 // GEMINI_MODEL from the environment, from .env.local or from .env, in the
 // same order as Next (the environment wins, then .env.local, then .env).
 // It prints OK or the kind of error, with the provider's explanation of a

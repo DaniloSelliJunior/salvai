@@ -3,7 +3,7 @@ import { parseScheduleResponse, requestSchedule } from "./schedule";
 import { parseSyllabusResponse, requestSyllabus } from "./syllabus";
 import { grayPng, textPdf } from "./synthetic-files";
 
-// `npm run ai:check` (AGENTS.md, stage 2, step 11): two real calls per
+// `npm run ai:check` (docs/especificacao.md, section 11.5): two real calls per
 // flow (with our JSON Schema, and a control without it), with tiny synthetic files made in memory, to check the key, the model and
 // that Gemini accepts our JSON Schema. It prints "OK" or the kind of the
 // error with the provider's explanation (AiError.detail, cut and without

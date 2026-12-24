@@ -44,7 +44,7 @@ export async function GET(
       // The type detected from the bytes at upload, never guessed again.
       "Content-Type": material.mimeType,
       // No Content-Length: Next.js drops it from route responses and sends
-      // the stream in chunks (see AGENTS.md, stage 1, step 5).
+      // the stream in chunks (see docs/especificacao.md, section 8.5).
       // Show in the browser instead of downloading, with the original name.
       "Content-Disposition": inlineContentDisposition(material.originalName),
       // Do not let the browser guess another type (e.g. treat it as HTML).

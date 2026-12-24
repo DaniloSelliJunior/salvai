@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 // The second step of a dialog whose change would erase attendance marks
-// or corrected hours (AGENTS.md, section 9): the server changed nothing and
+// or corrected hours (docs/especificacao.md, section 9): the server changed nothing and
 // said how many. The same dialog then shows this title, true for both cases,
 // the server's sentence and two buttons.
 export const LOST_MARKS_TITLE = "Apagar registros de aulas?";

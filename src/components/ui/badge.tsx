@@ -19,7 +19,7 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-link underline-offset-4 hover:underline",
-        // Salvaí: one meaning per color (AGENTS.md, section 16).
+        // Salvaí: one meaning per color (docs/especificacao.md, section 16).
         ok: "bg-ok-soft text-ok", // confirmed
         source: "bg-link-soft text-link [a]:hover:underline", // source, link
         neutral: "border-border-strong/50 bg-border-strong/10 text-foreground", // a fact, nothing to do

@@ -19,7 +19,7 @@ import { type ProposalFlags, type RuleProposal, proposalToEditor } from "./gradi
 import { type ExistingAssessment, type ReviewedAssessment, type SyllabusReview, itemsToConfirm } from "./reading-review";
 import type { SyllabusDraft } from "./syllabus-draft";
 
-// "Como a média é calculada", in the review of a plan (AGENTS.md, section
+// "Como a média é calculada", in the review of a plan (docs/especificacao.md, section
 // 7.3): the rule that came with the reading, as pure rules. It is the state of
 // the rule editor, over assessments that are not saved yet: one of the reading
 // is known by the key of its item ("a0"), and one only the course has by its

@@ -7,7 +7,7 @@ import type { ViewAssessment } from "@/domain/grading/grades-view";
 import { formatIsoDateWithWeekday, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-// The next assessments with a date, on the overview of a course (AGENTS.md,
+// The next assessments with a date, on the overview of a course (docs/especificacao.md,
 // section 7.4), with the same tag they have in the calendar.
 export function NextAssessments({
   assessments,

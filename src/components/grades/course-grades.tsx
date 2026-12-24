@@ -21,7 +21,7 @@ export function weightSummary(assessments: readonly { weight: number | null }[])
   return `Os pesos somam ${formatPercent(Math.round(total * 1000) / 1000)}.`;
 }
 
-// The content of the "Notas" screen of a course (AGENTS.md, section 7.6).
+// The content of the "Notas" screen of a course (docs/especificacao.md, section 7.6).
 export function CourseGrades({
   courseId,
   gradesHref,

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 // `pose`: "apontando" when there is something to do here (the default),
 // "estudando" for files. `compact` drops Toni and shrinks the box, for the
 // smaller sections of a page (schedule, assessments, holidays) and wherever
-// the screen already shows a Toni: one per screen (AGENTS.md, section 16).
+// the screen already shows a Toni: one per screen (docs/especificacao.md, section 16).
 export function EmptyState({
   title,
   description,

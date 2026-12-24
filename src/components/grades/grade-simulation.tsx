@@ -13,7 +13,7 @@ import { type GradesSummary as Summary, type ViewAssessment, buildGradesView } f
 import type { GradingRule } from "@/domain/grading/rule";
 import { type Simulation, applySimulation, simulationVerdict, startSimulation } from "@/domain/grading/simulation";
 
-// "Simular nota" (AGENTS.md, section 7.6): the student tries the grades they
+// "Simular nota" (docs/especificacao.md, section 7.6): the student tries the grades they
 // do not have yet. Everything stays in this component and goes away on
 // leaving; no Server Function is reachable from the simulation.
 export function GradeSimulation({

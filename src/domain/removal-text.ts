@@ -1,4 +1,4 @@
-// What the questions before deleting say (AGENTS.md, section 8): what goes
+// What the questions before deleting say (docs/especificacao.md, section 8): what goes
 // away, what stays, in the right number. Pure.
 
 import type { ReadingStatus } from "./ai-reading";

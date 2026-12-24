@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-// Toni, the mascot illustration (AGENTS.md, section 16). One pose per screen,
+// Toni, the mascot illustration (docs/especificacao.md, section 16). One pose per screen,
 // never two Tonis on the same screen. The files are WebP with a transparent
 // background, 800 px on the longer side: portrait, except "tonto" (landscape).
 // Its brown tones stay inside the illustration, never in the interface.

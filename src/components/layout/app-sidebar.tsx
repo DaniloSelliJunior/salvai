@@ -30,7 +30,7 @@ type CourseOption = { id: string; name: string };
 
 // Graphite menu (version C), items with the stepped style: tall, rounded, with an
 // icon tile. The active item is a light box with a yellow border: on the dark
-// menu, yellow is the "you are here" marker (AGENTS.md, section 16).
+// menu, yellow is the "you are here" marker (docs/especificacao.md, section 16).
 const NAV_ITEM =
   "h-auto min-h-12 gap-3 rounded-[14px] border-2 border-transparent px-2.5 py-1.5 font-display text-[15px] font-bold text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-active:border-sidebar-primary data-active:bg-sidebar-accent data-active:font-bold data-active:text-sidebar-accent-foreground data-active:hover:bg-sidebar-accent";
 

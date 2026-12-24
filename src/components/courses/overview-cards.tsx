@@ -8,7 +8,7 @@ import type { GradesSummary } from "@/domain/grading/grades-view";
 import { GRADE_STATUS_LABELS } from "@/domain/grading/status-labels";
 import { cn } from "@/lib/utils";
 
-// The two cards side by side on the overview of a course (AGENTS.md, section
+// The two cards side by side on the overview of a course (docs/especificacao.md, section
 // 7.4). They only repeat, shorter, what the "Notas" and "Presença" tabs show:
 // the same numbers and sentences, nothing calculated here.
 

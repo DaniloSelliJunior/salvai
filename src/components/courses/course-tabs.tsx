@@ -7,7 +7,7 @@ import { Calculator, CalendarCheck, Check, LayoutDashboard } from "lucide-react"
 import { choiceStyle } from "@/components/forms/choice-style";
 
 // Only the tabs that exist: the future ones show up when they are built
-// (AGENTS.md, section 7.4).
+// (docs/especificacao.md, section 7.4).
 const TABS = [
   { path: "", text: "Visão geral", Icon: LayoutDashboard },
   { path: "/grades", text: "Notas", Icon: Calculator },

@@ -14,7 +14,7 @@ export type RetryResult =
   // The material has another reading open (index ai_jobs_one_open_per_material).
   | { ok: false; reason: "already_open" };
 
-// "Tentar de novo" (AGENTS.md, stage 2, step 11): a failed reading goes back
+// "Tentar de novo" (docs/especificacao.md, section 7.3.2): a failed reading goes back
 // to "Na fila" with the attempts and the error cleared, as if just asked,
 // and the processor is woken. One immediate transaction, and only from
 // "failed": the same job is reused, so the queue never gets a duplicate.

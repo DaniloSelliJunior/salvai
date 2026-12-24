@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 // One option of a group where a single one is chosen (attendance mark, week
 // or month, what to do with a file): white with a firm border, or blue when
-// chosen (AGENTS.md, section 16). The caller adds the Check icon to the
+// chosen (docs/especificacao.md, section 16). The caller adds the Check icon to the
 // chosen one, so the color never says it alone.
 export function choiceStyle(chosen: boolean, className?: string) {
   return cn(

@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { assessmentKinds } from "../domain/schemas";
 
-// Conventions (AGENTS.md, section 4):
+// Conventions (docs/especificacao.md, section 4):
 // - IDs are UUID text, generated in code.
 // - Calendar dates (no time) are "YYYY-MM-DD" text.
 // - Instants are integers with milliseconds since the epoch (UTC).
@@ -49,7 +49,7 @@ export const users = sqliteTable("users", {
   name: text().notNull(),
   // Optional until login exists (stage 10).
   email: text(),
-  // When the user accepted the privacy notice of the free AI tier (AGENTS.md,
+  // When the user accepted the privacy notice of the free AI tier (docs/especificacao.md,
   // section 4). Empty until the first reading; asked once per user.
   aiPrivacyAcceptedAt: integer({ mode: "timestamp_ms" }),
   createdAt: createdAt(),
@@ -86,7 +86,7 @@ export const courses = sqliteTable(
     nameKey: text().notNull(),
     professor: text(),
     createdAt: createdAt(),
-    // Stage 3 (AGENTS.md, section 9). All empty until the student fills them
+    // Stage 3 (docs/especificacao.md, section 9). All empty until the student fills them
     // in or a plan is confirmed. Workload in clock hours; minimum attendance
     // as a fraction (0.75 = 75%).
     workloadHours: integer(),
@@ -110,7 +110,7 @@ export const courses = sqliteTable(
 );
 
 // A material only records the file. What the AI read from it, and the state
-// of that reading, lives in ai_jobs (AGENTS.md, section 8).
+// of that reading, lives in ai_jobs (docs/especificacao.md, section 8).
 export const materials = sqliteTable(
   "materials",
   {
@@ -147,7 +147,7 @@ export const materials = sqliteTable(
   ],
 );
 
-// One weekly class of a course (AGENTS.md, section 8). A schedule change from
+// One weekly class of a course (docs/especificacao.md, section 8). A schedule change from
 // a date is two rows: the old one valid until the day before, the new one
 // valid from the date. Overlapping slots of the same course are refused by the
 // form validation, not here: generateLessons() does not fix duplicates.
@@ -199,7 +199,7 @@ export const scheduleSlots = sqliteTable(
   ],
 );
 
-// What the student marked for a lesson (AGENTS.md, section 9, "Presença").
+// What the student marked for a lesson (docs/especificacao.md, section 9, "Presença").
 // Empty = not marked yet. "no_class": the class did not happen.
 export const attendanceMarks = ["attended", "absent", "partial", "no_class"] as const;
 
@@ -368,7 +368,7 @@ export const assessments = sqliteTable(
   ],
 );
 
-// AI reading of a material (AGENTS.md, section 10, "Estados da leitura da IA").
+// AI reading of a material (docs/especificacao.md, section 10, "Estados da leitura da IA").
 export const aiJobFlows = ["schedule", "syllabus"] as const;
 export type AiJobFlow = (typeof aiJobFlows)[number];
 

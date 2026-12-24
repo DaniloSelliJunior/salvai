@@ -7,7 +7,7 @@ import {
   type AiRequest,
 } from "./provider";
 
-// The real provider (AGENTS.md, section 4 and stage 2, step 11): Gemini,
+// The real provider (docs/especificacao.md, sections 4 and 11.4): Gemini,
 // through the Interactions API of the official SDK (@google/genai), with the
 // text, or the file embedded in the request (never the Files API; the 14 MB limit is
 // checked before). It only sends and returns the text: our code parses it

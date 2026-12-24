@@ -179,7 +179,7 @@ export function replaceSlotFrom(
   );
 }
 
-// Removes the slot and, first, its lessons (AGENTS.md, section 8). From
+// Removes the slot and, first, its lessons (docs/especificacao.md, section 8). From
 // stage 4 on, a lesson with material blocks this with a clear error.
 export function deleteScheduleSlot(
   db: Db,

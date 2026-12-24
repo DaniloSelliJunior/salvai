@@ -4,7 +4,7 @@ import type { Tx } from "./lessons";
 import type { Db } from "./open";
 import { type attendanceMarks, courses, lessons, scheduleSlots, terms } from "./schema";
 
-// The attendance mark and the corrected length of one lesson (AGENTS.md,
+// The attendance mark and the corrected length of one lesson (docs/especificacao.md,
 // section 9). Each write checks the owner in its own transaction.
 
 export type AttendanceMark = (typeof attendanceMarks)[number];

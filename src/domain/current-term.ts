@@ -1,4 +1,4 @@
-// Which term the app opens by default (AGENTS.md, section 7, "Semestre atual"):
+// Which term the app opens by default (docs/especificacao.md, section 7, "Semestre atual"):
 // 1. the term whose period contains today;
 // 2. if several do (overlap is allowed), the one that started last;
 // 3. if none does, the one that started last among all.

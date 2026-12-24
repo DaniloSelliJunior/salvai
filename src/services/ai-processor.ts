@@ -37,7 +37,7 @@ import { buildScheduleDraft } from "@/domain/schedule-draft";
 import { buildSyllabusDraft } from "@/domain/syllabus-draft";
 import { FileNotFoundError, type FileStorage } from "@/storage/file-storage";
 
-// The AI reading processor (AGENTS.md, stage 2, step 7): one reading at a
+// The AI reading processor (docs/especificacao.md, section 11.3): one reading at a
 // time, and one processor only, thanks to the lock in the database. It never
 // logs the file content or the AI answer: only ids, flows, error kinds and,
 // for an answer out of the format, which fields failed (never what they had).

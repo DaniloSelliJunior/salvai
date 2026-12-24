@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-// Privacy notice of the free AI tier (AGENTS.md, section 4), before the first
+// Privacy notice of the free AI tier (docs/especificacao.md, section 4), before the first
 // thing sent to it: a file to read or the text of the grading rule, with the
 // names and kinds of the assessments.
 export function AiPrivacyDialog({

@@ -40,7 +40,7 @@ const CLOSED: Record<"completed" | "discarded", string> = {
   discarded: "Esta leitura foi descartada. O arquivo continua na lista.",
 };
 
-// Review of an AI reading (AGENTS.md, section 7.3 and stage 2, step 10):
+// Review of an AI reading (docs/especificacao.md, sections 7.3 and 7.3.3):
 // the file on the left, what the AI read on the right. Nothing is saved
 // until "Confirmar".
 export default async function ReadingReviewPage({ params }: PageProps<"/terms/[termId]/readings/[jobId]">) {

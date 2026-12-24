@@ -6,7 +6,7 @@ import type { Db } from "./open";
 import { assessments, courses, events, lessons, materials, scheduleSlots } from "./schema";
 import { findUserCourse, save } from "./terms";
 
-// Edit and delete a course (AGENTS.md, section 8). Each write is one
+// Edit and delete a course (docs/especificacao.md, section 8). Each write is one
 // transaction that checks the owner first.
 
 export function updateCourse(db: Db, userId: string, courseId: string, input: CourseInput) {

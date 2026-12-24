@@ -1,6 +1,6 @@
 // The [!] marks of the review screen. Always set by the code from what the
 // AI returned, never by the AI itself: its own confidence is not reliable
-// (AGENTS.md, section 7.3).
+// (docs/especificacao.md, section 7.3).
 
 export type DraftFlagCode =
   // schedule

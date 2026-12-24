@@ -8,7 +8,7 @@ export type CancelResult =
   // Already read, failed or cancelled: nothing changes, the page shows it.
   | { ok: false; reason: "not_active" };
 
-// "Cancelar leitura" (AGENTS.md, stage 2, step 11): a reading in the queue or
+// "Cancelar leitura" (docs/especificacao.md, section 11.3): a reading in the queue or
 // running becomes "discarded", and the file stays. The database comes first:
 // from then on no answer can be saved for it (finishAiJob() only writes a
 // "running" reading). Then the call on its way, if any, is let go, so the

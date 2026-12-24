@@ -4,7 +4,7 @@ import { type AttendanceInput, round2 } from "./grading/compute-grades";
 import { ATTENDANCE_LABELS, type AttendanceSituation } from "./grading/status-labels";
 import { weekdayName } from "./slot-conflict";
 
-// What the "Presença" card shows (AGENTS.md, section 7.6), from the lessons
+// What the "Presença" card shows (docs/especificacao.md, section 7.6), from the lessons
 // and attendanceSummary(). Pure: no number is calculated here a second time,
 // they only become rows and sentences.
 

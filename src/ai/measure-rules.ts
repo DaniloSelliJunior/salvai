@@ -4,7 +4,7 @@ import { nameKey } from "@/domain/name-key";
 import type { GradingRuleResponse } from "./grading-rule";
 import type { CaseResult, Category, Check } from "./measure";
 
-// The cases of `npm run ai:measure -- --regras` (AGENTS.md, stage 3, step 10):
+// The cases of `npm run ai:measure -- --regras` (docs/especificacao.md, section 11):
 // made-up texts of a grading rule, with the answer key next to each one. Only
 // text goes to the AI, as in "Propor regra com IA". Kept behind the option so
 // the usual ai:measure does not spend more calls of the day.

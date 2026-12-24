@@ -17,7 +17,7 @@ const name = (what: string, max: number) =>
     .max(max, { error: `O nome ${what} pode ter até ${max} caracteres.` });
 
 // Every calendar date passes through toDayNumber() before reaching the
-// database (AGENTS.md, section 4): see isRealDate() in calendar-date.ts.
+// database (docs/especificacao.md, section 4): see isRealDate() in calendar-date.ts.
 export { isRealDate };
 
 const isoDate = (label: string) => {
@@ -169,7 +169,7 @@ export const assessmentKinds = ["exam", "assignment"] as const;
 export type AssessmentKind = (typeof assessmentKinds)[number];
 
 // Weight typed as a percentage ("30" or "30,5"), stored as a fraction (0.3),
-// the same unit as the grading rule (AGENTS.md, section 9). Empty = unknown.
+// the same unit as the grading rule (docs/especificacao.md, section 9). Empty = unknown.
 const weightPercent = z
   .string()
   .trim()

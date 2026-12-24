@@ -19,7 +19,7 @@ import { localIsoDate } from "@/domain/current-term";
 import { groupByWeek } from "@/domain/week-agenda";
 import { formatPeriod } from "@/lib/format";
 
-// The term calendar (AGENTS.md, section 7.5): holidays on top, then a week as
+// The term calendar (docs/especificacao.md, section 7.5): holidays on top, then a week as
 // a table or a month as a grid. The view and the date come from the URL.
 export default async function CalendarPage({ params, searchParams }: PageProps<"/terms/[termId]/calendar">) {
   const { termId } = await params;

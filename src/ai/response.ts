@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Turns the model's text into checked data. Broken JSON and JSON outside the
 // schema are both "resposta fora do formato": the queue tries once more and
-// then opens the manual entry (AGENTS.md, section 11).
+// then opens the manual entry (docs/especificacao.md, section 11).
 
 export type ParsedResponse<T> =
   | { ok: true; data: T }

@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Identidade visual do Salvaí (AGENTS.md, "Identidade visual e layout").
+ * Identidade visual do Salvaí (docs/especificacao.md, "Identidade visual e layout").
  * Tokens copiados de visual-identity-guide/src/styles.css, com o menu claro.
  * Cada cor tem um único significado; as cores do Toni ficam só nas
  * ilustrações, por isso não existem aqui.

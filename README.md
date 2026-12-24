@@ -260,5 +260,5 @@ Roteiros à mão, detalhes do `ai:check` e do `ai:measure` e a lista de modelos:
 <p align="center">
   <img src="public/brand/mascote/toni-acenando.webp" alt="" width="110"><br>
   Feito por <a href="https://github.com/DaniloSelliJunior">Danilo Selli Junior</a>, estudante de Ciência da Computação na UFSCar.<br>
-  <a href="https://www.linkedin.com/in/danilo-selli-1006aa38b/">LinkedIn</a> · <a href="AGENTS.md">Especificação completa</a>
+  <a href="https://www.linkedin.com/in/danilo-selli-1006aa38b/">LinkedIn</a> · <a href="docs/especificacao.md">Especificação completa</a>
 </p>

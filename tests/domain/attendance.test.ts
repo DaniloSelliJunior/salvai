@@ -21,7 +21,7 @@ describe("lessonHours", () => {
 });
 
 describe("attendanceSummary", () => {
-  it("the example of AGENTS.md: 60 h and 75% give 15 h, 3 absences of 4 h", () => {
+  it("the example of docs/especificacao.md: 60 h and 75% give 15 h, 3 absences of 4 h", () => {
     expect(course(lessons(15, null))).toEqual({
       known: true,
       unmarkedPastLessons: 15,

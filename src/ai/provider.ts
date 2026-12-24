@@ -1,4 +1,4 @@
-// The AI provider behind an interface (AGENTS.md, section 4): Gemini today,
+// The AI provider behind an interface (docs/especificacao.md, section 4): Gemini today,
 // another one tomorrow, a fake one in the tests. The provider only sends the
 // file, or a text, and returns the raw text; parsing the JSON and checking it with Zod is
 // our code's job (src/ai/response.ts), so every provider is checked the same way.
@@ -18,7 +18,7 @@ export type AiCall = AiInput & {
   // of `npm run ai:check` leaves it out.
   responseSchema?: Record<string, unknown>;
   // Told about each model the provider tries in this call, and how it went
-  // (AGENTS.md, stage 2, step 15): the server log and the manual scripts say
+  // (docs/especificacao.md, section 4): the server log and the manual scripts say
   // which model answered. Only the model's name and an HTTP status, never
   // the file or the answer. Providers with a single model may not call it.
   onAttempt?: (attempt: AiModelAttempt) => void;

@@ -4,7 +4,7 @@ import { leafNames } from "./compute-grades";
 import type { GradingRule } from "./rule";
 import { leafIdOf } from "./to-grades";
 
-// "Simular nota" (AGENTS.md, sections 7.6 and 9): which grades the student
+// "Simular nota" (docs/especificacao.md, sections 7.6 and 9): which grades the student
 // can try, and how what was typed becomes the list buildGradesView() takes.
 // Pure, runs in the browser and never saves. No average is computed here.
 

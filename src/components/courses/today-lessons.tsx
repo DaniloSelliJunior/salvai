@@ -8,7 +8,7 @@ import { SectionTitle } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import type { LessonRow, TodayView } from "@/domain/attendance-view";
 
-// "Aula de hoje", first card of the overview (AGENTS.md, section 7.4): only
+// "Aula de hoje", first card of the overview (docs/especificacao.md, section 7.4): only
 // the lessons of today are marked here; the others are in the "Presença" tab.
 export function TodayLessons({ view, attendanceHref }: { view: TodayView; attendanceHref: string }) {
   const { lessons, next, unmarkedText } = view;

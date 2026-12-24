@@ -6,7 +6,7 @@ import { StayDialog } from "@/components/forms/stay-dialog";
 import { onFirstPopState } from "@/lib/first-popstate";
 
 // "Sair sem salvar?" on a screen that keeps what the student typed only in
-// memory (AGENTS.md, sections 7.3 and 7.6). One listener on the window covers
+// memory (docs/especificacao.md, sections 7.3 and 7.6). One listener on the window covers
 // every link of the page (menu, tabs, "Cancelar"), so no link needs to know
 // about this. Next's own suggestion, a wrapper around each <Link>, would
 // have to be remembered on every new link, and does not see the Back button.

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { pluralize } from "@/lib/format";
 
 // The lessons before today without a mark, all marked "Fui" in one click
-// (AGENTS.md, section 7.6). `lessonIds` are the ones on screen: the server
+// (docs/especificacao.md, section 7.6). `lessonIds` are the ones on screen: the server
 // marks those and no other. Stays mounted once they are marked, to say what
 // happened where the button was.
 export function MarkAllAttended({ courseId, lessonIds }: { courseId: string; lessonIds: string[] }) {
