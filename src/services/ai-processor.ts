@@ -20,6 +20,7 @@ import {
   finishAiJob,
   nextAiJobDueAt,
   releaseAiJobsLock,
+  wasCancelled,
 } from "@/db/ai-jobs";
 import type { Db } from "@/db/open";
 import { courses, materials, scheduleSlots, terms } from "@/db/schema";
@@ -60,7 +61,7 @@ export type ProcessorDeps = {
 export const DEFAULT_LOCK_TTL_MS = 5 * 60_000;
 export const DEFAULT_IDLE_MS = 10_000;
 
-export type StepResult = "locked" | "idle" | "processed" | "lost_lock" | "save_failed";
+export type StepResult = "locked" | "idle" | "processed" | "cancelled" | "lost_lock" | "save_failed";
 
 export function createAiProcessor(deps: ProcessorDeps) {
   const lockTtlMs = deps.lockTtlMs ?? DEFAULT_LOCK_TTL_MS;
@@ -82,6 +83,14 @@ export function createAiProcessor(deps: ProcessorDeps) {
     return lock.held;
   };
 
+  // cancel() lets go of the call of the reading that is running, if it is this
+  // one: the connection closes and the loop goes on to the next reading. The
+  // database already says it is cancelled (src/services/cancel-reading.ts).
+  let current: { jobId: string; controller: AbortController } | null = null;
+  function cancel(jobId: string) {
+    if (current?.jobId === jobId) current.controller.abort();
+  }
+
   // At most one reading. Exported for the tests, which drive it step by step.
   async function step(): Promise<StepResult> {
     // Also puts back in the queue a reading of ours whose result was not saved.
@@ -90,13 +99,17 @@ export function createAiProcessor(deps: ProcessorDeps) {
     if (!job) return "idle";
 
     let outcome: JobOutcome;
+    const controller = new AbortController();
+    current = { jobId: job.id, controller };
     try {
-      outcome = await runJob(job);
+      outcome = await runJob(job, controller.signal);
     } catch (error) {
       // A bug in our code or a database error: no retry, manual entry.
       // Only the error name goes to the log (a message could quote content).
       deps.log(`Processador de IA: erro inesperado na leitura ${job.id} (${(error as Error)?.name ?? "erro"}).`);
       outcome = failure(job, "permanent", "Erro inesperado ao processar a leitura.");
+    } finally {
+      current = null;
     }
 
     // Renew before saving: a reading slower than expected must not lose the
@@ -109,6 +122,10 @@ export function createAiProcessor(deps: ProcessorDeps) {
       // Still "running": the next step counts the attempt and requeues it.
       deps.log(`Processador de IA: o resultado da leitura ${job.id} não pôde ser gravado (${(error as Error)?.name ?? "erro"}).`);
       return "save_failed";
+    }
+    if (!saved && wasCancelled(deps.db, job.id)) {
+      deps.log(`Processador de IA: leitura ${job.id} (${job.flow}) cancelada; nada foi gravado.`);
+      return "cancelled";
     }
     if (!saved) {
       deps.log(`Processador de IA: leitura ${job.id} descartada; outro processador assumiu a trava.`);
@@ -131,7 +148,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
     return failure(job, "invalid_response");
   }
 
-  async function runJob(job: ClaimedJob): Promise<JobOutcome> {
+  async function runJob(job: ClaimedJob, cancelled: AbortSignal): Promise<JobOutcome> {
     if (job.sizeBytes > AI_MAX_FILE_BYTES) {
       return failure(job, "permanent", TOO_LARGE_FOR_AI_MESSAGE);
     }
@@ -160,8 +177,8 @@ export function createAiProcessor(deps: ProcessorDeps) {
     try {
       text =
         job.flow === "schedule"
-          ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs, onAttempt })
-          : await requestSyllabus(deps.provider, { file, timeoutMs, onAttempt });
+          ? await requestSchedule(deps.provider, { file, courseNames: termCourses.map((c) => c.name), timeoutMs, onAttempt, cancelled })
+          : await requestSyllabus(deps.provider, { file, timeoutMs, onAttempt, cancelled });
     } catch (error) {
       if (error instanceof AiNotConfiguredError) return failure(job, "permanent", NOT_CONFIGURED_MESSAGE);
       if (error instanceof AiKeyRejectedError) return failure(job, "permanent", KEY_REJECTED_MESSAGE);
@@ -227,7 +244,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
       let wait = idleMs;
       try {
         const result = await step();
-        if (result === "processed" || result === "lost_lock") continue;
+        if (result === "processed" || result === "cancelled" || result === "lost_lock") continue;
         if (result === "locked") wait = Math.min(idleMs * 3, lockTtlMs);
         if (result === "idle") {
           const due = nextAiJobDueAt(deps.db);
@@ -245,7 +262,7 @@ export function createAiProcessor(deps: ProcessorDeps) {
     deps.log("Processador de IA parado.");
   }
 
-  return { step, run, wake };
+  return { step, run, wake, cancel };
 }
 
 async function readAll(storage: FileStorage, id: string): Promise<Uint8Array> {

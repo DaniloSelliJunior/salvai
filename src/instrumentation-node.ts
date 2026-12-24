@@ -13,6 +13,7 @@ import { getFileStorage } from "@/storage";
 const globalForProcessor = globalThis as unknown as {
   salvaiAiProcessor?: AbortController;
   salvaiAiProcessorWake?: () => void;
+  salvaiAiProcessorCancel?: (jobId: string) => void;
 };
 
 export function startAiProcessor() {
@@ -55,12 +56,14 @@ export function startAiProcessor() {
       random: Math.random,
       log: (message) => console.log(message),
     });
-    // Called by src/services/ai-wake.ts after a reading is created. Kept on
+    // Called by src/services/ai-wake.ts when a reading is created or cancelled. Kept on
     // globalThis because the route and this file are compiled into different
     // bundles that do not share module state.
     globalForProcessor.salvaiAiProcessorWake = processor.wake;
+    globalForProcessor.salvaiAiProcessorCancel = processor.cancel;
     await processor.run(controller.signal);
     globalForProcessor.salvaiAiProcessorWake = undefined;
+    globalForProcessor.salvaiAiProcessorCancel = undefined;
   })().catch((error) => {
     console.error(`Processador de IA parou (${(error as Error)?.name ?? "erro"}).`);
     globalForProcessor.salvaiAiProcessor = undefined;

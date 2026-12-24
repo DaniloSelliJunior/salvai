@@ -22,10 +22,12 @@ export type AiCall = AiInput & {
   // which model answered. Only the model's name and an HTTP status, never
   // the file or the answer. Providers with a single model may not call it.
   onAttempt?: (attempt: AiModelAttempt) => void;
+  // Aborted by the caller: "Cancelar leitura".
+  cancelled?: AbortSignal;
 };
 
 export type AiRequest = AiCall & {
-  signal: AbortSignal; // aborted when the time limit runs out
+  signal: AbortSignal; // aborted when the time limit runs out or the student cancels
 };
 
 export type AiModelAttempt = {
@@ -126,20 +128,30 @@ export class AiDailyLimitError extends AiError {
   }
 }
 
+// The student gave up on the reading. Never counts as an attempt.
+export class AiCancelledError extends AiError {
+  constructor() {
+    super("permanent", "O pedido à IA foi cancelado.");
+    this.name = "AiCancelledError";
+  }
+}
+
 export const DEFAULT_AI_TIMEOUT_MS = 120_000;
 
 // Calls the provider with a time limit. When it runs out, the request is
 // aborted and the call fails as a network error (it counts as an attempt).
 // The race also covers a provider that ignores the signal: the call never
-// waits longer than the limit.
+// waits longer than the limit. A cancelled request ends the same way, at
+// once; cancelled before the call, the provider is not even called.
 export async function callAi(
   provider: AiProvider,
-  request: AiCall,
+  { cancelled, ...request }: AiCall,
   timeoutMs: number = DEFAULT_AI_TIMEOUT_MS,
 ): Promise<string> {
   // The type already says so; this is for a value that got around it.
   if ((request.file === undefined) === (request.text === undefined))
     throw new AiError("permanent", "O pedido à IA precisa de um arquivo ou de um texto, só um dos dois.");
+  if (cancelled?.aborted) throw new AiCancelledError();
   const controller = new AbortController();
   const timedOut = () => new AiError("network", `O provedor de IA não respondeu em ${Math.round(timeoutMs / 1000)} s.`);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -149,10 +161,19 @@ export async function callAi(
       reject(timedOut());
     }, timeoutMs);
   });
+  let onCancel: (() => void) | undefined;
+  const cancellation = new Promise<never>((_, reject) => {
+    onCancel = () => {
+      controller.abort();
+      reject(new AiCancelledError());
+    };
+    cancelled?.addEventListener("abort", onCancel, { once: true });
+  });
 
   try {
-    return await Promise.race([provider.generate({ ...request, signal: controller.signal }), timeout]);
+    return await Promise.race([provider.generate({ ...request, signal: controller.signal }), timeout, cancellation]);
   } catch (error) {
+    if (cancelled?.aborted) throw new AiCancelledError();
     if (controller.signal.aborted) throw timedOut();
     if (error instanceof AiError) throw error;
     // A provider must fail with AiError. Anything else is a bug in our code,
@@ -160,5 +181,6 @@ export async function callAi(
     throw new AiError("permanent", "Erro inesperado ao chamar o provedor de IA.", { cause: error });
   } finally {
     clearTimeout(timer);
+    if (onCancel) cancelled?.removeEventListener("abort", onCancel);
   }
 }

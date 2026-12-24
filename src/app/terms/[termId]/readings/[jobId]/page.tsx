@@ -85,7 +85,7 @@ export default async function ReadingReviewPage({ params }: PageProps<"/terms/[t
       <>
         <PageHeader title="Revisar leitura" description={description} />
         <PageBody>
-          <ReadingWaitCard fileName={material.originalName} wait={readingWait(job, requestTime(), MAX_ATTEMPTS)} back={back} />
+          <ReadingWaitCard jobId={job.id} fileName={material.originalName} wait={readingWait(job, requestTime(), MAX_ATTEMPTS)} back={back} />
         </PageBody>
       </>
     );

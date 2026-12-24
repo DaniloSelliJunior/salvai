@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Clock, LoaderCircle, PencilLine, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { dismissReadingAction, retryReadingAction } from "@/actions/readings";
+import { cancelReadingAction, dismissReadingAction, retryReadingAction } from "@/actions/readings";
 import { manualEntryHref } from "@/components/materials/material-list";
 import { ReadingAutoRefresh } from "@/components/materials/reading-auto-refresh";
 import { Toni } from "@/components/brand/toni";
@@ -41,7 +41,17 @@ function BackLink({ back }: { back: Back }) {
 // Reading now, or waiting for the next attempt. Refreshes every 3 s while it
 // shows: when the state changes, the page renders something else and the
 // refresh stops with it.
-export function ReadingWaitCard({ fileName, wait, back }: { fileName: string; wait: ReadingWait; back: Back }) {
+export function ReadingWaitCard({
+  jobId,
+  fileName,
+  wait,
+  back,
+}: {
+  jobId: string;
+  fileName: string;
+  wait: ReadingWait;
+  back: Back;
+}) {
   const waiting = wait.kind === "waiting";
   return (
     <section
@@ -74,6 +84,13 @@ export function ReadingWaitCard({ fileName, wait, back }: { fileName: string; wa
       </p>
       <div className={actionsClass}>
         <BackLink back={back} />
+        {/* No second step: the file stays, and it can be read again. */}
+        <form action={cancelReadingAction.bind(null, jobId, true)}>
+          <Button type="submit" variant="destructive" className={fullOnPhone}>
+            <X aria-hidden />
+            Cancelar leitura
+          </Button>
+        </form>
       </div>
     </section>
   );

@@ -22,7 +22,7 @@ async function freePort(): Promise<number> {
 
 type Server = { url: string; log: () => string; stop: () => Promise<void> };
 
-async function startApp(): Promise<Server> {
+async function startApp(settings: Record<string, string>): Promise<Server> {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "salvai-browser-"));
   const env = {
     ...process.env,
@@ -31,6 +31,8 @@ async function startApp(): Promise<Server> {
     GEMINI_API_KEY: "",
     GEMINI_MODEL: "",
     MAX_UPLOAD_MB: "20",
+    AI_FAKE_DELAY_MS: "",
+    ...settings,
   };
   let log = "";
   let app: ChildProcess | undefined;
@@ -61,9 +63,11 @@ async function startApp(): Promise<Server> {
   }
 }
 
-export const test = base.extend<{ app: Server }>({
-  app: async ({}, provide) => {
-    const app = await startApp();
+// `settings`: variables of one test (test.use({ settings: {...} })).
+export const test = base.extend<{ settings: Record<string, string>; app: Server }>({
+  settings: [{}, { option: true }],
+  app: async ({ settings }, provide) => {
+    const app = await startApp(settings);
     await provide(app);
     await app.stop();
   },

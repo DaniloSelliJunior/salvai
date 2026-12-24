@@ -8,7 +8,9 @@ import type { MaterialReading } from "@/db/ai-jobs";
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 const readMaterial = vi.hoisted(() => vi.fn());
+const cancelReading = vi.hoisted(() => vi.fn());
 vi.mock("@/actions/readings", () => ({
+  cancelReadingAction: cancelReading,
   dismissReadingAction: vi.fn(),
   retryReadingAction: vi.fn(),
   readMaterialAction: readMaterial,
@@ -48,6 +50,33 @@ const list = (...materials: MaterialWithReading[]) =>
   render(<MaterialList termId="t1" materials={materials} courses={courses} aiConfigured empty="Nada" />);
 
 describe("MaterialList", () => {
+  it("cancels a reading in the queue or running, in one click, and keeps the focus on the list", async () => {
+    cancelReading.mockReset();
+    const waiting = material({ status: "pending", flow: "schedule", error: null });
+    const running = material({ status: "running", flow: "syllabus", error: null });
+    const { rerender } = list(waiting, running, material({ status: "awaiting_review", flow: "syllabus", error: null }));
+    const buttons = screen.getAllByRole("button", { name: "Cancelar leitura: horario.png" });
+    expect(buttons).toHaveLength(2); // not in the one to review
+    buttons[1].focus();
+    await act(async () => fireEvent.click(buttons[1]));
+    expect(cancelReading.mock.calls[0].slice(0, 2)).toEqual([running.reading!.jobId, false]);
+
+    // What the server sends back: the same files, without that button.
+    const after = [waiting, { ...running, reading: { ...running.reading!, status: "discarded" as const } }];
+    rerender(<MaterialList termId="t1" materials={after} courses={courses} aiConfigured empty="Nada" />);
+    act(() => vi.advanceTimersByTime(100));
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "Arquivos" }));
+  });
+
+  it("a reading that ends on its own does not take the focus", () => {
+    const running = material({ status: "running", flow: "syllabus", error: null });
+    const { rerender } = list(running);
+    const after = [{ ...running, reading: { ...running.reading!, status: "awaiting_review" as const } }];
+    rerender(<MaterialList termId="t1" materials={after} courses={courses} aiConfigured empty="Nada" />);
+    act(() => vi.advanceTimersByTime(100));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("shows the state of the latest reading, also to screen readers", () => {
     list(
       material({ status: "pending", flow: "schedule", error: null }),

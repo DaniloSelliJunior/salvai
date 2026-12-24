@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeAiProvider, textReply } from "@/ai/fake-provider";
-import { AiError, DEFAULT_AI_TIMEOUT_MS, callAi } from "@/ai/provider";
+import { AiCancelledError, AiError, DEFAULT_AI_TIMEOUT_MS, callAi } from "@/ai/provider";
 
 const request = {
   instructions: "leia",
@@ -81,6 +81,22 @@ describe("callAi", () => {
     const provider = new FakeAiProvider([{ type: "hang", ignoreAbort: true }]);
     const error = await timedOut(callAi(provider, request, 20), 20);
     expect(error.kind).toBe("network");
+  });
+
+  it("cancelled during the call: ends at once and aborts the request, even one that ignores it", async () => {
+    const provider = new FakeAiProvider([{ type: "hang", ignoreAbort: true }]);
+    const cancel = new AbortController();
+    const call = failure(callAi(provider, { ...request, cancelled: cancel.signal }));
+    cancel.abort();
+    expect(await call).toBeInstanceOf(AiCancelledError);
+    expect(provider.requests[0].signal.aborted).toBe(true);
+  });
+
+  it("cancelled before the call: the provider is not called", async () => {
+    const provider = new FakeAiProvider([]);
+    const error = await failure(callAi(provider, { ...request, cancelled: AbortSignal.abort() }));
+    expect(error).toBeInstanceOf(AiCancelledError);
+    expect(provider.requests).toHaveLength(0);
   });
 
   it.each(["rate_limit", "network", "server"] as const)("keeps %s as a retryable error", async (kind) => {

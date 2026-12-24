@@ -1,4 +1,4 @@
-import { aiProviderSetting, geminiSettings } from "@/config";
+import { aiProviderSetting, fakeDelayMs, geminiSettings } from "@/config";
 import { DemoAiProvider } from "./demo-provider";
 import { sdkGeminiClient } from "./gemini-client";
 import { type GeminiClient, GeminiAiProvider } from "./gemini-provider";
@@ -25,7 +25,7 @@ export function chooseAiProvider(
   }
   if (setting === "fake") {
     log("Leitura por IA: provedor de demonstração (AI_PROVIDER=fake), só para teste manual.");
-    return new DemoAiProvider();
+    return new DemoAiProvider(undefined, fakeDelayMs());
   }
   if (setting === "gemini") {
     const { apiKey, models } = geminiSettings();

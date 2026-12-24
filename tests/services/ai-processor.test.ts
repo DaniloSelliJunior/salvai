@@ -10,6 +10,8 @@ import { aiJobs, materials, processorLocks } from "@/db/schema";
 import { MAX_DELAY_MS } from "@/domain/ai-retry";
 import { AI_MAX_FILE_BYTES } from "@/domain/ai-reading";
 import { createAiProcessor } from "@/services/ai-processor";
+import { cancelReading } from "@/services/cancel-reading";
+import { requestReading } from "@/services/request-reading";
 import { MemoryStorage } from "../helpers/memory-storage";
 import { seed } from "../helpers/seed";
 import { createTestDb } from "../helpers/test-db";
@@ -138,6 +140,152 @@ describe("AI processor", () => {
     expect(await p.step()).toBe("processed");
     expect(job(second.id).status).toBe("awaiting_review");
     expect(await p.step()).toBe("idle");
+  });
+
+  describe("cancelling", () => {
+    // What "Cancelar leitura" does, with this processor behind the bridge.
+    const cancel = (p: ReturnType<typeof processor>, jobId: string) =>
+      cancelReading(db, seed(db).userId, jobId, new Date(clock.now), p.cancel);
+    // Until the provider has been called.
+    const called = (provider: FakeAiProvider, times = 1) =>
+      vi.waitFor(() => expect(provider.requests).toHaveLength(times), { interval: 1 });
+
+    it("in the queue: the AI is never called and the file stays", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const provider = fake();
+      const p = processor(provider);
+      expect(cancel(p, created.id)).toMatchObject({ ok: true, material: { id: created.materialId } });
+      expect(await p.step()).toBe("idle");
+      expect(provider.requests).toHaveLength(0);
+      expect(job(created.id)).toMatchObject({ status: "discarded", draft: null });
+      expect(db.select().from(materials).all()).toHaveLength(1);
+      await expect(storage.read(created.materialId)).resolves.toBeTruthy();
+    });
+
+    it("waiting for a new attempt: it does not come back when the time comes", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      const provider = fake({ type: "error", kind: "rate_limit" });
+      const p = processor(provider);
+      await p.step();
+      cancel(p, created.id);
+      clock.now += MAX_DELAY_MS;
+      expect(await p.step()).toBe("idle");
+      expect(provider.requests).toHaveLength(1);
+      expect(job(created.id).status).toBe("discarded");
+    });
+
+    it("during the call: the call is let go, nothing is saved, and the next one starts at once", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      clock.now += 1;
+      const next = await addJob("syllabus", term.id);
+      // The first one would never answer: only the cancel gets past it.
+      const provider = fake({ type: "hang" }, textReply(syllabusReplies.good));
+      const p = createAiProcessor({
+        db,
+        storage,
+        provider,
+        ownerId: "A",
+        now: () => clock.now,
+        sleep: async () => stop.abort(), // the queue is empty
+        random: () => 0.5,
+        log: (message) => logs.push(message),
+      });
+      const stop = new AbortController();
+      const running = p.run(stop.signal);
+      await called(provider);
+      expect(job(created.id).status).toBe("running");
+      expect(cancel(p, created.id)).toMatchObject({ ok: true });
+      await running;
+
+      expect(provider.requests[0].signal.aborted).toBe(true);
+      expect(job(created.id)).toMatchObject({ status: "discarded", draft: null, attempts: 0, error: null });
+      expect(job(next.id).status).toBe("awaiting_review");
+      expect(logs).toContain(`Processador de IA: leitura ${created.id} (schedule) cancelada; nada foi gravado.`);
+      expect(logs.join("\n")).not.toContain("falhou");
+    });
+
+    it("the answer comes after: dropped, even from a provider that ignores the cancel", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      let answer: (text: string) => void = () => {};
+      const slow: AiProvider = { generate: () => new Promise((resolve) => (answer = resolve)) };
+      const generate = vi.spyOn(slow, "generate");
+      const p = processor(slow);
+      const step = p.step();
+      await vi.waitFor(() => expect(generate).toHaveBeenCalled(), { interval: 1 });
+      cancel(p, created.id);
+      expect(await step).toBe("cancelled");
+      answer(scheduleReplies.good);
+      await Promise.resolve();
+      expect(job(created.id)).toMatchObject({ status: "discarded", draft: null });
+    });
+
+    it("cancelled where another processor runs it: the answer is dropped when it comes", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      // No bridge: this processor only finds out when it goes to save.
+      const slow: AiProvider = {
+        async generate() {
+          cancelReading(db, seed(db).userId, created.id, new Date(clock.now), () => {});
+          return scheduleReplies.good;
+        },
+      };
+      expect(await processor(slow).step()).toBe("cancelled");
+      expect(job(created.id)).toMatchObject({ status: "discarded", draft: null });
+    });
+
+    it("the same file read again right away: the late answer of the first one does not touch it", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      let second = "";
+      const slow: AiProvider = {
+        async generate() {
+          const { userId } = seed(db);
+          cancelReading(db, userId, created.id, new Date(clock.now), () => {});
+          const asked = requestReading(db, {
+            userId,
+            materialId: created.materialId,
+            flow: "schedule",
+            acceptPrivacy: true,
+            configured: true,
+          });
+          if (asked.ok) second = asked.jobId;
+          return scheduleReplies.good;
+        },
+      };
+      expect(await processor(slow).step()).toBe("cancelled");
+      expect(job(second)).toMatchObject({ status: "pending", draft: null });
+    });
+
+    it("cancelling another reading does not touch the call that is running", async () => {
+      const { term } = setup();
+      const created = await addJob("schedule", term.id);
+      clock.now += 1;
+      const other = await addJob("schedule", term.id);
+      const provider = fake({ type: "hang" });
+      const p = processor(provider);
+      const step = p.step();
+      await called(provider);
+      cancel(p, other.id);
+      expect(provider.requests[0].signal.aborted).toBe(false);
+      cancel(p, created.id);
+      expect(await step).toBe("cancelled");
+    });
+
+    it("too late, or someone else's: nothing changes and no call is let go", async () => {
+      const { s, term } = setup();
+      const created = await addJob("schedule", term.id);
+      const abort = vi.fn();
+      const now = new Date(clock.now);
+      expect(cancelReading(db, crypto.randomUUID(), created.id, now, abort)).toEqual({ ok: false, reason: "not_found" });
+      await processor(fake(textReply(scheduleReplies.good))).step();
+      expect(cancelReading(db, s.userId, created.id, now, abort)).toEqual({ ok: false, reason: "not_active" });
+      expect(job(created.id).status).toBe("awaiting_review");
+      expect(abort).not.toHaveBeenCalled();
+    });
   });
 
   describe("retries", () => {

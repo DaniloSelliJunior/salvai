@@ -54,7 +54,7 @@ ${COMMON_RULES}`;
 
 export function requestSchedule(
   provider: AiProvider,
-  input: { file: AiFile; courseNames: string[]; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"] },
+  input: { file: AiFile; courseNames: string[]; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"]; cancelled?: AbortSignal },
 ): Promise<string> {
   return callAi(
     provider,
@@ -62,6 +62,7 @@ export function requestSchedule(
       instructions: scheduleInstructions(input.courseNames),
       file: input.file,
       onAttempt: input.onAttempt,
+      cancelled: input.cancelled,
       responseSchema: responseJsonSchema(scheduleResponseSchema),
     },
     input.timeoutMs,

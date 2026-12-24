@@ -154,7 +154,7 @@ export type JobOutcome =
 
 // Saves the result of a run. Refused (false) when this processor no longer
 // holds the lock or the reading is no longer "running": another processor
-// took over, and its run is the one that counts.
+// took over, and its run is the one that counts, or the student cancelled it.
 export function finishAiJob(db: Db, ownerId: string, jobId: string, now: number, outcome: JobOutcome): boolean {
   return db.transaction(
     (tx) => {
@@ -243,6 +243,22 @@ export function closeReadingIn(tx: Tx, jobId: string, from: AiJobStatus, to: AiJ
     .where(and(eq(aiJobs.id, jobId), eq(aiJobs.status, from)))
     .run();
   return result.changes === 1;
+}
+
+// "Cancelar leitura": in the queue or running, it becomes "discarded". False
+// when it is neither any more (the answer came first, or another tab did it).
+export function cancelAiJob(db: Db, jobId: string, now: Date): boolean {
+  return db.transaction(
+    (tx) => closeReadingIn(tx, jobId, "pending", "discarded", now) || closeReadingIn(tx, jobId, "running", "discarded", now),
+    { behavior: "immediate" },
+  );
+}
+
+// Whether a reading was cancelled while it ran (or its file is gone): the
+// processor tells it from a lost lock.
+export function wasCancelled(db: Db, jobId: string): boolean {
+  const job = db.select({ status: aiJobs.status }).from(aiJobs).where(eq(aiJobs.id, jobId)).get();
+  return job === undefined || job.status === "discarded";
 }
 
 export function closeReading(db: Db, jobId: string, from: AiJobStatus, to: AiJobStatus): boolean {

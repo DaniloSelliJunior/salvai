@@ -108,7 +108,7 @@ ${COMMON_RULES}`;
 
 export function requestSyllabus(
   provider: AiProvider,
-  input: { file: AiFile; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"] },
+  input: { file: AiFile; timeoutMs?: number; onAttempt?: AiRequest["onAttempt"]; cancelled?: AbortSignal },
 ): Promise<string> {
   return callAi(
     provider,
@@ -116,6 +116,7 @@ export function requestSyllabus(
       instructions: syllabusInstructions(),
       file: input.file,
       onAttempt: input.onAttempt,
+      cancelled: input.cancelled,
       responseSchema: responseJsonSchema(syllabusResponseSchema),
     },
     input.timeoutMs,

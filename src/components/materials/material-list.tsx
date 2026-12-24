@@ -13,7 +13,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { dismissReadingAction, retryReadingAction } from "@/actions/readings";
+import { cancelReadingAction, dismissReadingAction, retryReadingAction } from "@/actions/readings";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -149,6 +149,15 @@ export function MaterialList({
                   courses={courses}
                 />
               </div>
+              {reading && isReadingActive(reading.status) && (
+                <form action={cancelReadingAction.bind(null, reading.jobId, false)} className="px-5 pb-4 sm:pl-[80px]">
+                  <Button type="submit" variant="destructive">
+                    <X aria-hidden />
+                    Cancelar leitura
+                    <OfFile name={material.originalName} />
+                  </Button>
+                </form>
+              )}
               {reading?.status === "awaiting_review" && (
                 <div className="grid justify-items-start gap-2 px-5 pb-4 sm:flex sm:items-center sm:gap-4 sm:pl-[80px]">
                   <p className="min-w-0 flex-1 text-sm text-muted-foreground">

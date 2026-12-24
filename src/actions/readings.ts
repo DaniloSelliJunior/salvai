@@ -14,6 +14,7 @@ import { NOT_CONFIGURED_MESSAGE } from "@/domain/ai-retry";
 import type { ReadingFlow } from "@/domain/ai-reading";
 import { type ConfirmFailure, confirmReading, discardReading, dismissFailedReading } from "@/services/confirm-reading";
 import { type ReadingRequestResult, requestReading } from "@/services/request-reading";
+import { cancelReading } from "@/services/cancel-reading";
 import { retryFailedReading } from "@/services/retry-reading";
 
 const GONE: ConfirmFailure = { ok: false, reason: "not_found" };
@@ -68,6 +69,19 @@ export async function retryReadingAction(jobId: string): Promise<void> {
   const user = await getCurrentUser();
   retryFailedReading(await getDb(), user.id, jobId);
   revalidatePath("/", "layout");
+}
+
+// "Cancelar leitura" (a form action), from the list or from the reading screen
+// (`leave`: then back to where the file is). A reading that is not active any
+// more just shows its real state: the answer may have come first.
+export async function cancelReadingAction(jobId: string, leave: boolean): Promise<void> {
+  if (!isUuid(jobId)) return;
+  const user = await getCurrentUser();
+  const result = cancelReading(await getDb(), user.id, jobId);
+  revalidatePath("/", "layout");
+  if (!result.ok || leave !== true) return;
+  const { termId, courseId } = result.material;
+  redirect(courseId ? `/terms/${termId}/courses/${courseId}` : `/terms/${termId}`);
 }
 
 type Refusal = Extract<ReadingRequestResult, { ok: false }>["reason"];

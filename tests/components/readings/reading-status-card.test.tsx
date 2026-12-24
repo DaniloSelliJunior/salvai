@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { READING_REFRESH_MS } from "@/components/materials/reading-auto-refresh";
 import { ReadingFailedCard, ReadingWaitCard } from "@/components/readings/reading-status-card";
@@ -7,7 +7,12 @@ import { readingScreen } from "@/domain/ai-reading";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/actions/readings", () => ({ retryReadingAction: vi.fn(), dismissReadingAction: vi.fn() }));
+const cancelReading = vi.hoisted(() => vi.fn());
+vi.mock("@/actions/readings", () => ({
+  cancelReadingAction: cancelReading,
+  retryReadingAction: vi.fn(),
+  dismissReadingAction: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,7 +27,7 @@ const back = { href: "/terms/t1/courses/c1", label: "Voltar para a disciplina" }
 
 describe("reading screen", () => {
   it("in the queue or reading: spinning icon, the file, that it may leave, and refreshes every 3 s", () => {
-    render(<ReadingWaitCard fileName="<b>plano</b>.pdf" wait={{ kind: "reading" }} back={back} />);
+    render(<ReadingWaitCard jobId="j1" fileName="<b>plano</b>.pdf" wait={{ kind: "reading" }} back={back} />);
     expect(screen.getByRole("heading", { name: "Lendo o arquivo…" })).toBeTruthy();
     expect(screen.getByText("<b>plano</b>.pdf")).toBeTruthy(); // text, never HTML
     expect(screen.getByText("Costuma levar menos de 1 minuto.")).toBeTruthy();
@@ -36,6 +41,7 @@ describe("reading screen", () => {
   it("waiting for the AI limit: when, and which attempt", () => {
     render(
       <ReadingWaitCard
+        jobId="j1"
         fileName="horario.png"
         wait={{ kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true }}
         back={{ href: "/terms/t1", label: "Voltar para o semestre" }}
@@ -46,6 +52,18 @@ describe("reading screen", () => {
     expect(screen.getByRole("link", { name: "Voltar para o semestre" })).toBeTruthy();
     expect(document.querySelector(".motion-safe\\:animate-spin")).toBeNull();
   });
+
+  it.each([{ kind: "reading" } as const, { kind: "waiting", inMs: 90_000, attempt: 3, maxAttempts: 5, rateLimit: true } as const])(
+    "$kind: cancels in one click and goes back to the file",
+    async (wait) => {
+      cancelReading.mockReset();
+      render(<ReadingWaitCard jobId="j1" fileName="plano.pdf" wait={wait} back={back} />);
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cancelar leitura" })));
+      expect(cancelReading).toHaveBeenCalledTimes(1);
+      expect(cancelReading.mock.calls[0].slice(0, 2)).toEqual(["j1", true]);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    },
+  );
 
   it("failed: the fixed message, that nothing was saved, and the three ways out", () => {
     render(

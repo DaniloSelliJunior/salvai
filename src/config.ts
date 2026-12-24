@@ -28,6 +28,13 @@ export function aiProviderSetting(): AiProviderSetting {
   throw new Error(`AI_PROVIDER inválido: "${raw}". Deixe vazio ou use "gemini" ou "fake" (só para teste manual).`);
 }
 
+// How long the demo provider takes to answer (AI_FAKE_DELAY_MS), to try
+// "Cancelar leitura" by hand and in the browser tests. Empty: its default.
+export function fakeDelayMs(): number | undefined {
+  const raw = process.env.AI_FAKE_DELAY_MS?.trim() ?? "";
+  return /^\d+$/.test(raw) ? Number(raw) : undefined;
+}
+
 // Whether a reading has a provider to go to, for the screens. Tells only
 // yes or no: the key never leaves geminiSettings().
 export function aiConfigured(): boolean {
